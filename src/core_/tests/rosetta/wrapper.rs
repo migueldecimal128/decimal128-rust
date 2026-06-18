@@ -1,0 +1,794 @@
+// Rosetta — public-wrapper variant (WrapperLayer.md §7). Drives the dectest,
+// fptest, and Intel corpora through the PUBLIC `Decimal128` API (no engine
+// access), reusing the neutral case parsers; only the dispatch + comparison
+// differ. The real proof that the wrapper transduces the validated engine.
+//
+//   - operands  -> public construction: from_bid/dpd_bits for hex, ctx.parse_ieee
+//                  for dectest decimals (round + flag on parse), Decimal128::parse
+//                  elsewhere, + Q/S NaN literals.
+//   - operation -> public Decimal128 methods, flag-tracked via DecimalContext.
+//   - result    -> compared by rendered string / canonical BID pattern / Int /
+//                  DecimalComparison; flags via DecimalFlags.
+//
+// Intentional skips (counted, never failed): the shared dectest/Intel skip lists,
+// Intel-only NaN-payload + min/max cohort conventions (reconciled only at the
+// D128 level), the fptest trap-wrap, and a few DPD-hex NaN compare results.
+
+use crate::{Decimal128, DecimalComparison, DecimalContext, DecimalFlags, DecimalStyle, Rounding};
+
+use super::case::{Case, Source};
+use super::{dectest, dispatch, fptest, intel};
+
+#[derive(Default)]
+pub(super) struct Outcome {
+    pub passed: u64,
+    pub failed: u64,
+    pub skipped: u64,
+    pub failures: Vec<String>,
+}
+
+const FAILURE_CAP: usize = 25;
+
+// MARK: - Run
+
+pub(super) fn run_all_wrapper() -> Outcome {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/resources");
+    let mut out = Outcome::default();
+
+    let dectest_dir = root.join("dectest");
+    for file in dispatch::CORPUS_FILES {
+        let text = read(&dectest_dir.join(file));
+        for case in dectest::parse(&text) {
+            evaluate(&case, &mut out);
+        }
+    }
+    let fptest_dir = root.join("fptest");
+    for file in fptest::CORPUS_FILES {
+        let text = read(&fptest_dir.join(file));
+        for case in fptest::parse(&text) {
+            evaluate(&case, &mut out);
+        }
+    }
+    let intel_path = root.join("intel").join(intel::CORPUS_FILE);
+    let text = read(&intel_path);
+    for case in intel::parse(&text) {
+        evaluate(&case, &mut out);
+    }
+    out
+}
+
+fn read(path: &std::path::Path) -> String {
+    std::fs::read_to_string(path)
+        .unwrap_or_else(|e| panic!("cannot read corpus file {}: {e}", path.display()))
+}
+
+fn evaluate(case: &Case, out: &mut Outcome) {
+    // The shared skip lists (obsolete pre-2019 vectors the library supersedes).
+    let skiplisted = match case.source {
+        Source::Dectest => dispatch::SKIP_LINES.contains(&case.text.trim()),
+        Source::Intel => intel::SKIP_LINES.contains(&case.text.trim()),
+        _ => false,
+    };
+    if skiplisted {
+        out.skipped += 1;
+        return;
+    }
+
+    let ctx = DecimalContext::with_rounding(Rounding::from_core(case.rounding));
+    match plan(case, &ctx) {
+        Plan::Skip => out.skipped += 1,
+        Plan::Dec(actual, style, check_flags) => {
+            compare_dec(case, actual, style, &ctx, check_flags, out)
+        }
+        Plan::Bool(actual, check_flags) => compare_bool(case, actual, &ctx, check_flags, out),
+        Plan::Cmp(actual, check_flags) => compare_cmp(case, actual, &ctx, check_flags, out),
+        Plan::Int(actual, check_flags) => compare_int(case, actual, &ctx, check_flags, out),
+    }
+}
+
+// MARK: - Dispatch
+
+enum Plan {
+    Dec(Decimal128, DecimalStyle, bool),
+    Bool(bool, bool),
+    Cmp(DecimalComparison, bool),
+    Int(i64, bool),
+    Skip,
+}
+
+/// The operand parse context: only dectest follows GDAS convertFromDecimalCharacter
+/// (round + flag on parse). Intel/fptest decode context-free.
+fn pctx<'a>(case: &Case, ctx: &'a DecimalContext) -> Option<&'a DecimalContext> {
+    if case.source == Source::Dectest {
+        Some(ctx)
+    } else {
+        None
+    }
+}
+
+fn op_at(case: &Case, i: usize) -> &str {
+    case.operands.get(i).map(|s| s.as_str()).unwrap_or("")
+}
+
+fn plan(case: &Case, ctx: &DecimalContext) -> Plan {
+    let pc = pctx(case, ctx);
+    let op = case.operation.as_str();
+
+    // Quiet / signaling boolean compare predicates → derive from the three-way.
+    if is_quiet_predicate(op) {
+        return pred_cmp(case, ctx, pc, false);
+    }
+    if is_signaling_predicate(op) {
+        return pred_cmp(case, ctx, pc, true);
+    }
+
+    match op {
+        // Binary arithmetic (flag-tracked).
+        "add" => bin(case, pc, true, |x, y| x.adding_context(y, ctx)),
+        "subtract" => bin(case, pc, true, |x, y| x.subtracting_context(y, ctx)),
+        "multiply" => bin(case, pc, true, |x, y| x.multiplied_by_context(y, ctx)),
+        "divide" => bin(case, pc, true, |x, y| x.divided_by_context(y, ctx)),
+
+        // Ternary fma: corpus fma(a,b,c) = a*b + c == c.adding_product(a,b).
+        "fma" => {
+            let (Some(a), Some(b), Some(c)) = (
+                decode(op_at(case, 0), pc),
+                decode(op_at(case, 1), pc),
+                decode(op_at(case, 2), pc),
+            ) else {
+                return Plan::Skip;
+            };
+            Plan::Dec(
+                c.adding_product_context(a, b, ctx),
+                DecimalStyle::Automatic,
+                true,
+            )
+        }
+
+        // Unary math (flag-tracked).
+        "sqrt" => un(case, pc, true, DecimalStyle::Automatic, |x| {
+            x.square_root_context(ctx)
+        }),
+        "exp" => un(case, pc, true, DecimalStyle::Automatic, |x| {
+            x.exp_context(ctx)
+        }),
+        "exp10" => un(case, pc, true, DecimalStyle::Automatic, |x| {
+            x.exp10_context(ctx)
+        }),
+        "ln" => un(case, pc, true, DecimalStyle::Automatic, |x| {
+            x.ln_context(ctx)
+        }),
+        "log10" => un(case, pc, true, DecimalStyle::Automatic, |x| {
+            x.log10_context(ctx)
+        }),
+
+        // Round to integral.
+        "tointegralx" => un(case, pc, true, DecimalStyle::Automatic, |x| {
+            x.rounded_context(ctx)
+        }),
+        "round_integral_nearest_even" => un(case, pc, false, DecimalStyle::Automatic, |x| {
+            x.rounded(Rounding::ToNearestOrEven)
+        }),
+        "round_integral_nearest_away" => un(case, pc, false, DecimalStyle::Automatic, |x| {
+            x.rounded(Rounding::ToNearestOrAwayFromZero)
+        }),
+        "round_integral_zero" => un(case, pc, false, DecimalStyle::Automatic, |x| {
+            x.rounded(Rounding::TowardZero)
+        }),
+        "round_integral_positive" => un(case, pc, false, DecimalStyle::Automatic, |x| {
+            x.rounded(Rounding::TowardPositive)
+        }),
+        "round_integral_negative" => un(case, pc, false, DecimalStyle::Automatic, |x| {
+            x.rounded(Rounding::TowardNegative)
+        }),
+
+        // Remainder / integer division.
+        "remaindernear" => bin(case, pc, true, |x, y| x.remainder_context(y, ctx)),
+        "remainder" => bin(case, pc, true, |x, y| {
+            x.truncating_remainder_context(y, ctx)
+        }),
+        "divideint" => bin(case, pc, true, |x, y| x.integer_divided_by_context(y, ctx)),
+
+        // min/max *Number forms.
+        "max" => bin(case, pc, true, |x, y| {
+            Decimal128::maximum_number_context(x, y, ctx)
+        }),
+        "min" => bin(case, pc, true, |x, y| {
+            Decimal128::minimum_number_context(x, y, ctx)
+        }),
+        "maxmag" => bin(case, pc, true, |x, y| {
+            Decimal128::maximum_magnitude_number_context(x, y, ctx)
+        }),
+        "minmag" => bin(case, pc, true, |x, y| {
+            Decimal128::minimum_magnitude_number_context(x, y, ctx)
+        }),
+
+        // strip (quiet) / logB (flag-tracked).
+        "reduce" => un(case, pc, false, DecimalStyle::Automatic, |x| {
+            x.stripping_trailing_zeros()
+        }),
+        "logb" => un(case, pc, true, DecimalStyle::Automatic, |x| {
+            x.log_b_context(ctx)
+        }),
+
+        // Bit-level magnitude/negate/copy/apply/next (no flags).
+        "abs" | "copyabs" => un(case, pc, false, DecimalStyle::Automatic, |x| x.magnitude()),
+        "minus" | "copynegate" => un(case, pc, false, DecimalStyle::Automatic, |x| -x),
+        "copy" | "apply" => un(case, pc, false, DecimalStyle::Automatic, |x| x),
+        "nextplus" => un(case, pc, false, DecimalStyle::Automatic, |x| x.next_up()),
+        "nextminus" => un(case, pc, false, DecimalStyle::Automatic, |x| x.next_down()),
+        "copysign" => {
+            let (Some(x), Some(y)) = (decode(op_at(case, 0), pc), decode(op_at(case, 1), pc))
+            else {
+                return Plan::Skip;
+            };
+            // copysign(x, y): magnitude of x, sign of y.
+            Plan::Dec(
+                Decimal128::from_sign_magnitude(y, x),
+                DecimalStyle::Automatic,
+                false,
+            )
+        }
+
+        // Quantum.
+        "quantize" => bin(case, pc, true, |x, y| x.quantized_to_context(y, ctx)),
+        "samequantum" => {
+            let (Some(x), Some(y)) = (decode(op_at(case, 0), pc), decode(op_at(case, 1), pc))
+            else {
+                return Plan::Skip;
+            };
+            Plan::Bool(x.has_same_quantum(y), false)
+        }
+        "scaleb" => {
+            let (Some(x), Ok(n)) = (
+                decode(op_at(case, 0), pc),
+                strip_quotes(op_at(case, 1)).parse::<i64>(),
+            ) else {
+                return Plan::Skip;
+            };
+            Plan::Dec(
+                x.scaled_by_power_of_10_context(n, ctx),
+                DecimalStyle::Automatic,
+                true,
+            )
+        }
+
+        // → Int: classification code, quantum exponent, int64 conversions.
+        "ieeeclass" => {
+            let Some(x) = decode(op_at(case, 0), pc) else {
+                return Plan::Skip;
+            };
+            Plan::Int(x.floating_point_class() as i64, false)
+        }
+        "quantexp" => {
+            let Some(x) = decode(op_at(case, 0), pc) else {
+                return Plan::Skip;
+            };
+            Plan::Int(x.quantum_exponent(Some(ctx)), true)
+        }
+        "to_int64_rnint" => int_op(case, pc, |x| {
+            x.to_int64(Rounding::ToNearestOrEven, Some(ctx))
+        }),
+        "to_int64_rninta" => int_op(case, pc, |x| {
+            x.to_int64(Rounding::ToNearestOrAwayFromZero, Some(ctx))
+        }),
+        "to_int64_ceil" => int_op(case, pc, |x| {
+            x.to_int64(Rounding::TowardPositive, Some(ctx))
+        }),
+        "to_int64_floor" => int_op(case, pc, |x| {
+            x.to_int64(Rounding::TowardNegative, Some(ctx))
+        }),
+        "to_int64_int" => int_op(case, pc, |x| x.to_int64(Rounding::TowardZero, Some(ctx))),
+        "to_int64_xrnint" => int_op(case, pc, |x| {
+            x.to_int64_signaling_inexact(Rounding::ToNearestOrEven, Some(ctx))
+        }),
+        "to_int64_xrninta" => int_op(case, pc, |x| {
+            x.to_int64_signaling_inexact(Rounding::ToNearestOrAwayFromZero, Some(ctx))
+        }),
+        "to_int64_xceil" => int_op(case, pc, |x| {
+            x.to_int64_signaling_inexact(Rounding::TowardPositive, Some(ctx))
+        }),
+        "to_int64_xfloor" => int_op(case, pc, |x| {
+            x.to_int64_signaling_inexact(Rounding::TowardNegative, Some(ctx))
+        }),
+        "to_int64_xint" => int_op(case, pc, |x| {
+            x.to_int64_signaling_inexact(Rounding::TowardZero, Some(ctx))
+        }),
+
+        // Unary class predicates (no flags).
+        "isfinite" => pred(case, pc, |x| x.is_finite()),
+        "isinf" => pred(case, pc, |x| x.is_infinite()),
+        "isnan" => pred(case, pc, |x| x.is_nan()),
+        "isqnan" => pred(case, pc, |x| x.is_nan() && !x.is_signaling_nan()),
+        "issignaling" => pred(case, pc, |x| x.is_signaling_nan()),
+        "isnormal" => pred(case, pc, |x| x.is_normal()),
+        "issubnormal" => pred(case, pc, |x| x.is_subnormal()),
+        "iszero" => pred(case, pc, |x| x.is_zero()),
+        "issigned" => pred(case, pc, |x| x.is_sign_negative()),
+
+        // Total order (no flags).
+        "totalorder" => {
+            let (Some(x), Some(y)) = (decode(op_at(case, 0), pc), decode(op_at(case, 1), pc))
+            else {
+                return Plan::Skip;
+            };
+            Plan::Bool(x.is_totally_ordered_below_or_equal_to(y), false)
+        }
+        "totalordermag" => {
+            let (Some(x), Some(y)) = (decode(op_at(case, 0), pc), decode(op_at(case, 1), pc))
+            else {
+                return Plan::Skip;
+            };
+            Plan::Bool(
+                x.is_totally_ordered_by_magnitude_below_or_equal_to(y),
+                false,
+            )
+        }
+
+        // Three-way comparisons.
+        "compare" => cmp(case, pc, true, |x, y| x.compared_context(y, ctx)),
+        "comparesig" => cmp(case, pc, true, |x, y| x.compared_signaling_context(y, ctx)),
+        "comparetotal" => cmp(case, pc, false, |x, y| x.total_ordering(y)),
+        "comparetotmag" => cmp(case, pc, false, |x, y| x.total_magnitude_ordering(y)),
+
+        // Formatting (parse already rounded + flagged an over-precision literal).
+        "tosci" => un(case, pc, true, DecimalStyle::Automatic, |x| x),
+        "toeng" => un(case, pc, true, DecimalStyle::Engineering, |x| x),
+
+        _ => Plan::Skip,
+    }
+}
+
+// MARK: - Dispatch helpers
+
+fn un(
+    case: &Case,
+    pc: Option<&DecimalContext>,
+    check_flags: bool,
+    style: DecimalStyle,
+    body: impl Fn(Decimal128) -> Decimal128,
+) -> Plan {
+    let Some(x) = decode(op_at(case, 0), pc) else {
+        return Plan::Skip;
+    };
+    Plan::Dec(body(x), style, check_flags)
+}
+
+fn bin(
+    case: &Case,
+    pc: Option<&DecimalContext>,
+    check_flags: bool,
+    body: impl Fn(Decimal128, Decimal128) -> Decimal128,
+) -> Plan {
+    let (Some(x), Some(y)) = (decode(op_at(case, 0), pc), decode(op_at(case, 1), pc)) else {
+        return Plan::Skip;
+    };
+    Plan::Dec(body(x, y), DecimalStyle::Automatic, check_flags)
+}
+
+fn pred(case: &Case, pc: Option<&DecimalContext>, body: impl Fn(Decimal128) -> bool) -> Plan {
+    let Some(x) = decode(op_at(case, 0), pc) else {
+        return Plan::Skip;
+    };
+    Plan::Bool(body(x), false)
+}
+
+fn cmp(
+    case: &Case,
+    pc: Option<&DecimalContext>,
+    check_flags: bool,
+    body: impl Fn(Decimal128, Decimal128) -> DecimalComparison,
+) -> Plan {
+    let (Some(x), Some(y)) = (decode(op_at(case, 0), pc), decode(op_at(case, 1), pc)) else {
+        return Plan::Skip;
+    };
+    Plan::Cmp(body(x, y), check_flags)
+}
+
+fn int_op(case: &Case, pc: Option<&DecimalContext>, body: impl Fn(Decimal128) -> i64) -> Plan {
+    let Some(x) = decode(op_at(case, 0), pc) else {
+        return Plan::Skip;
+    };
+    Plan::Int(body(x), true)
+}
+
+/// Evaluate an IEEE compare predicate by deriving it from the three-way result.
+fn pred_cmp(
+    case: &Case,
+    ctx: &DecimalContext,
+    pc: Option<&DecimalContext>,
+    signaling: bool,
+) -> Plan {
+    let (Some(x), Some(y)) = (decode(op_at(case, 0), pc), decode(op_at(case, 1), pc)) else {
+        return Plan::Skip;
+    };
+    let c = if signaling {
+        x.compared_signaling_context(y, ctx)
+    } else {
+        x.compared_context(y, ctx)
+    };
+    Plan::Bool(predicate_bool(c, case.operation.as_str()), true)
+}
+
+fn predicate_bool(c: DecimalComparison, op: &str) -> bool {
+    use DecimalComparison::{Ascending, Descending, Equal, Unordered};
+    match op {
+        "isequal" => c == Equal,
+        "isnotequal" => c != Equal,
+        "isless" | "sig_less" => c == Ascending,
+        "islessequal" | "sig_less_equal" => c == Ascending || c == Equal,
+        "isgreater" | "sig_greater" => c == Descending,
+        "isgreaterequal" | "sig_greater_equal" => c == Descending || c == Equal,
+        "isnotgreater" | "sig_not_greater" => c != Descending,
+        "isnotless" | "sig_not_less" => c != Ascending,
+        "isordered" => c != Unordered,
+        "isunordered" => c == Unordered,
+        "islessunordered" | "sig_less_unordered" => c == Ascending || c == Unordered,
+        "isgreaterunordered" | "sig_greater_unordered" => c == Descending || c == Unordered,
+        _ => false,
+    }
+}
+
+fn is_quiet_predicate(op: &str) -> bool {
+    matches!(
+        op,
+        "isequal"
+            | "isnotequal"
+            | "isgreater"
+            | "isgreaterequal"
+            | "isgreaterunordered"
+            | "isless"
+            | "islessequal"
+            | "islessunordered"
+            | "isnotgreater"
+            | "isnotless"
+            | "isordered"
+            | "isunordered"
+    )
+}
+
+fn is_signaling_predicate(op: &str) -> bool {
+    matches!(
+        op,
+        "sig_greater"
+            | "sig_greater_equal"
+            | "sig_greater_unordered"
+            | "sig_less"
+            | "sig_less_equal"
+            | "sig_less_unordered"
+            | "sig_not_greater"
+            | "sig_not_less"
+    )
+}
+
+// MARK: - Operand decode (public construction only)
+
+fn decode(s: &str, pctx: Option<&DecimalContext>) -> Option<Decimal128> {
+    if s == "Q" {
+        return Some(Decimal128::NAN);
+    }
+    if s == "S" {
+        return Some(Decimal128::SIGNALING_NAN);
+    }
+    if let Some(rest) = s.strip_prefix('#') {
+        return hex_to_u128(rest).map(Decimal128::from_dpd_bits);
+    }
+    if s.starts_with('[') {
+        return bid_hex_to_u128(s).map(Decimal128::from_bid_bits);
+    }
+    let t = strip_quotes(s);
+    match pctx {
+        Some(ctx) => Some(ctx.parse_ieee(t)),
+        None => Decimal128::parse(t),
+    }
+}
+
+fn hex_to_u128(hex: &str) -> Option<u128> {
+    u128::from_str_radix(hex, 16).ok()
+}
+
+/// Intel bracketed BID: `[hi,lo]` (two 16-hex words) or `[hex32]`.
+fn bid_hex_to_u128(s: &str) -> Option<u128> {
+    let inner = s.strip_prefix('[')?.strip_suffix(']')?;
+    if let Some((hi, lo)) = inner.split_once(',') {
+        let hi = u128::from_str_radix(hi, 16).ok()?;
+        let lo = u128::from_str_radix(lo, 16).ok()?;
+        Some((hi << 64) | lo)
+    } else {
+        u128::from_str_radix(inner, 16).ok()
+    }
+}
+
+fn strip_quotes(s: &str) -> &str {
+    if s.len() >= 2 && s.starts_with('\'') && s.ends_with('\'') {
+        &s[1..s.len() - 1]
+    } else {
+        s
+    }
+}
+
+// MARK: - Comparison
+
+fn compare_dec(
+    case: &Case,
+    actual: Decimal128,
+    style: DecimalStyle,
+    ctx: &DecimalContext,
+    check_flags: bool,
+    out: &mut Outcome,
+) {
+    if case.source == Source::Fptest {
+        compare_fptest(case, actual, ctx, check_flags, out);
+        return;
+    }
+
+    let expected = strip_quotes(&case.result);
+    let value_ok = if expected.starts_with('#') || expected.starts_with('[') {
+        // Hex result (dectest DPD / Intel BID): compare by canonical *value* via
+        // the canonical BID pattern (a UBD library canonicalizes DPD on decode).
+        let Some(want) = decode(expected, None) else {
+            out.skipped += 1;
+            return;
+        };
+        if actual.bid_bits() == want.bid_bits() {
+            true
+        } else if case.source == Source::Intel && (actual.is_nan() || want.is_nan()) {
+            out.skipped += 1; // Intel NaN-payload convention (D128-level reconcile)
+            return;
+        } else if case.source == Source::Intel
+            && is_min_max_number(&case.operation)
+            && actual.is_equal(want)
+        {
+            out.skipped += 1; // Intel min/max equal-value cohort convention
+            return;
+        } else {
+            false
+        }
+    } else if expected == "Q" {
+        actual.is_nan() && !actual.is_signaling_nan()
+    } else if expected == "S" {
+        actual.is_signaling_nan()
+    } else if actual.string(style) == expected {
+        true
+    } else if is_format_op(&case.operation) {
+        false // for a format op the rendered text IS the thing under test
+    } else if let Some(parsed) = Decimal128::parse(expected) {
+        // Cohort fallback (value-exact, spelling-agnostic): some vectors echo the
+        // operand spelling (`-Inf`, `088`) rather than canonical toString.
+        parsed.string(DecimalStyle::CoefficientExponent)
+            == actual.string(DecimalStyle::CoefficientExponent)
+    } else {
+        false
+    };
+
+    finish(case, value_ok, check_flags, ctx, &actual.string(style), out);
+}
+
+fn compare_fptest(
+    case: &Case,
+    actual: Decimal128,
+    ctx: &DecimalContext,
+    check_flags: bool,
+    out: &mut Outcome,
+) {
+    let exp = strip_quotes(&case.result);
+    if exp == "#" {
+        out.skipped += 1; // don't-care
+        return;
+    }
+    if !case.traps.is_empty() {
+        out.skipped += 1; // trap-enabled (1985 trap-wrap)
+        return;
+    }
+    let value_ok = if exp.starts_with('Q') {
+        actual.is_nan() && !actual.is_signaling_nan()
+    } else if exp.starts_with('S') {
+        actual.is_signaling_nan()
+    } else if exp == "+inf" {
+        actual.is_infinite() && actual.is_sign_positive()
+    } else if exp == "-inf" {
+        actual.is_infinite() && actual.is_sign_negative()
+    } else {
+        fptest_to_coef_exp(exp) == actual.string(DecimalStyle::CoefficientExponent)
+    };
+    finish(
+        case,
+        value_ok,
+        check_flags,
+        ctx,
+        &actual.string(DecimalStyle::CoefficientExponent),
+        out,
+    );
+}
+
+/// fptest finite result `+coeff e exp` → our `.coefficientExponent` spelling.
+fn fptest_to_coef_exp(s: &str) -> String {
+    let mut t = s.to_uppercase();
+    if let Some(rest) = t.strip_prefix('+') {
+        t = rest.to_string();
+    }
+    if let Some(e_idx) = t.find('E') {
+        let after = e_idx + 1;
+        if after < t.len() {
+            let next = t.as_bytes()[after];
+            if next != b'-' && next != b'+' {
+                t.insert(after, '+');
+            }
+        }
+    }
+    t
+}
+
+fn compare_cmp(
+    case: &Case,
+    actual: DecimalComparison,
+    ctx: &DecimalContext,
+    check_flags: bool,
+    out: &mut Outcome,
+) {
+    let exp = strip_quotes(&case.result);
+    let want = if exp == "-1" {
+        DecimalComparison::Ascending
+    } else if exp == "0" {
+        DecimalComparison::Equal
+    } else if exp == "1" {
+        DecimalComparison::Descending
+    } else if exp.to_uppercase().contains("NAN") || exp.starts_with('Q') {
+        DecimalComparison::Unordered
+    } else if let Some(rest) = exp.strip_prefix('#') {
+        match hex_to_u128(rest) {
+            Some(p) if Decimal128::from_dpd_bits(p).is_nan() => DecimalComparison::Unordered,
+            _ => {
+                out.skipped += 1;
+                return;
+            }
+        }
+    } else {
+        out.skipped += 1;
+        return;
+    };
+    finish(
+        case,
+        actual == want,
+        check_flags,
+        ctx,
+        &format!("{actual:?}"),
+        out,
+    );
+}
+
+fn compare_int(
+    case: &Case,
+    actual: i64,
+    ctx: &DecimalContext,
+    check_flags: bool,
+    out: &mut Outcome,
+) {
+    let exp = strip_quotes(&case.result);
+    let Ok(want) = exp.parse::<i64>() else {
+        out.skipped += 1;
+        return;
+    };
+    // Invalid conversion returns an unspecified sentinel; only the flag matters.
+    let value_ok = case.expected_flags.contains('i') || actual == want;
+    finish(case, value_ok, check_flags, ctx, &actual.to_string(), out);
+}
+
+fn compare_bool(
+    case: &Case,
+    actual: bool,
+    ctx: &DecimalContext,
+    check_flags: bool,
+    out: &mut Outcome,
+) {
+    let exp = strip_quotes(&case.result);
+    let want = match exp {
+        "1" => true,
+        "0" => false,
+        _ => {
+            out.skipped += 1;
+            return;
+        }
+    };
+    finish(
+        case,
+        actual == want,
+        check_flags,
+        ctx,
+        &actual.to_string(),
+        out,
+    );
+}
+
+fn finish(
+    case: &Case,
+    value_ok: bool,
+    check_flags: bool,
+    ctx: &DecimalContext,
+    got_repr: &str,
+    out: &mut Outcome,
+) {
+    let flags_ok = !check_flags || flags_match(case, ctx);
+    if value_ok && flags_ok {
+        out.passed += 1;
+    } else {
+        out.failed += 1;
+        if out.failures.len() < FAILURE_CAP {
+            out.failures.push(format!(
+                "[{}] {}: {}\n  value got {got_repr} want {} ok={value_ok}\n  flags got '{}' want '{}' ok={flags_ok}",
+                source_tag(case.source),
+                case.operation,
+                case.text,
+                case.result,
+                flag_letters(ctx.raised_flags()),
+                case.expected_flags,
+            ));
+        }
+    }
+}
+
+// MARK: - Flags
+
+fn flags_match(case: &Case, ctx: &DecimalContext) -> bool {
+    let mut expected = flags_from_letters(&case.expected_flags);
+    let mut got = ctx.raised_flags();
+    // fptest accommodates a tininess (underflow) divergence: strip `u` both sides.
+    if case.source == Source::Fptest {
+        expected = expected.subtracting(DecimalFlags::UNDERFLOW);
+        got = got.subtracting(DecimalFlags::UNDERFLOW);
+    }
+    got == expected
+}
+
+fn flags_from_letters(letters: &str) -> DecimalFlags {
+    let mut f = DecimalFlags::NONE;
+    for ch in letters.chars() {
+        let bit = match ch {
+            'x' => DecimalFlags::INEXACT,
+            'u' => DecimalFlags::UNDERFLOW,
+            'o' => DecimalFlags::OVERFLOW,
+            'z' => DecimalFlags::DIVISION_BY_ZERO,
+            'i' => DecimalFlags::INVALID_OPERATION,
+            _ => DecimalFlags::NONE,
+        };
+        f = f.union(bit);
+    }
+    f
+}
+
+fn flag_letters(f: DecimalFlags) -> String {
+    let mut s = String::new();
+    if f.contains(DecimalFlags::INEXACT) {
+        s.push('x');
+    }
+    if f.contains(DecimalFlags::UNDERFLOW) {
+        s.push('u');
+    }
+    if f.contains(DecimalFlags::OVERFLOW) {
+        s.push('o');
+    }
+    if f.contains(DecimalFlags::DIVISION_BY_ZERO) {
+        s.push('z');
+    }
+    if f.contains(DecimalFlags::INVALID_OPERATION) {
+        s.push('i');
+    }
+    s
+}
+
+fn is_format_op(op: &str) -> bool {
+    matches!(op, "tosci" | "toeng" | "toexp" | "toraw")
+}
+
+fn is_min_max_number(op: &str) -> bool {
+    matches!(op, "max" | "min" | "maxmag" | "minmag")
+}
+
+fn source_tag(source: Source) -> &'static str {
+    match source {
+        Source::Dectest => "dectest",
+        Source::Fptest => "fptest",
+        Source::Intel => "intel",
+        Source::Native => "native",
+    }
+}

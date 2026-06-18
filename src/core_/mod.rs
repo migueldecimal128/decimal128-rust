@@ -18,6 +18,8 @@
 #![allow(clippy::upper_case_acronyms)]
 #![allow(clippy::too_many_arguments, clippy::manual_range_contains)]
 
+#[cfg(feature = "std")]
+mod basic_finance;
 mod bexp_minmax;
 mod comparison754;
 mod context;
@@ -77,6 +79,8 @@ mod u256_sqrt;
 #[cfg(test)]
 mod tests;
 
+#[cfg(feature = "std")]
+pub(crate) use basic_finance::*;
 pub(crate) use bexp_minmax::*;
 pub(crate) use comparison754::*;
 pub(crate) use context::*;

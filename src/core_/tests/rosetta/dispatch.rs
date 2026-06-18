@@ -781,7 +781,7 @@ const FAILURE_CAP: usize = 40;
 
 /// The dectest corpus files shipped under tests/resources/dectest (mirrors
 /// RosettaDectestMaps.corpusFiles).
-const CORPUS_FILES: &[&str] = &[
+pub(super) const CORPUS_FILES: &[&str] = &[
     "_754_2019.dectest",
     "decQuad.decTest",
     "dqAbs.decTest",
@@ -1057,7 +1057,7 @@ fn trap_wrap_delta(case: &Case, observed: D128, ctx: &Context) -> Option<i64> {
 /// implemented ops only the abs/minus entries can fire; the rest reference
 /// not-yet-implemented ops (filtered earlier) and are kept for fidelity / future
 /// waves.
-const SKIP_LINES: &[&str] = &[
+pub(super) const SKIP_LINES: &[&str] = &[
     "dqabs523 abs  sNaN    ->  NaN   Invalid_operation",
     "dqabs525 abs  sNaN33  ->  NaN33 Invalid_operation",
     "dqabs526 abs  -NaN22  -> -NaN22",

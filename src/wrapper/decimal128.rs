@@ -15,8 +15,8 @@ use crate::core_::{
     d128_add_ctx, d128_add_rnd, d128_add_tte, d128_compare, d128_copySign, d128_divide_ctx,
     d128_divide_rnd, d128_divide_tte, d128_divideInteger, d128_divideInteger_ctx, d128_fma_ctx,
     d128_fma_tte, d128_fromInt, d128_fromUInt, d128_isEqual, d128_logB, d128_multiply_ctx,
-    d128_multiply_rnd, d128_multiply_tte, d128_negate, d128_quantize, d128_remainderNear,
-    d128_remainderNear_ctx, d128_remainderTrunc, d128_remainderTrunc_ctx,
+    d128_multiply_rnd, d128_multiply_tte, d128_negate, d128_nextDown, d128_nextUp, d128_quantize,
+    d128_remainderNear, d128_remainderNear_ctx, d128_remainderTrunc, d128_remainderTrunc_ctx,
     d128_roundToIntegralSignalInexact, d128_roundToIntegralTiesToAway,
     d128_roundToIntegralTiesToEven, d128_roundToIntegralTowardNegative,
     d128_roundToIntegralTowardPositive, d128_roundToIntegralTowardZero, d128_scaleB,
@@ -331,6 +331,15 @@ impl Decimal128 {
     }
     pub fn quantized_to_context(self, other: Decimal128, context: &DecimalContext) -> Decimal128 {
         Decimal128::from_core(d128_quantize(self.core, other.core, Some(context.core())))
+    }
+
+    /// The smallest representable value greater than `self` (IEEE `nextUp`).
+    pub fn next_up(self) -> Decimal128 {
+        Decimal128::from_core(d128_nextUp(self.core, None))
+    }
+    /// The largest representable value smaller than `self` (IEEE `nextDown`).
+    pub fn next_down(self) -> Decimal128 {
+        Decimal128::from_core(d128_nextDown(self.core, None))
     }
 
     /// `self` with trailing zeros removed (value-preserving; exact).

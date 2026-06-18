@@ -5,11 +5,21 @@
 // DecimalContext).
 
 use decimal128::{
-    Decimal128, DecimalComparison, DecimalContext, DecimalFlags, DecimalStyle, IeeeClass, Rounding,
+    Decimal128, DecimalComparison, DecimalContext, DecimalFlags, DecimalStyle, Finance, IeeeClass,
+    Rounding,
 };
 
 fn d(n: i64) -> Decimal128 {
     Decimal128::from(n)
+}
+
+fn p(s: &str) -> Decimal128 {
+    Decimal128::parse(s).unwrap()
+}
+
+/// Tolerance comparison for the inexact finance functions (Finance.md §8).
+fn approx(a: Decimal128, b: Decimal128, tol: &str) -> bool {
+    (a - b).magnitude() < p(tol)
 }
 
 #[test]
@@ -292,6 +302,101 @@ fn from_int128_exactly() {
     // 10^34 needs 35 digits; i128::MAX ~39 digits: neither is exact.
     assert!(Decimal128::from_u128_exactly(10u128.pow(34)).is_none());
     assert!(Decimal128::from_i128_exactly(i128::MAX).is_none());
+}
+
+#[test]
+fn finance_scalars() {
+    // Exact (terminating-decimal) results.
+    assert_eq!(Finance::simple_interest(d(1000), p("0.05"), d(3)), p("150"));
+    assert_eq!(
+        Finance::compound_interest(d(1000), p("0.05"), 3),
+        p("1157.625")
+    );
+
+    // Single-flow round-trip: present_value ∘ future_value ≈ identity.
+    let fv = Finance::future_value(d(1000), p("0.05"), 10);
+    assert!(approx(
+        Finance::present_value(fv, p("0.05"), 10),
+        d(1000),
+        "1e-25"
+    ));
+
+    // Annuity identity: FVA = PVA · (1+r)^n.
+    let pva = Finance::present_value_annuity(d(100), p("0.05"), 10);
+    let fva = Finance::future_value_annuity(d(100), p("0.05"), 10);
+    assert!(approx(
+        fva,
+        Finance::future_value(pva, p("0.05"), 10),
+        "1e-20"
+    ));
+
+    // CAGR: (200/100)^(1/10) − 1 ≈ 0.0717734625.
+    assert!(approx(
+        Finance::cagr(d(100), d(200), 10),
+        p("0.0717734625"),
+        "1e-9"
+    ));
+    // EAR: (1.01)^12 − 1 ≈ 0.1268250301.
+    assert!(approx(
+        Finance::effective_annual_rate(p("0.12"), 12),
+        p("0.1268250301"),
+        "1e-9"
+    ));
+
+    // r = 0 special cases avoid 0/0.
+    assert_eq!(
+        Finance::mortgage_payment(d(1200), Decimal128::ZERO, 12),
+        d(100)
+    );
+    assert_eq!(
+        Finance::present_value_annuity(d(50), Decimal128::ZERO, 4),
+        d(200)
+    );
+}
+
+#[test]
+fn finance_amortization() {
+    let principal = d(100_000);
+    let rate = p("0.005");
+    let sched = Finance::amortization_schedule(principal, rate, 360);
+    assert_eq!(sched.len(), 360);
+    assert_eq!(sched[0].period, 1);
+    // The final balance is snapped to exactly zero.
+    assert_eq!(sched[359].balance, Decimal128::ZERO);
+    // Principal repaid across the schedule sums (within a cent) to the principal.
+    let mut paid = Decimal128::ZERO;
+    for row in &sched {
+        paid += row.principal_paid;
+    }
+    assert!(approx(paid, principal, "0.01"));
+    // Each period: payment = interest + principal_paid.
+    let r0 = sched[0];
+    assert_eq!(r0.interest + r0.principal_paid, r0.payment);
+}
+
+#[test]
+fn finance_dcf() {
+    // NPV at rate 0 is the plain sum.
+    assert_eq!(
+        Finance::npv(Decimal128::ZERO, &[d(10), d(20), d(30)]),
+        d(60)
+    );
+
+    // IRR: the defining property is NPV(irr, flows) ≈ 0.
+    let flows = [d(-100), d(30), d(35), d(40), d(45)];
+    let irr = Finance::irr_default(&flows).expect("irr should converge");
+    // The defining property: NPV at the IRR is ~0.
+    assert!(approx(Finance::npv(irr, &flows), Decimal128::ZERO, "1e-6"));
+    assert!(irr > p("0.1") && irr < p("0.2")); // sane range
+
+    // MIRR of a typical project: finite and positive.
+    let mirr = Finance::mirr(
+        &[d(-1000), d(500), d(400), d(300), d(200)],
+        p("0.10"),
+        p("0.12"),
+    );
+    assert!(mirr.is_finite());
+    assert!(mirr > Decimal128::ZERO);
 }
 
 #[test]

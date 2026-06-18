@@ -12,6 +12,8 @@
 mod comparison;
 mod context;
 mod decimal128;
+#[cfg(feature = "std")]
+mod finance;
 mod flags;
 #[cfg(feature = "std")]
 mod format;
@@ -25,6 +27,8 @@ mod style;
 pub use comparison::DecimalComparison;
 pub use context::DecimalContext;
 pub use decimal128::Decimal128;
+#[cfg(feature = "std")]
+pub use finance::{AmortizationRow, Finance};
 pub use flags::DecimalFlags;
 pub use ieee_class::IeeeClass;
 pub use rounding::Rounding;
