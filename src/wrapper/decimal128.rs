@@ -1,8 +1,10 @@
 //! The public `Decimal128` value type (`WrapperLayer.md §2.1`, §4.1–§4.4). A
 //! `Copy` value struct encapsulating the engine `D128` (decision D-R9): wrapping
-//! is zero-cost (two `i64`s). The arithmetic/classification surface lands in
-//! later phases; this phase brings construction, the well-known values, the
-//! operator triad, and IEEE `PartialEq`/`PartialOrd` (matching `f64`).
+//! is zero-cost (two `i64`s). Carries construction, the well-known values, the
+//! operator triad, IEEE `PartialEq`/`PartialOrd` (matching `f64`), the
+//! three-form arithmetic methods, classification/sign/quantum, integer
+//! conversion, and the static min/max. (Comparison lives in `ordering`, math in
+//! `math`, interchange in `interchange`, formatting in `format`.)
 
 use core::cmp::Ordering;
 use core::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Sub, SubAssign};
@@ -34,6 +36,8 @@ use crate::core_::{
     d128_toInt64TowardPositiveSignalInexact, d128_toInt64TowardZero,
     d128_toInt64TowardZeroSignalInexact,
 };
+use crate::core_::{d128_parse, decimalFNZ_128};
+use crate::primitive::{U128, isLt_pow10_34_bool_128};
 
 /// An IEEE 754-2019 decimal128 value.
 ///
@@ -73,6 +77,37 @@ impl Decimal128 {
     pub fn from_sign_magnitude(sign_of: Decimal128, magnitude_of: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_copySign(magnitude_of.core, sign_of.core))
     }
+
+    /// Parse a decimal string, context-free: ties-to-even, no flags, `None` for
+    /// unparseable input (§4.5). For IEEE/GDAS parse semantics (round + flags,
+    /// NaN on malformed) use [`DecimalContext::parse_ieee`].
+    pub fn parse(text: &str) -> Option<Decimal128> {
+        d128_parse(text).map(Decimal128::from_core)
+    }
+
+    /// Construct exactly from a 128-bit signed integer, or `None` if it needs
+    /// more than 34 significant digits (the `exactly:` failure). `From<i64>` etc.
+    /// are the infallible smaller-width constructors.
+    pub fn from_i128_exactly(n: i128) -> Option<Decimal128> {
+        Decimal128::from_u128_magnitude(n < 0, n.unsigned_abs())
+    }
+    /// Construct exactly from a 128-bit unsigned integer, or `None` if it needs
+    /// more than 34 significant digits.
+    pub fn from_u128_exactly(n: u128) -> Option<Decimal128> {
+        Decimal128::from_u128_magnitude(false, n)
+    }
+
+    fn from_u128_magnitude(sign: bool, mag: u128) -> Option<Decimal128> {
+        if mag == 0 {
+            return Some(Decimal128::ZERO);
+        }
+        let coeff = U128(mag);
+        if isLt_pow10_34_bool_128(coeff.dw0(), coeff.dw1()) {
+            Some(Decimal128::from_core(decimalFNZ_128(sign, 0, coeff)))
+        } else {
+            None
+        }
+    }
 }
 
 impl Default for Decimal128 {
@@ -82,8 +117,8 @@ impl Default for Decimal128 {
 }
 
 // MARK: - Construction from machine integers (all infallible: i64/u64 fit in 34
-// significant digits). `TryFrom<i128/u128>` (the `exactly:` >34-digit failure)
-// lands in a later phase.
+// significant digits). The 128-bit `exactly:` constructors (which can fail) are
+// `from_i128_exactly` / `from_u128_exactly` above.
 
 impl From<i64> for Decimal128 {
     fn from(n: i64) -> Decimal128 {

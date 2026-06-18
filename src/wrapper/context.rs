@@ -4,9 +4,10 @@
 //! task" contract that Swift can only document (its `DecimalContext` is a
 //! non-`Sendable` class).
 
+use super::decimal128::Decimal128;
 use super::flags::DecimalFlags;
 use super::rounding::Rounding;
-use crate::core_::Context;
+use crate::core_::{Context, d128_parse_ctx};
 
 /// A rounding direction and a flag sink that `*_context` operations accumulate
 /// into. Construct one, drive context-flavored operations with it, then read
@@ -54,6 +55,19 @@ impl DecimalContext {
     /// Reset the flag sink to empty.
     pub fn clear_flags(&self) {
         self.inner.clear();
+    }
+
+    /// IEEE/GDAS parse (§4.5): rounds an over-precision literal by this context's
+    /// rounding (raising `inexact`), and yields a quiet NaN with
+    /// `invalidOperation` for malformed input — never a failure. Flags accumulate
+    /// into this context. (Contrast [`Decimal128::parse`], which is context-free
+    /// and returns `None` on malformed input.)
+    pub fn parse_ieee(&self, text: &str) -> Decimal128 {
+        match d128_parse_ctx(text, &self.inner) {
+            Some(d) => Decimal128::from_core(d),
+            // d128_parse_ctx already raised invalidOperation on the context.
+            None => Decimal128::NAN,
+        }
     }
 
     /// The wrapped engine context (used by the `Decimal128` `*_context`

@@ -237,6 +237,64 @@ fn formatting() {
 }
 
 #[test]
+fn parsing() {
+    assert_eq!(
+        Decimal128::parse("1.5"),
+        Some(d(15).scaled_by_power_of_10(-1))
+    );
+    assert!(Decimal128::parse("xyz").is_none());
+    assert!(Decimal128::parse("NaN").unwrap().is_nan());
+    assert_eq!(Decimal128::parse("Infinity"), Some(Decimal128::INFINITY));
+    assert!(Decimal128::parse("-0").unwrap().is_sign_negative());
+    // Round-trip through Display.
+    assert_eq!(
+        format!("{}", Decimal128::parse("3.14159").unwrap()),
+        "3.14159"
+    );
+}
+
+#[test]
+fn parse_ieee_context() {
+    let ctx = DecimalContext::new();
+    let x = ctx.parse_ieee("2.5");
+    assert_eq!(x, Decimal128::parse("2.5").unwrap());
+    assert!(ctx.raised_flags().is_empty());
+
+    // A 35-significant-digit literal rounds (inexact) under parse_ieee.
+    ctx.clear_flags();
+    let _ = ctx.parse_ieee("12345678901234567890123456789012345");
+    assert!(ctx.raised_flags().contains(DecimalFlags::INEXACT));
+
+    // Malformed -> quiet NaN + invalidOperation (never a failure).
+    let ctx2 = DecimalContext::new();
+    let bad = ctx2.parse_ieee("xyz");
+    assert!(bad.is_nan());
+    assert!(
+        ctx2.raised_flags()
+            .contains(DecimalFlags::INVALID_OPERATION)
+    );
+}
+
+#[test]
+fn from_int128_exactly() {
+    assert_eq!(Decimal128::from_i128_exactly(0), Some(Decimal128::ZERO));
+    assert_eq!(Decimal128::from_i128_exactly(-42), Some(d(-42)));
+    assert_eq!(
+        Decimal128::from_i128_exactly(1_234_567_890_123_456_789i128),
+        Decimal128::parse("1234567890123456789")
+    );
+    // 34 nines: exactly representable.
+    let nines = 10u128.pow(34) - 1;
+    assert_eq!(
+        Decimal128::from_u128_exactly(nines),
+        Decimal128::parse("9999999999999999999999999999999999")
+    );
+    // 10^34 needs 35 digits; i128::MAX ~39 digits: neither is exact.
+    assert!(Decimal128::from_u128_exactly(10u128.pow(34)).is_none());
+    assert!(Decimal128::from_i128_exactly(i128::MAX).is_none());
+}
+
+#[test]
 fn sign_construction() {
     // from_sign_magnitude = copySign (bit-level).
     let neg = Decimal128::from_sign_magnitude(d(-1), d(5));
