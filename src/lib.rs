@@ -39,3 +39,6 @@ mod verify;
 
 mod core_;
 mod primitive;
+mod wrapper;
+
+pub use wrapper::*;

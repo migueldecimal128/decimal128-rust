@@ -58,6 +58,16 @@ impl Context {
         self.flags.get().isSet(exception)
     }
 
+    /// Reset the flag sink to empty (the wrapper's `DecimalContext.clear_flags`).
+    pub(crate) fn clear(&self) {
+        self.flags.set(Flags::new());
+    }
+
+    /// Replace the rounding direction (the wrapper's `DecimalContext.set_rounding`).
+    pub(crate) fn set_round(&mut self, round: Round) {
+        self.round = round;
+    }
+
     pub(crate) fn isOverflow(&self) -> bool {
         self.isSet(Exception754::OVERFLOW)
     }
