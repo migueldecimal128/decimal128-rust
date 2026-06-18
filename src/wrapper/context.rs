@@ -62,7 +62,7 @@ impl DecimalContext {
     /// `invalidOperation` for malformed input — never a failure. Flags accumulate
     /// into this context. (Contrast [`Decimal128::parse`], which is context-free
     /// and returns `None` on malformed input.)
-    pub fn parse_ieee(&self, text: &str) -> Decimal128 {
+    pub fn parse_or_nan(&self, text: &str) -> Decimal128 {
         match d128_parse_ctx(text, &self.inner) {
             Some(d) => Decimal128::from_core(d),
             // d128_parse_ctx already raised invalidOperation on the context.
@@ -71,7 +71,7 @@ impl DecimalContext {
     }
 
     /// The wrapped engine context (used by the `Decimal128` `*_context`
-    /// operations and `parse_ieee`, added in later phases).
+    /// operations and `parse_or_nan`, added in later phases).
     pub(crate) fn core(&self) -> &Context {
         &self.inner
     }

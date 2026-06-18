@@ -36,7 +36,7 @@ use crate::core_::{
     d128_toInt64TowardPositiveSignalInexact, d128_toInt64TowardZero,
     d128_toInt64TowardZeroSignalInexact,
 };
-use crate::core_::{d128_parse, decimalFNZ_128};
+use crate::core_::{d128_parse, d128_parseOrNaN, decimalFNZ_128};
 use crate::primitive::{U128, isLt_pow10_34_bool_128};
 
 /// An IEEE 754-2019 decimal128 value.
@@ -80,9 +80,18 @@ impl Decimal128 {
 
     /// Parse a decimal string, context-free: ties-to-even, no flags, `None` for
     /// unparseable input (§4.5). For IEEE/GDAS parse semantics (round + flags,
-    /// NaN on malformed) use [`DecimalContext::parse_ieee`].
+    /// NaN on malformed) use [`DecimalContext::parse_or_nan`].
     pub fn parse(text: &str) -> Option<Decimal128> {
         d128_parse(text).map(Decimal128::from_core)
+    }
+
+    /// Parse a decimal string, returning a quiet NaN instead of `None` when the
+    /// text is unparseable. Context-free: ties-to-even, no flags — the only
+    /// difference from [`parse`](Decimal128::parse) is that failure is reported
+    /// in-band as a NaN rather than `None`. For IEEE/GDAS parse semantics
+    /// (round + flags) use [`DecimalContext::parse_or_nan`].
+    pub fn parse_or_nan(text: &str) -> Decimal128 {
+        Decimal128::from_core(d128_parseOrNaN(text))
     }
 
     /// Construct exactly from a 128-bit signed integer, or `None` if it needs

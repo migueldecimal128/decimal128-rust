@@ -264,20 +264,20 @@ fn parsing() {
 }
 
 #[test]
-fn parse_ieee_context() {
+fn parse_or_nan_context() {
     let ctx = DecimalContext::new();
-    let x = ctx.parse_ieee("2.5");
+    let x = ctx.parse_or_nan("2.5");
     assert_eq!(x, Decimal128::parse("2.5").unwrap());
     assert!(ctx.raised_flags().is_empty());
 
-    // A 35-significant-digit literal rounds (inexact) under parse_ieee.
+    // A 35-significant-digit literal rounds (inexact) under parse_or_nan.
     ctx.clear_flags();
-    let _ = ctx.parse_ieee("12345678901234567890123456789012345");
+    let _ = ctx.parse_or_nan("12345678901234567890123456789012345");
     assert!(ctx.raised_flags().contains(DecimalFlags::INEXACT));
 
     // Malformed -> quiet NaN + invalidOperation (never a failure).
     let ctx2 = DecimalContext::new();
-    let bad = ctx2.parse_ieee("xyz");
+    let bad = ctx2.parse_or_nan("xyz");
     assert!(bad.is_nan());
     assert!(
         ctx2.raised_flags()

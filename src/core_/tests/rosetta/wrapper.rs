@@ -3,7 +3,7 @@
 // access), reusing the neutral case parsers; only the dispatch + comparison
 // differ. The real proof that the wrapper transduces the validated engine.
 //
-//   - operands  -> public construction: from_bid/dpd_bits for hex, ctx.parse_ieee
+//   - operands  -> public construction: from_bid/dpd_bits for hex, ctx.parse_or_nan
 //                  for dectest decimals (round + flag on parse), Decimal128::parse
 //                  elsewhere, + Q/S NaN literals.
 //   - operation -> public Decimal128 methods, flag-tracked via DecimalContext.
@@ -478,8 +478,8 @@ fn decode(s: &str, pctx: Option<&DecimalContext>) -> Option<Decimal128> {
     }
     let t = strip_quotes(s);
     match pctx {
-        Some(ctx) => Some(ctx.parse_ieee(t)),
-        None => Decimal128::parse(t),
+        Some(ctx) => Some(ctx.parse_or_nan(t)),
+        None => Some(Decimal128::parse_or_nan(t)),
     }
 }
 
