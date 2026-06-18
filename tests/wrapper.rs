@@ -4,7 +4,249 @@
 // types (Rounding / DecimalStyle / DecimalFlags / DecimalComparison / IeeeClass /
 // DecimalContext).
 
-use decimal128::{DecimalContext, DecimalFlags, DecimalStyle, Rounding};
+use decimal128::{
+    Decimal128, DecimalComparison, DecimalContext, DecimalFlags, DecimalStyle, IeeeClass, Rounding,
+};
+
+fn d(n: i64) -> Decimal128 {
+    Decimal128::from(n)
+}
+
+#[test]
+fn integer_construction_and_operators() {
+    assert!(d(2) + d(3) == d(5));
+    assert!(d(10) - d(4) == d(6));
+    assert!(d(6) * d(7) == d(42));
+    assert!(d(20) / d(4) == d(5));
+    assert!(-d(5) == d(-5));
+
+    let mut acc = d(1);
+    acc += d(2);
+    acc *= d(10);
+    acc -= d(5);
+    assert!(acc == d(25));
+
+    // Mixed integer widths construct equal values.
+    assert!(Decimal128::from(7i32) == Decimal128::from(7u64));
+    assert!(Decimal128::from(0u32) == Decimal128::ZERO);
+    assert!(Decimal128::default() == Decimal128::ZERO);
+}
+
+#[test]
+fn ieee_equality_and_ordering() {
+    // +0 == -0.
+    let neg_zero = -Decimal128::ZERO;
+    assert!(neg_zero == Decimal128::ZERO);
+
+    // NaN is unequal to everything, including itself, and unordered.
+    let nan = Decimal128::NAN;
+    assert!(nan != nan);
+    assert!(nan != d(1));
+    assert!(nan.partial_cmp(&d(1)).is_none());
+    // Every ordering operator is false against NaN (bind first: clippy dislikes
+    // `!` applied directly to a partial-ord comparison).
+    let (lt, gt, ge) = (nan < d(1), nan > d(1), nan >= d(1));
+    assert!(!lt && !gt && !ge);
+
+    // Ordering of finite values.
+    assert!(d(-3) < d(2));
+    assert!(d(2) <= d(2));
+    assert!(Decimal128::INFINITY > d(0));
+    assert!(-Decimal128::INFINITY < d(0));
+}
+
+#[test]
+fn arithmetic_methods() {
+    // fma: self + lhs*rhs.
+    assert!(d(4).adding_product(d(2), d(3)) == d(10));
+    // remainder variants.
+    assert!(d(7).truncating_remainder(d(2)) == d(1));
+    assert!(d(7).remainder(d(2)) == d(-1)); // nearest: 7 = 4*2 - 1
+    assert!(d(7).integer_divided_by(d(2)) == d(3));
+    // scale / quantize.
+    assert!(d(5).scaled_by_power_of_10(3) == d(5000));
+    assert!(d(5000).scaled_by_power_of_10(-3) == d(5));
+    assert!(d(5).quantized_to(d(1)) == d(5));
+    // strip is value-preserving.
+    assert!(d(100).stripping_trailing_zeros() == d(100));
+}
+
+#[test]
+fn rounding_and_context_forms() {
+    // 1.5 built without a literal (parse is a later phase).
+    let one_point_five = d(15).scaled_by_power_of_10(-1);
+    assert!(one_point_five.rounded(Rounding::ToNearestOrEven) == d(2));
+    assert!(one_point_five.rounded(Rounding::TowardZero) == d(1));
+    assert!(one_point_five.rounded(Rounding::TowardPositive) == d(2));
+
+    // Directed rounding of 1/3 differs by direction.
+    let down = d(1).divided_by_rounding(d(3), Rounding::TowardZero);
+    let up = d(1).divided_by_rounding(d(3), Rounding::TowardPositive);
+    assert!(down != up);
+
+    // The context form accumulates flags.
+    let ctx = DecimalContext::new();
+    let _third = d(1).divided_by_context(d(3), &ctx);
+    assert!(ctx.raised_flags().contains(DecimalFlags::INEXACT));
+    ctx.clear_flags();
+    let _exact = d(6).divided_by_context(d(3), &ctx); // 2, exact
+    assert!(ctx.raised_flags().is_empty());
+
+    // Division by zero records the flag and yields infinity.
+    let ctx2 = DecimalContext::new();
+    let inf = d(5).divided_by_context(d(0), &ctx2);
+    assert!(inf == Decimal128::INFINITY);
+    assert!(ctx2.raised_flags().contains(DecimalFlags::DIVISION_BY_ZERO));
+}
+
+#[test]
+fn math_methods() {
+    assert!(d(144).square_root() == d(12));
+    assert!(d(1000).log10() == d(3)); // exact power of ten
+    assert!(d(2).exp10() == d(100)); // 10^2
+    assert!(d(2).raised_to(d(10)) == d(1024)); // integer exponent -> exact
+    // exp / ln round-trip through round-to-integral.
+    assert!(d(5).exp().ln().rounded(Rounding::ToNearestOrEven) == d(5));
+    assert!(d(1).exp().ln().rounded(Rounding::ToNearestOrEven) == d(1));
+}
+
+#[test]
+fn classification_and_sign() {
+    assert!(Decimal128::NAN.is_nan());
+    assert!(Decimal128::SIGNALING_NAN.is_signaling_nan());
+    assert!(Decimal128::INFINITY.is_infinite());
+    assert!(Decimal128::ZERO.is_zero());
+    assert!(d(5).is_finite() && d(5).is_normal());
+    assert!(!d(5).is_nan() && !d(5).is_infinite());
+
+    assert!((-d(5)).is_sign_negative());
+    assert!(d(5).is_sign_positive());
+    assert!((-Decimal128::ZERO).is_sign_negative()); // bit-level, like f64
+
+    assert_eq!(d(5).floating_point_class(), IeeeClass::PositiveNormal);
+    assert_eq!((-d(5)).floating_point_class(), IeeeClass::NegativeNormal);
+    assert_eq!(Decimal128::NAN.floating_point_class(), IeeeClass::QuietNaN);
+    assert_eq!(
+        Decimal128::INFINITY.floating_point_class(),
+        IeeeClass::PositiveInfinity
+    );
+
+    // magnitude / negate are bit-level.
+    assert_eq!((-d(5)).magnitude(), d(5));
+    let mut x = d(5);
+    x.negate();
+    assert_eq!(x, d(-5));
+}
+
+#[test]
+fn quantum_and_conversion() {
+    assert!(d(5).has_same_quantum(d(7))); // both qExp 0
+    let five_tenths = d(50).scaled_by_power_of_10(-1); // value 5, qExp -1
+    assert!(!d(5).has_same_quantum(five_tenths));
+    assert_eq!(d(5).quantum_exponent(None), 0);
+    assert_eq!(five_tenths.quantum_exponent(None), -1);
+
+    // to_int64 dispatch on rounding.
+    assert_eq!(d(7).to_int64(Rounding::TowardZero, None), 7);
+    let one_point_five = d(15).scaled_by_power_of_10(-1);
+    assert_eq!(one_point_five.to_int64(Rounding::ToNearestOrEven, None), 2);
+    assert_eq!(one_point_five.to_int64(Rounding::TowardZero, None), 1);
+
+    // signaling-inexact form raises inexact.
+    let ctx = DecimalContext::new();
+    assert_eq!(
+        one_point_five.to_int64_signaling_inexact(Rounding::TowardZero, Some(&ctx)),
+        1
+    );
+    assert!(ctx.raised_flags().contains(DecimalFlags::INEXACT));
+
+    // NaN -> sentinel + invalid.
+    let ctx2 = DecimalContext::new();
+    let _ = Decimal128::NAN.to_int64(Rounding::TowardZero, Some(&ctx2));
+    assert!(
+        ctx2.raised_flags()
+            .contains(DecimalFlags::INVALID_OPERATION)
+    );
+}
+
+#[test]
+fn min_max() {
+    assert_eq!(Decimal128::minimum(d(2), d(3)), d(2));
+    assert_eq!(Decimal128::maximum(d(2), d(3)), d(3));
+    // Magnitude tie broken by signed value.
+    assert_eq!(Decimal128::maximum_magnitude(-d(5), d(3)), -d(5));
+    assert_eq!(Decimal128::minimum_magnitude(-d(5), d(3)), d(3));
+    // Propagate vs Number on a NaN operand.
+    assert!(Decimal128::minimum(d(5), Decimal128::NAN).is_nan());
+    assert_eq!(Decimal128::minimum_number(d(5), Decimal128::NAN), d(5));
+    assert_eq!(Decimal128::maximum_number(Decimal128::NAN, d(3)), d(3));
+}
+
+#[test]
+fn comparison_and_predicates() {
+    assert_eq!(d(2).compared(d(3)), DecimalComparison::Ascending);
+    assert_eq!(d(3).compared(d(3)), DecimalComparison::Equal);
+    assert_eq!(d(5).compared(d(3)), DecimalComparison::Descending);
+    assert_eq!(Decimal128::NAN.compared(d(1)), DecimalComparison::Unordered);
+
+    // Numerically equal, distinct cohort: total order ranks the smaller exponent
+    // first (1.00 < 1.0) while the numeric compare is Equal.
+    let one_point_zero = d(10).scaled_by_power_of_10(-1); // 1.0
+    let one_point_zero_zero = d(100).scaled_by_power_of_10(-2); // 1.00
+    assert_eq!(
+        one_point_zero.compared(one_point_zero_zero),
+        DecimalComparison::Equal
+    );
+    assert_eq!(
+        one_point_zero_zero.total_ordering(one_point_zero),
+        DecimalComparison::Ascending
+    );
+    assert!(one_point_zero_zero.is_totally_ordered_below_or_equal_to(one_point_zero));
+
+    assert!(d(2).is_less(d(3)));
+    assert!(d(2).is_less_than_or_equal_to(d(2)));
+    assert!(d(2).is_equal(d(2)));
+    assert!(Decimal128::NAN.is_unordered(d(1)));
+}
+
+#[test]
+fn interchange_roundtrip() {
+    for &v in &[d(0), d(5), d(-5), d(1000), Decimal128::INFINITY] {
+        assert_eq!(Decimal128::from_bid_bits(v.bid_bits()), v);
+        assert_eq!(Decimal128::from_dpd_bits(v.dpd_bits()), v);
+    }
+    // NaN survives the round-trip (compare via bits, since NaN != NaN).
+    let nan = Decimal128::NAN;
+    assert_eq!(
+        Decimal128::from_bid_bits(nan.bid_bits()).bid_bits(),
+        nan.bid_bits()
+    );
+    // BID and DPD encode the same value with different bit patterns.
+    assert_ne!(d(5).bid_bits(), d(5).dpd_bits());
+}
+
+#[test]
+fn formatting() {
+    assert_eq!(d(5).string(DecimalStyle::Automatic), "5");
+    assert_eq!(format!("{}", d(-5)), "-5");
+    assert_eq!(format!("{}", Decimal128::NAN), "NaN");
+    assert_eq!(format!("{}", Decimal128::INFINITY), "Infinity");
+    let one_point_five = d(15).scaled_by_power_of_10(-1);
+    assert_eq!(format!("{}", one_point_five), "1.5");
+    assert_eq!(one_point_five.string(DecimalStyle::Exponential), "1.5E+0");
+}
+
+#[test]
+fn sign_construction() {
+    // from_sign_magnitude = copySign (bit-level).
+    let neg = Decimal128::from_sign_magnitude(d(-1), d(5));
+    assert!(neg == d(-5));
+    let pos = Decimal128::from_sign_magnitude(d(1), d(-5));
+    assert!(pos == d(5));
+    // sign carried onto zero is a bit-level operation: -0 == +0 numerically.
+    let neg_zero = Decimal128::from_sign_magnitude(d(-1), Decimal128::ZERO);
+    assert!(neg_zero == Decimal128::ZERO);
+}
 
 #[test]
 fn rounding_default_and_eq() {

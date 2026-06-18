@@ -4,18 +4,27 @@
 //! (operators, `PartialEq`/`PartialOrd`, native `u128` interchange). Re-exported
 //! at the crate root by `lib.rs`.
 //!
-//! Phase 1 (this commit): the supporting public types. The `Decimal128` value
-//! type and its operations land in later phases.
+//! In place: the supporting public types and the `Decimal128` value type with
+//! construction, well-known values, the operator triad, and IEEE
+//! `PartialEq`/`PartialOrd`. The arithmetic-method / classification / parse /
+//! format / interchange surface lands in later phases.
 
 mod comparison;
 mod context;
+mod decimal128;
 mod flags;
+#[cfg(feature = "std")]
+mod format;
 mod ieee_class;
+mod interchange;
+mod math;
+mod ordering;
 mod rounding;
 mod style;
 
 pub use comparison::DecimalComparison;
 pub use context::DecimalContext;
+pub use decimal128::Decimal128;
 pub use flags::DecimalFlags;
 pub use ieee_class::IeeeClass;
 pub use rounding::Rounding;

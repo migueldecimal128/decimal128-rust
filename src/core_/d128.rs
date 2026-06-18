@@ -281,6 +281,13 @@ pub(crate) fn d128_nan_64x64(
     D128::new(payload_lo64, ubd_hi)
 }
 
+// Canonical +0 (sign 0, qExp 0, coeff 0): every field zero, by the
+// `from_sign_qexp_coeff` encoding. Backs the wrapper's `Decimal128::ZERO`.
+pub(crate) const D128_ZERO: D128 = D128 {
+    ubdLo64: 0,
+    ubdHi64: 0,
+};
+
 // Payload-0 NaN/Infinity constants, as direct field literals (fold to static
 // data, no lazy guard).
 pub(crate) const D128_QNAN0: D128 = D128 {
