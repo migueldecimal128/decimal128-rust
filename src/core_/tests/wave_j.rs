@@ -4,7 +4,7 @@
 // exercise (no dq* files). Integer-exponent pow/pown/compound and power-of-two
 // rootn are exact; the transcendental pow path is checked via round-to-integral.
 
-use super::*;
+use crate::core_::*;
 
 fn p(s: &str) -> D128 {
     d128_parse(s).unwrap()

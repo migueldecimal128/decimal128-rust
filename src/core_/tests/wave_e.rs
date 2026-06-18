@@ -1,6 +1,6 @@
 // Tests for the Phase-3 wave-E D38 arithmetic + general division/sqrt.
 
-use super::*;
+use crate::core_::*;
 use crate::primitive::*;
 
 fn u256_of_pow10(k: i64) -> U256 {

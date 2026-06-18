@@ -2,7 +2,7 @@
 // checked against ground truth (the wave-1-verified pow10 table, native u128/f64
 // arithmetic, and multiply/divide round-trips).
 
-use super::*;
+use crate::primitive::*;
 
 fn u256_of_pow10(k: i64) -> U256 {
     if k <= 38 {

@@ -1,6 +1,6 @@
 // Tests for the Phase-3 wave-D finalize pipeline + D38 engine.
 
-use super::*;
+use crate::core_::*;
 use crate::primitive::*;
 
 fn u256_of_pow10(k: i64) -> U256 {

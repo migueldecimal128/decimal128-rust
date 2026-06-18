@@ -1,0 +1,10 @@
+// In-crate test tree for the Primitive tier — the per-wave ground-truth tests,
+// gathered here and gated `#[cfg(test)]` (compiled out of every non-test build).
+// White-box (`pub(crate)`) tests must live in the crate; an external `tests/`
+// crate sees only the public API.
+
+mod wave1;
+mod wave2;
+mod wave3;
+mod wave4;
+mod wave5;

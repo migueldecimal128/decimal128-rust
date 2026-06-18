@@ -1,7 +1,7 @@
 // Tests for the Phase-3 wave-F D128 required ops: add/sub/multiply/square and
 // the IEEE 754 compare, including NaN/Inf semantics and flag accumulation.
 
-use super::*;
+use crate::core_::*;
 use crate::primitive::*;
 
 /// Build a finite-nonzero D128 = coeff * 10^qExp.

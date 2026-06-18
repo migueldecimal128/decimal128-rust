@@ -2,7 +2,7 @@
 // against ground truth (the verified pow10 table, native u128 div/rem, the
 // Barrett-vs-direct cross-check, and multiply/divide round-trips).
 
-use super::*;
+use crate::primitive::*;
 
 fn u256_of_pow10(k: i64) -> U256 {
     if k <= 38 {

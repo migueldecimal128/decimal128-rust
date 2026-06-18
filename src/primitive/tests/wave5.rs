@@ -1,7 +1,7 @@
 // Correctness tests for the Phase-2 wave-5 trailing-zero stripping and the
 // U256 decimal parse/print helpers.
 
-use super::*;
+use crate::primitive::*;
 
 /// c = m * 10^z (m not divisible by 10), stripped with `max_to_strip`. The
 /// result must drop exactly min(z, max_to_strip) trailing zero digits.

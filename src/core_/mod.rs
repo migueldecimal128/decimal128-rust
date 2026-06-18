@@ -74,28 +74,8 @@ mod round;
 mod u256_div;
 mod u256_sqrt;
 
-#[cfg(all(test, feature = "std"))]
-mod rosetta;
 #[cfg(test)]
-mod wave_a_tests;
-#[cfg(test)]
-mod wave_b_tests;
-#[cfg(test)]
-mod wave_c_tests;
-#[cfg(test)]
-mod wave_d_tests;
-#[cfg(test)]
-mod wave_e_tests;
-#[cfg(test)]
-mod wave_f_tests;
-#[cfg(test)]
-mod wave_g_tests;
-#[cfg(test)]
-mod wave_h_tests;
-#[cfg(test)]
-mod wave_i_tests;
-#[cfg(test)]
-mod wave_j_tests;
+mod tests;
 
 pub(crate) use bexp_minmax::*;
 pub(crate) use comparison754::*;

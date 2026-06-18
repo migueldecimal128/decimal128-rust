@@ -2,7 +2,7 @@
 // the Round decision tables (checked against IEEE 754 semantics), and the
 // core Residue classifiers.
 
-use super::*;
+use crate::core_::*;
 use crate::primitive::*;
 
 fn u256_of_pow10(k: i64) -> U256 {

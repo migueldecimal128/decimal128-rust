@@ -6,7 +6,7 @@
 // (non-Number) min/max forms, isTotallyOrderedMag, quantumInt, and the quiet
 // spec-name round-to-integral forwarders.
 
-use super::*;
+use crate::core_::*;
 
 fn p(s: &str) -> D128 {
     d128_parse(s).unwrap()

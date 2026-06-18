@@ -59,15 +59,7 @@ mod u256_mul;
 mod u256_text;
 
 #[cfg(test)]
-mod wave1_tests;
-#[cfg(test)]
-mod wave2_tests;
-#[cfg(test)]
-mod wave3_tests;
-#[cfg(test)]
-mod wave4_tests;
-#[cfg(test)]
-mod wave5_tests;
+mod tests;
 
 pub(crate) use barrett_step::*;
 pub(crate) use calc_bit_len_digit_len::*;

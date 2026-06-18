@@ -2,7 +2,7 @@
 // classification predicates / IEEE class, the non-finite factories and payload
 // round-trip, and the sign-manipulation ops.
 
-use super::*;
+use crate::core_::*;
 use crate::primitive::U128;
 
 #[test]

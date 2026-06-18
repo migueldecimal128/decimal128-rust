@@ -1,7 +1,7 @@
 // Correctness tests for the Phase-2 wave-1 bedrock (scalar / U128 / pow10
 // tables / residue / divrem), checked against ground truth.
 
-use super::*;
+use crate::primitive::*;
 
 #[test]
 fn pow10_region_a_matches_ground_truth() {

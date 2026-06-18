@@ -6,7 +6,7 @@
 // smallest dividend in its q-range, with r in {0, 1, half, half+1} so the four
 // residue classes (EXACT, LT_HALF, HALF, GT_HALF) are all hit.
 
-use super::*;
+use crate::primitive::*;
 
 #[test]
 fn rrmp10_lookup_accessors() {

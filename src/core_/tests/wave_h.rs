@@ -1,6 +1,6 @@
 // Tests for the Phase-3 wave-H print + BID/DPD serde.
 
-use super::*;
+use crate::core_::*;
 use crate::primitive::U128;
 
 fn p(s: &str) -> D128 {

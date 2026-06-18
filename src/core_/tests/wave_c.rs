@@ -3,7 +3,7 @@
 // and classify the residue of r. The 128-bit sweep covers every dispatch branch
 // (magic p=1, Barrett 2..13, direct 14..19, RRMP10 20..37).
 
-use super::*;
+use crate::core_::*;
 use crate::primitive::*;
 
 fn u256_of_pow10(k: i64) -> U256 {

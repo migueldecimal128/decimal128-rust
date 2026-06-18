@@ -1,7 +1,7 @@
 // Tests for the Phase-3 wave-G required ops: parse, divide, fma, sqrt,
 // stripTrailingZeros. Parsing lets inputs/expected be written as strings.
 
-use super::*;
+use crate::core_::*;
 
 fn p(s: &str) -> D128 {
     d128_parse(s).unwrap()
