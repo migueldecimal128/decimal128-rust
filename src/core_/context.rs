@@ -1,0 +1,216 @@
+// Configuration + flag-accumulation context for decimal128 arithmetic. Carries
+// a rounding direction and a flag sink. The Swift reference makes Context a
+// shared reference type; Rust models the shared mutable sink with `Cell<Flags>`
+// (no_std-clean) and threads the context by `&Context` / `Option<&Context>` —
+// `&Context` is Copy, so this reproduces the reference-passing without `&mut`
+// reborrow friction (D-R11). Derived-context flag sharing is a wrapper concern.
+
+use core::cell::Cell;
+
+use super::d128::{
+    D128, D128_NEG_INFINITY, D128_POS_INFINITY, D128_QNAN0, d128_isNAN, d128_isQNAN, d128_isSNAN,
+    d128_quieted,
+};
+use super::exception754::Exception754;
+use super::flags::Flags;
+use super::invalid_cause::InvalidCause;
+use super::round::Round;
+
+pub(crate) struct Context {
+    pub(crate) round: Round,
+    flags: Cell<Flags>,
+}
+
+impl Default for Context {
+    fn default() -> Context {
+        Context::new()
+    }
+}
+
+impl Context {
+    /// IEEE 754 defaults: tiesToEven and an empty flag sink.
+    pub(crate) fn new() -> Context {
+        Context {
+            round: Round::TIES_TO_EVEN,
+            flags: Cell::new(Flags::new()),
+        }
+    }
+
+    pub(crate) fn with_rounding(rounding: Round) -> Context {
+        Context {
+            round: rounding,
+            flags: Cell::new(Flags::new()),
+        }
+    }
+
+    pub(crate) fn ieee754() -> Context {
+        Context::new()
+    }
+
+    #[inline(always)]
+    pub(crate) fn set_exception(&self, exception: Exception754) {
+        let mut f = self.flags.get();
+        f.set(exception);
+        self.flags.set(f);
+    }
+
+    pub(crate) fn isSet(&self, exception: Exception754) -> bool {
+        self.flags.get().isSet(exception)
+    }
+
+    pub(crate) fn isOverflow(&self) -> bool {
+        self.isSet(Exception754::OVERFLOW)
+    }
+
+    pub(crate) fn isUnderflow(&self) -> bool {
+        self.isSet(Exception754::UNDERFLOW)
+    }
+
+    /// Raw flag word (low 5 bits), bit positions per Exception754.
+    pub(crate) fn exceptionFlagsInt(&self) -> i64 {
+        self.flags.get().raw()
+    }
+
+    pub(crate) fn raw(&self) -> i64 {
+        self.flags.get().raw()
+    }
+
+    #[cfg(feature = "std")]
+    pub(crate) fn exceptionLetters(&self) -> String {
+        self.flags.get().exceptionLetters()
+    }
+}
+
+pub(crate) fn isRoundTowardNegative(ctx: &Context) -> bool {
+    ctx.round == Round::TOWARD_NEGATIVE
+}
+
+#[inline(always)]
+pub(crate) fn isRoundTowardNegative_quiet() -> bool {
+    false
+}
+
+#[inline(always)]
+pub(crate) fn ctxSignalInexact(ctx: &Context, d: D128) -> D128 {
+    ctx.set_exception(Exception754::INEXACT);
+    d
+}
+
+#[inline(always)]
+pub(crate) fn ctxSignalInexactOverflow(ctx: &Context, d: D128) -> D128 {
+    ctx.set_exception(Exception754::OVERFLOW);
+    ctx.set_exception(Exception754::INEXACT);
+    d
+}
+
+#[inline(always)]
+pub(crate) fn ctxSignalInexactUnderflow(ctx: &Context, d: D128) -> D128 {
+    ctx.set_exception(Exception754::UNDERFLOW);
+    ctx.set_exception(Exception754::INEXACT);
+    d
+}
+
+#[inline(always)]
+pub(crate) fn ctxSignalDivByZero(ctxnull: Option<&Context>, sign: bool) -> D128 {
+    if let Some(c) = ctxnull {
+        c.set_exception(Exception754::DIVISION_BY_ZERO);
+    }
+    if sign {
+        D128_NEG_INFINITY
+    } else {
+        D128_POS_INFINITY
+    }
+}
+
+pub(crate) fn ctxSignalInvalidOperation(ctxnull: Option<&Context>, cause: InvalidCause) -> D128 {
+    ctxSignalInvalidOperationWithResult(ctxnull, cause, D128_QNAN0)
+}
+
+pub(crate) fn ctxSignalInvalidOperationWithResult(
+    ctxnull: Option<&Context>,
+    _cause: InvalidCause,
+    result: D128,
+) -> D128 {
+    if let Some(c) = ctxnull {
+        c.set_exception(Exception754::INVALID_OPERATION);
+    }
+    result
+}
+
+#[inline(always)]
+pub(crate) fn ctxSignalSNanOperandFound(ctxnull: Option<&Context>, nan: D128) -> D128 {
+    verify!("", d128_isNAN(nan));
+    let quieted = if d128_isSNAN(nan) {
+        d128_quieted(nan)
+    } else {
+        nan
+    };
+    if let Some(c) = ctxnull {
+        c.set_exception(Exception754::INVALID_OPERATION);
+    }
+    quieted
+}
+
+#[inline(never)]
+pub(crate) fn ctxNanOperand2(ctxnull: Option<&Context>, x: D128, y: D128) -> D128 {
+    verify!("", d128_isNAN(x) || d128_isNAN(y));
+    let take_y = !d128_isNAN(x) || (d128_isSNAN(y) && !d128_isSNAN(x));
+    let the_nan = if take_y { y } else { x };
+    verify!("", d128_isNAN(the_nan));
+    let is_signaling = d128_isSNAN(x) || d128_isSNAN(y);
+    if !is_signaling {
+        return the_nan;
+    }
+    ctxSignalSNanOperandFound(ctxnull, the_nan)
+}
+
+pub(crate) fn ctxNanOperand1(ctxnull: Option<&Context>, x: D128) -> D128 {
+    verify!("", d128_isNAN(x));
+    if d128_isQNAN(x) {
+        return x;
+    }
+    ctxSignalSNanOperandFound(ctxnull, x)
+}
+
+// MARK: - Quiet (no-context) signal variants
+
+#[inline(always)]
+pub(crate) fn signalInvalidOperation_quiet(_invalidCause: InvalidCause) -> D128 {
+    D128_QNAN0
+}
+
+#[inline(always)]
+pub(crate) fn signalDivByZero_quiet(resultSign: bool) -> D128 {
+    if resultSign {
+        D128_NEG_INFINITY
+    } else {
+        D128_POS_INFINITY
+    }
+}
+
+#[inline(always)]
+pub(crate) fn signalInexactOverflow_quiet(dec: D128) -> D128 {
+    dec
+}
+
+#[inline(always)]
+pub(crate) fn signalInexactUnderflow_quiet(dec: D128) -> D128 {
+    dec
+}
+
+#[inline(always)]
+pub(crate) fn signalInvalidOperationWithResult_quiet(
+    _invalidCause: InvalidCause,
+    theNaN: D128,
+) -> D128 {
+    theNaN
+}
+
+#[inline(always)]
+pub(crate) fn signalInvalidCompare_quiet() {}
+
+#[inline(always)]
+pub(crate) fn signalSNanOperandFound_quiet(theNaN: D128) -> D128 {
+    verify!("", d128_isNAN(theNaN));
+    d128_quieted(theNaN)
+}

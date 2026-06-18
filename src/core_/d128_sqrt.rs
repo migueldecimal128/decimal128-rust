@@ -1,0 +1,76 @@
+// IEEE 754-2019 §5.4.1 squareRoot. The dispatch handles the special classes;
+// the finite magnitude is an exact integer floor root (shared with D38),
+// finalized at 34 digits, then reduced toward the GDAS ideal exponent for exact
+// (perfect-square) results.
+
+use super::context::{Context, ctxNanOperand1, ctxSignalInvalidOperation};
+use super::d128::{
+    D128, D128_POS_INFINITY, d128_digitLen, d128_isFIN, d128_isINF, d128_isNAN, d128_isZER,
+    d128_qExp, d128_signFlag, d128_u128, d128_zero,
+};
+use super::d128_strip_trailing_zeros::d128_stripTrailingZeros;
+use super::finalize::finalize_256_ctx;
+use super::invalid_cause::InvalidCause;
+use super::round::Round;
+use super::u256_div::u256DivRem128;
+use super::u256_sqrt::sqrtFloorScaled;
+use crate::primitive::{RESIDUE_EXACT, U128, U256, isZero_bool_128};
+
+pub(crate) fn d128_sqrt_tte(x: D128) -> D128 {
+    d128_sqrt_rnd_ctxnull(x, Round::TIES_TO_EVEN, None)
+}
+pub(crate) fn d128_sqrt_rnd(x: D128, rnd: Round) -> D128 {
+    d128_sqrt_rnd_ctxnull(x, rnd, None)
+}
+pub(crate) fn d128_sqrt_ctx(x: D128, ctx: &Context) -> D128 {
+    d128_sqrt_rnd_ctxnull(x, ctx.round, Some(ctx))
+}
+
+pub(crate) fn d128_sqrt_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
+    if d128_isFIN(x) {
+        if d128_isZER(x) {
+            // sqrt(±0) = ±0; exponent is floor(Q/2).
+            return d128_zero(d128_signFlag(x), d128_qExp(x) >> 1);
+        }
+        if d128_signFlag(x) {
+            return ctxSignalInvalidOperation(
+                ctxnull,
+                InvalidCause::SQUARE_ROOT_OF_NEG_FINITE_NON_ZERO,
+            );
+        }
+        return sqrtMagnitudeFnz(x, rounding, ctxnull);
+    }
+    if d128_isNAN(x) {
+        return ctxNanOperand1(ctxnull, x);
+    }
+    verify!("", d128_isINF(x));
+    if d128_signFlag(x) {
+        return ctxSignalInvalidOperation(ctxnull, InvalidCause::SQUARE_ROOT_OF_NEG_INFINITY);
+    }
+    D128_POS_INFINITY
+}
+
+fn sqrtMagnitudeFnz(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
+    let f = sqrtFloorScaled(d128_u128(x), d128_qExp(x), d128_digitLen(x));
+    let result = finalize_256_ctx(false, f.resultQExp, f.s, f.residue, rounding, ctxnull);
+
+    // GDAS ideal exponent floor(Q/2): reduce toward it ONLY for exact results
+    // (perfect square whose root fits in <=34 digits). Inexact results keep full
+    // precision; their trailing zeros are significant.
+    let is_exact = (f.residue == RESIDUE_EXACT) && isMultipleOfPow10_4(f.s);
+    if is_exact {
+        let max_to_strip = (d128_qExp(x) >> 1) - d128_qExp(result);
+        if max_to_strip > 0 {
+            return d128_stripTrailingZeros(result, max_to_strip);
+        }
+    }
+    result
+}
+
+/// True iff `s` is divisible by 10^4 (s is always exactly 38 digits, so this
+/// holds when its root reduces to <=34 significant digits).
+#[inline(always)]
+fn isMultipleOfPow10_4(s: U256) -> bool {
+    let qr = u256DivRem128(s, U128(10000));
+    isZero_bool_128(qr.remDw0, qr.remDw1)
+}

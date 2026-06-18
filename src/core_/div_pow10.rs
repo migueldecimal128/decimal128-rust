@@ -1,0 +1,123 @@
+// The core divPow10 dispatch: divide a 128- or 256-bit coefficient by 10^pow10,
+// returning the quotient and a classified residue. Routes by pow10 / dividend
+// digitLen to the magic (10^1), Barrett (<=13), direct (14..19), or RRMP10 (>=20)
+// primitive kernels, and chains Barrett chunks for wide reductions.
+
+use super::div_barrett::div_256_pow10_q128res_barrett_loop;
+use super::div_range_recip_mul_pow10::div_128_pow10_q128res_rrmp10;
+use super::residue::{
+    residueFromDecadeWithDigitLen_128, residueFromDecadeWithDigitLen_256, residueMerge,
+};
+use crate::primitive::{
+    BARRETT_POW10_MAX, Quot128Residue, Quot256Residue, RESIDUE_EXACT, RESIDUE_LT_HALF, U128, U256,
+    digitLen_int_128, digitLen_int_256, div1e1_q128res_128_magic, divPow10_q128res_128_barrett,
+    divPow10_q128res_128_direct, divPow10_q128res_256_barrett, divPow10_q256res_256_barrett,
+    fromLoHi_128_64x64, isZero_bool_128,
+};
+use crate::verify::impossible;
+
+pub(crate) fn div_128_pow10_checked_q128res(x: U128, pow10: i64) -> Quot128Residue {
+    verify!("", pow10 >= 0 && pow10 <= 13000);
+    if pow10 == 0 {
+        return Quot128Residue::from_quot(x, RESIDUE_EXACT);
+    }
+    let digit_len = digitLen_int_128(x.dw0(), x.dw1());
+    if pow10 < digit_len {
+        return div_128_pow10_q128res(x, pow10);
+    }
+    let residue: i64 = if pow10 > digit_len {
+        if digit_len > 0 {
+            RESIDUE_LT_HALF
+        } else {
+            RESIDUE_EXACT
+        }
+    } else {
+        // pow10 == digitLen
+        residueFromDecadeWithDigitLen_128(x.dw0(), x.dw1(), digit_len)
+    };
+    Quot128Residue::from_quot(U128(0), residue)
+}
+
+pub(crate) fn div_128_pow10_q128res(x: U128, pow10: i64) -> Quot128Residue {
+    verify!("", pow10 >= 1 && pow10 < digitLen_int_128(x.dw0(), x.dw1()));
+    if pow10 <= 19 {
+        if pow10 <= BARRETT_POW10_MAX {
+            if pow10 == 1 {
+                return div1e1_q128res_128_magic(x.dw0(), x.dw1());
+            }
+            return divPow10_q128res_128_barrett(x.dw0(), x.dw1(), pow10);
+        }
+        return divPow10_q128res_128_direct(x.dw0(), x.dw1(), pow10);
+    }
+    div_128_pow10_q128res_rrmp10(x, pow10)
+}
+
+pub(crate) fn div_256_pow10_checked_q256res(x: U256, pow10: i64) -> Quot256Residue {
+    // qExp range is larger for fma, e.g. (6000 + 6000) - -6000.
+    verify!("", pow10 >= 0 && pow10 <= 19000);
+    if pow10 == 0 {
+        return Quot256Residue::from_quot(x, RESIDUE_EXACT);
+    }
+    let digit_len = digitLen_int_256(x.dw0, x.dw1, x.dw2, x.dw3);
+    if pow10 < digit_len {
+        return div_256_pow10_q256res(x, pow10);
+    }
+    let residue: i64 = if pow10 > digit_len {
+        if digit_len > 0 {
+            RESIDUE_LT_HALF
+        } else {
+            RESIDUE_EXACT
+        }
+    } else {
+        // pow10 == digitLen
+        residueFromDecadeWithDigitLen_256(x, digit_len)
+    };
+    Quot256Residue::from_quot(U256::zero(), residue)
+}
+
+// Currently only used by AddWide.
+#[inline(always)]
+pub(crate) fn div_256_pow10_q256res(x: U256, pow10: i64) -> Quot256Residue {
+    let mut pow10_remaining = pow10;
+    let mut total_residue = RESIDUE_EXACT;
+    let mut quotient = x;
+    while pow10_remaining > 0 && !isZero_bool_128(quotient.dw2, quotient.dw3) {
+        let chunk = pow10_remaining.min(BARRETT_POW10_MAX);
+        let qr = divPow10_q256res_256_barrett(
+            quotient.dw0,
+            quotient.dw1,
+            quotient.dw2,
+            quotient.dw3,
+            chunk,
+        );
+        let quot = U256::new(qr.quotDw0, qr.quotDw1, qr.quotDw2, qr.quotDw3);
+        total_residue = residueMerge(qr.residue, total_residue);
+        quotient = quot;
+        pow10_remaining -= chunk;
+    }
+    while pow10_remaining > 0 {
+        verify!("", isZero_bool_128(quotient.dw2, quotient.dw3));
+        let chunk = pow10_remaining.min(BARRETT_POW10_MAX);
+        let qr = divPow10_q128res_128_barrett(quotient.dw0, quotient.dw1, chunk);
+        total_residue = residueMerge(qr.residue, total_residue);
+        quotient = U256::new(qr.quotDw0, qr.quotDw1, 0, 0);
+        pow10_remaining -= chunk;
+    }
+    Quot256Residue::from_quot(quotient, total_residue)
+}
+
+pub(crate) fn div_256_pow10_q128res(x: U256, pow10: i64) -> Quot128Residue {
+    if pow10 == 0 {
+        if !isZero_bool_128(x.dw2, x.dw3) {
+            impossible("div_256_pow10_q128res: pow10 == 0 quotient overflows U128");
+        }
+        return Quot128Residue::new(x.dw0, x.dw1, RESIDUE_EXACT);
+    }
+    if isZero_bool_128(x.dw2, x.dw3) {
+        return div_128_pow10_q128res(fromLoHi_128_64x64(x.dw0, x.dw1), pow10);
+    }
+    if pow10 <= BARRETT_POW10_MAX {
+        return divPow10_q128res_256_barrett(x.dw0, x.dw1, x.dw2, x.dw3, pow10);
+    }
+    div_256_pow10_q128res_barrett_loop(x, pow10)
+}

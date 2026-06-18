@@ -1,0 +1,22 @@
+[package]
+name = "decimal128-rust"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "IEEE 754-2019 decimal128 — native Rust port (transliterated from the Swift reference)"
+repository = "https://github.com/mhoward/decimal128-rust"
+rust-version = "1.85"
+
+[lib]
+name = "decimal128"
+
+[features]
+default = ["std"]
+# Enables the alloc/`String`-returning public wrapper APIs. With it off the
+# crate is `no_std`, alloc-free (the pure-crate / wasm distribution story).
+std = []
+# Compile-gated internal state assertions (CrossPlatformArchitecture.md §9.1).
+# Off in release/production; turn on for debug + CI verification builds.
+verify = []
+
+[dependencies]

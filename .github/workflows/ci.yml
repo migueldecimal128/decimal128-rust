@@ -1,0 +1,35 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Format check
+        run: cargo fmt --check
+
+      - name: Clippy (all targets, warnings are errors)
+        run: cargo clippy --all-targets --all-features -- -D warnings
+
+      - name: Build (default features)
+        run: cargo build --verbose
+
+      - name: Build (no_std, no default features)
+        run: cargo build --no-default-features --verbose
+
+      - name: Test (default features)
+        run: cargo test --verbose
+
+      - name: Test (verify feature on)
+        run: cargo test --features verify --verbose

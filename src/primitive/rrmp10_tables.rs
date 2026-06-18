@@ -1,0 +1,393 @@
+// auto-generated -- do not edit
+//
+// All RRMP10 tables live at the primitive layer (PrimitiveLayer.md D16).
+// Multiplier limbs with bit 63 set are plain u64 here; Core consults the
+// lookups through the Int-returning accessors in rrmp10_kernel.rs.
+
+#[rustfmt::skip]
+pub(crate) const RRMP10_PARAMS: [u64; 242] = [
+    // index 0 reserved
+    0x0000000000000000,
+    // Index: 1 -- q:21..25 k:20 S:110 limbs:1
+    0x15191402006E0001,
+    0xBCE5086492111AEB,
+    // Index: 3 -- q:22..25 k:21 S:112 limbs:1
+    0x1619150200700001,
+    0x971DA05074DA7BEF,
+    // Index: 5 -- q:23..25 k:22 S:113 limbs:1
+    0x1719160200710001,
+    0x3C7240202EBDCB2D,
+    // Index: 7 -- q:24..26 k:23 S:114 limbs:1
+    0x181A170200720001,
+    0x182DB34012B25145,
+    // Index: 9 -- q:25..26 k:24 S:119 limbs:1
+    0x191A180200770001,
+    0x9ABE14CD44753B53,
+    // Index: 11 -- q:26..34 k:20 S:141 limbs:2
+    0x1A221403008D0002,
+    0x49088D75447A5D8F,
+    0x000000005E728432,
+    // Index: 14 -- q:26..35 k:21 S:144 limbs:2
+    0x1A23150300900002,
+    0x74DA7BEED3F6FC17,
+    0x00000000971DA050,
+    // Index: 17 -- q:26..35 k:22 S:145 limbs:2
+    0x1A23160300910002,
+    0x2EBDCB2C54C931A3,
+    0x000000003C724020,
+    // Index: 20 -- q:26 k:25 S:120 limbs:1
+    0x1A1A190200780001,
+    0x3DE5A1EBB4FBB155,
+    // Index: 22 -- q:27..35 k:23 S:148 limbs:2
+    0x1B23170300940002,
+    0x4AC94513BADB829F,
+    0x0000000060B6CD00,
+    // Index: 25 -- q:27..35 k:24 S:148 limbs:2
+    0x1B23180300940002,
+    0xA88EA76A58924D53,
+    0x000000001357C299,
+    // Index: 28 -- q:27..36 k:25 S:153 limbs:2
+    0x1B24190300990002,
+    0x69F762A89D41EEDF,
+    0x000000007BCB43D7,
+    // Index: 31 -- q:27..36 k:26 S:148 limbs:2
+    0x1B241A0300940002,
+    0x2576589DDA95364B,
+    0x0000000000C61206,
+    // Index: 34 -- q:28..36 k:27 S:155 limbs:2
+    0x1C241B03009B0002,
+    0xF23C0FC90EEBD44D,
+    0x0000000013CE9A36,
+    // Index: 37 -- q:29..37 k:28 S:161 limbs:2
+    0x1D251C0300A10002,
+    0x8300CA0D8BCA9D6F,
+    0x00000000FD87B5F2,
+    // Index: 40 -- q:30..37 k:29 S:163 limbs:2
+    0x1E251D0300A30002,
+    0x359A3B3E096EE459,
+    0x00000000CAD2F7F5,
+    // Index: 43 -- q:31..37 k:30 S:163 limbs:2
+    0x1F251E0300A30002,
+    0xD7853F0C684960DF,
+    0x00000000289097FD,
+    // Index: 46 -- q:32..37 k:31 S:164 limbs:2
+    0x20251F0300A40002,
+    0x89687F9E901D59F3,
+    0x000000001039D665,
+    // Index: 49 -- q:33..38 k:32 S:169 limbs:2
+    0x2126200300A90002,
+    0xA29CCA5D33EF0C77,
+    0x0000000067D88F56,
+    // Index: 52 -- q:34..38 k:33 S:170 limbs:2
+    0x2226210300AA0002,
+    0x743EB7587B2C6B63,
+    0x000000002989D2EF,
+    // Index: 55 -- q:35..44 k:20 S:174 limbs:2
+    0x232C140400AE0002,
+    0x88F4BB1CA6BCF585,
+    0xBCE5086492111AEA,
+    // Index: 58 -- q:35..39 k:34 S:172 limbs:2
+    0x2327220300AC0002,
+    0xF69892AD2F56BC4F,
+    0x00000000213B0F25,
+    // Index: 61 -- q:36..44 k:21 S:174 limbs:2
+    0x242C150400AE0002,
+    0xB4FDBF05BAF29781,
+    0x25C768141D369EFB,
+    // Index: 64 -- q:36..44 k:22 S:177 limbs:2
+    0x242C160400B10002,
+    0x54C931A2C4B758CF,
+    0x3C7240202EBDCB2C,
+    // Index: 67 -- q:36..45 k:23 S:179 limbs:2
+    0x242D170400B30002,
+    0xDD6DC14F03C5E0A5,
+    0x305B66802564A289,
+    // Index: 70 -- q:36..45 k:24 S:181 limbs:2
+    0x242D180400B50002,
+    0xB1249AA59C9E4D51,
+    0x26AF8533511D4ED4,
+    // Index: 73 -- q:36..39 k:35 S:177 limbs:2
+    0x2427230300B10002,
+    0xC3D07787955E4EC7,
+    0x00000000D4AD2DBF,
+    // Index: 76 -- q:37..45 k:25 S:183 limbs:2
+    0x252D190400B70002,
+    0x27507BB7B07EA441,
+    0x1EF2D0F5DA7DD8AA,
+    // Index: 79 -- q:37..46 k:26 S:187 limbs:2
+    0x252E1A0400BB0002,
+    0x4A9B257F019540CF,
+    0x63090312BB2C4EED,
+    // Index: 82 -- q:37..46 k:27 S:189 limbs:2
+    0x252E1B0400BD0002,
+    0x3BAF513267AA9A3F,
+    0x4F3A68DBC8F03F24,
+    // Index: 85 -- q:37..39 k:36 S:178 limbs:2
+    0x2527240300B20002,
+    0xB4B9C9696EF285E9,
+    0x000000005512124C,
+    // Index: 88 -- q:38..46 k:28 S:183 limbs:2
+    0x262E1C0400B70002,
+    0x8362F2A75B862215,
+    0x003F61ED7CA0C032,
+    // Index: 91 -- q:38..47 k:29 S:195 limbs:2
+    0x262F1D0400C30002,
+    0x096EE45813A04331,
+    0xCAD2F7F5359A3B3E,
+    // Index: 94 -- q:38..47 k:30 S:196 limbs:2
+    0x262F1E0400C40002,
+    0xD092C1BCD4A68147,
+    0x51212FFBAF0A7E18,
+    // Index: 97 -- q:38..47 k:31 S:196 limbs:2
+    0x262F1F0400C40002,
+    0x901D59F290EE19DB,
+    0x1039D66589687F9E,
+    // Index: 100 -- q:38..39 k:37 S:179 limbs:2
+    0x2627250300B30002,
+    0x15171D5D5F943591,
+    0x0000000022073A85,
+    // Index: 103 -- q:45..54 k:20 S:205 limbs:3
+    0x2D36140500CD0003,
+    0x535E7AC20C0F5403,
+    0x49088D75447A5D8E,
+    0x000000005E728432,
+    // Index: 107 -- q:55..64 k:21 S:240 limbs:3
+    0x3740150600F00003,
+    0x467EECD14C5EA8EF,
+    0xD3F6FC16EBCA5E03,
+    0x971DA05074DA7BEE,
+    // Index: 111 -- q:55..64 k:22 S:243 limbs:3
+    0x3740160600F30003,
+    0x70CB148213CAA7E5,
+    0x5324C68B12DD6338,
+    0xF1C90080BAF72CB1,
+    // Index: 115 -- q:55..64 k:23 S:244 limbs:3
+    0x3740170600F40003,
+    0xC6B7A1CDA1844329,
+    0xBADB829E078BC149,
+    0x60B6CD004AC94513,
+    // Index: 119 -- q:56..64 k:24 S:243 limbs:3
+    0x3840180600F30003,
+    0x2D78C3615CF3A051,
+    0x2C4926A967279354,
+    0x09ABE14CD44753B5,
+    // Index: 123 -- q:56..65 k:25 S:247 limbs:3
+    0x3841190600F70003,
+    0x918271378FD86769,
+    0x27507BB7B07EA440,
+    0x1EF2D0F5DA7DD8AA,
+    // Index: 127 -- q:56..65 k:26 S:251 limbs:3
+    0x38411A0600FB0003,
+    0x9E6E371832B47E1D,
+    0x4A9B257F019540CE,
+    0x63090312BB2C4EED,
+    // Index: 131 -- q:56..65 k:27 S:251 limbs:3
+    0x38411B0600FB0003,
+    0xB9493E380A241939,
+    0x0EEBD44C99EAA68F,
+    0x13CE9A36F23C0FC9,
+    // Index: 135 -- q:57..66 k:28 S:256 limbs:3
+    0x39421C0601000003,
+    0x3B6E5B0040E707D3,
+    0xC5E54EB70C4429FE,
+    0x7EC3DAF941806506,
+    // Index: 139 -- q:57..66 k:29 S:259 limbs:3
+    0x39421D0601030003,
+    0x5F16F80067D80C85,
+    0x096EE45813A04330,
+    0xCAD2F7F5359A3B3E,
+    // Index: 143 -- q:57..66 k:30 S:259 limbs:3
+    0x39421E0601030003,
+    0x4637CB3347F80281,
+    0x684960DE6A5340A3,
+    0x289097FDD7853F0C,
+    // Index: 147 -- q:58..67 k:31 S:263 limbs:3
+    0x3A431F0601070003,
+    0x4718F0A419800803,
+    0x80EACF948770CED7,
+    0x81CEB32C4B43FCF4,
+    // Index: 151 -- q:58..67 k:32 S:266 limbs:3
+    0x3A432006010A0003,
+    0x0B5B1AA028CCD99F,
+    0x67DE18EDA5814AF2,
+    0xCFB11EAD453994BA,
+    // Index: 155 -- q:58..67 k:33 S:267 limbs:3
+    0x3A432106010B0003,
+    0x37BE0AA676B8570D,
+    0xF658D6C57566EAC7,
+    0x5313A5DEE87D6EB0,
+    // Index: 159 -- q:59..68 k:34 S:269 limbs:3
+    0x3B442206010D0003,
+    0x5FCB3BB85EF9DF3D,
+    0x5EAD789DF785889F,
+    0x42761E4BED31255A,
+    // Index: 163 -- q:69..77 k:35 S:302 limbs:4
+    0x454D2307012E0004,
+    0xF2CA594B90A0280D,
+    0xC9689D0C8CB7B17C,
+    0xF87A0EF0F2ABC9D8,
+    0x000000001A95A5B7,
+    // Index: 168 -- q:69..77 k:36 S:302 limbs:4
+    0x454D2407012E0004,
+    0x308EDEA8B6866E69,
+    0x8EAE85CF4F57F04C,
+    0xCB4B9C9696EF285E,
+    0x0000000005512124,
+    // Index: 173 -- q:69..77 k:37 S:304 limbs:4
+    0x454D250701300004,
+    0x26D8B22092052521,
+    0x0BBED172A5DFF370,
+    0xA2A2E3ABABF286B2,
+    0x000000000440E750,
+    // Index: 178 -- q:70..77 k:38 S:307 limbs:4
+    0x464D260701330004,
+    0x0AF450341CD50835,
+    0xAC6482510966524D,
+    0x6A9E3912ACB73DE9,
+    0x0000000006CE3EE7,
+    // Index: 183 -- q:70..77 k:39 S:306 limbs:4
+    0x464D270701320004,
+    0x1AB2080536154D9F,
+    0x5E0A0D081A8A3B6E,
+    0x8AA96C1B77ABEC97,
+    0x0000000000AE397D,
+    // Index: 188 -- q:70..77 k:40 S:310 limbs:4
+    0x464D280701360004,
+    0xEF068010AD10F863,
+    0x2CECF68054ED8AF9,
+    0xEEEAF38B188C8EB1,
+    0x00000000022D84C4,
+    // Index: 193 -- q:70..77 k:41 S:308 limbs:4
+    0x464D290701340004,
+    0x7F26B99A6F0DA605,
+    0xDBD8A5ECD10BE08C,
+    0x0BF225C6F46D6D88,
+    0x00000000001BE03D,
+    // Index: 198 -- q:71..77 k:42 S:313 limbs:4
+    0x474D2A0701390004,
+    0x60F7D70F938A8CED,
+    0xB237591ED37F36B6,
+    0x1940F1C61C55F038,
+    0x0000000000B267ED,
+    // Index: 203 -- q:71..77 k:43 S:314 limbs:4
+    0x474D2B07013A0004,
+    0x8D2FEF9FD49DD1F9,
+    0x474956D9216615E2,
+    0x3D4D2D8271BBF9B0,
+    0x0000000000475CC5,
+    // Index: 208 -- q:55..63 k:20 S:236 limbs:3
+    0x373F140600EC0003,
+    0x0607AA0167DD94CB,
+    0xA23D2EC729AF3D61,
+    0x2F394219248446BA,
+    // Index: 212 -- q:67..75 k:29 S:287 limbs:4
+    0x434B1D07011F0004,
+    0x067D80C84A3C7E59,
+    0x813A043305F16F80,
+    0x5359A3B3E096EE45,
+    0x000000000CAD2F7F,
+    // Index: 217 -- q:67..76 k:30 S:292 limbs:4
+    0x434C1E0701240004,
+    0x8FF00501DB1CC239,
+    0xD4A681468C6F9666,
+    0xAF0A7E18D092C1BC,
+    0x0000000051212FFB,
+    // Index: 222 -- q:68..76 k:31 S:295 limbs:4
+    0x444C1F0701270004,
+    0x19800802F82E038F,
+    0x8770CED74718F0A4,
+    0x4B43FCF480EACF94,
+    0x0000000081CEB32C,
+    // Index: 227 -- q:68..76 k:32 S:295 limbs:4
+    0x444C200701270004,
+    0x05199B33CB3C671D,
+    0xB4B0295E416B6354,
+    0xA8A732974CFBC31D,
+    0x0000000019F623D5,
+    // Index: 232 -- q:68..77 k:33 S:296 limbs:4
+    0x444D210701280004,
+    0xCED70AE1847E8FA5,
+    0xAEACDD58E6F7C154,
+    0xDD0FADD61ECB1AD8,
+    0x000000000A6274BB,
+    // Index: 237 -- q:69..77 k:34 S:296 limbs:4
+    0x454D220701280004,
+    0xC2F7CEF9E74C8321,
+    0xEFBC2C44FAFE59DD,
+    0x5F69892AD2F56BC4,
+    0x000000000213B0F2,
+];
+
+#[rustfmt::skip]
+pub(crate) const RRMP10_LOOKUP_128: [u8; 171] = [
+    0x01,  // q=21
+    0x01, 0x03,  // q=22
+    0x01, 0x03, 0x05,  // q=23
+    0x01, 0x03, 0x05, 0x07,  // q=24
+    0x01, 0x03, 0x05, 0x07, 0x09,  // q=25
+    0x0b, 0x0e, 0x11, 0x07, 0x09, 0x14,  // q=26
+    0x0b, 0x0e, 0x11, 0x16, 0x19, 0x1c, 0x1f,  // q=27
+    0x0b, 0x0e, 0x11, 0x16, 0x19, 0x1c, 0x1f, 0x22,  // q=28
+    0x0b, 0x0e, 0x11, 0x16, 0x19, 0x1c, 0x1f, 0x22, 0x25,  // q=29
+    0x0b, 0x0e, 0x11, 0x16, 0x19, 0x1c, 0x1f, 0x22, 0x25, 0x28,  // q=30
+    0x0b, 0x0e, 0x11, 0x16, 0x19, 0x1c, 0x1f, 0x22, 0x25, 0x28, 0x2b,  // q=31
+    0x0b, 0x0e, 0x11, 0x16, 0x19, 0x1c, 0x1f, 0x22, 0x25, 0x28, 0x2b, 0x2e,  // q=32
+    0x0b, 0x0e, 0x11, 0x16, 0x19, 0x1c, 0x1f, 0x22, 0x25, 0x28, 0x2b, 0x2e, 0x31,  // q=33
+    0x0b, 0x0e, 0x11, 0x16, 0x19, 0x1c, 0x1f, 0x22, 0x25, 0x28, 0x2b, 0x2e, 0x31, 0x34,  // q=34
+    0x37, 0x0e, 0x11, 0x16, 0x19, 0x1c, 0x1f, 0x22, 0x25, 0x28, 0x2b, 0x2e, 0x31, 0x34, 0x3a,  // q=35
+    0x37, 0x3d, 0x40, 0x43, 0x46, 0x1c, 0x1f, 0x22, 0x25, 0x28, 0x2b, 0x2e, 0x31, 0x34, 0x3a, 0x49,  // q=36
+    0x37, 0x3d, 0x40, 0x43, 0x46, 0x4c, 0x4f, 0x52, 0x25, 0x28, 0x2b, 0x2e, 0x31, 0x34, 0x3a, 0x49, 0x55,  // q=37
+    0x37, 0x3d, 0x40, 0x43, 0x46, 0x4c, 0x4f, 0x52, 0x58, 0x5b, 0x5e, 0x61, 0x31, 0x34, 0x3a, 0x49, 0x55, 0x64,  // q=38
+];
+
+#[rustfmt::skip]
+pub(crate) const RRMP10_LOOKUP_256_34: [u8; 24] = [
+    0x67,  // q=54 k=20
+    0x6B,  // q=55 k=21
+    0x6F,  // q=56 k=22
+    0x73,  // q=57 k=23
+    0x77,  // q=58 k=24
+    0x7B,  // q=59 k=25
+    0x7F,  // q=60 k=26
+    0x83,  // q=61 k=27
+    0x87,  // q=62 k=28
+    0x8B,  // q=63 k=29
+    0x8F,  // q=64 k=30
+    0x93,  // q=65 k=31
+    0x97,  // q=66 k=32
+    0x9B,  // q=67 k=33
+    0x9F,  // q=68 k=34
+    0xA3,  // q=69 k=35
+    0xA8,  // q=70 k=36
+    0xAD,  // q=71 k=37
+    0xB2,  // q=72 k=38
+    0xB7,  // q=73 k=39
+    0xBC,  // q=74 k=40
+    0xC1,  // q=75 k=41
+    0xC6,  // q=76 k=42
+    0xCB,  // q=77 k=43
+];
+
+#[rustfmt::skip]
+pub(crate) const RRMP10_LOOKUP_256_38: [u8; 20] = [
+    0xD0,  // q=58 k=20
+    0x6B,  // q=59 k=21
+    0x6F,  // q=60 k=22
+    0x73,  // q=61 k=23
+    0x77,  // q=62 k=24
+    0x7B,  // q=63 k=25
+    0x7F,  // q=64 k=26
+    0x83,  // q=65 k=27
+    0x87,  // q=66 k=28
+    0xD4,  // q=67 k=29
+    0xD9,  // q=68 k=30
+    0xDE,  // q=69 k=31
+    0xE3,  // q=70 k=32
+    0xE8,  // q=71 k=33
+    0xED,  // q=72 k=34
+    0xA3,  // q=73 k=35
+    0xA8,  // q=74 k=36
+    0xAD,  // q=75 k=37
+    0xB2,  // q=76 k=38
+    0xB7,  // q=77 k=39
+];

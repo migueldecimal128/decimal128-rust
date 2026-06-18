@@ -1,0 +1,42 @@
+// 256 / 128 division: dispatch by divisor and dividend width to the 64-bit
+// divisor path, a single 128/128 divide, or Knuth D.
+
+use super::div_knuth::div_256_128_q256r128_knuth;
+use crate::primitive::{
+    Quot128Rem128, Quot128Residue, Quot256Rem128, U128, U256, cmp_int_128x128,
+    divRem_q128r128_128x128, divRem_q256r64_256x64, isZero_bool_128,
+    residueFromRemainderDivisor_128,
+};
+
+/// Returns `(x / y, x % y)`.
+pub(crate) fn u256DivRem128(x: U256, y: U128) -> Quot256Rem128 {
+    // Divisor fits in 64 bits: delegate to the 64-bit-divisor path.
+    if (y.0 >> 64) == 0 {
+        let qr = divRem_q256r64_256x64(x.dw0, x.dw1, x.dw2, x.dw3, y.dw0());
+        return Quot256Rem128::new(qr.quotDw0, qr.quotDw1, qr.quotDw2, qr.quotDw3, qr.remDw0, 0);
+    }
+
+    // x fits in 128 bits — one 128/128 divide.
+    if isZero_bool_128(x.dw2, x.dw3) {
+        if cmp_int_128x128(x.dw0, x.dw1, y.dw0(), y.dw1()) < 0 {
+            return Quot256Rem128::new(0, 0, 0, 0, x.dw0, x.dw1);
+        }
+        let qr = divRem_q128r128_128x128(x.dw0, x.dw1, y.dw0(), y.dw1());
+        return Quot256Rem128::new(qr.quotDw0, qr.quotDw1, 0, 0, qr.remDw0, qr.remDw1);
+    }
+
+    // x > 2^128 and y > 2^64: full Knuth D.
+    div_256_128_q256r128_knuth(x, y)
+}
+
+pub(crate) fn u256DivRem_128(x: U256, y: U128) -> Quot128Rem128 {
+    let qr = u256DivRem128(x, y);
+    verify!("", (qr.quotDw2 | qr.quotDw3) == 0);
+    Quot128Rem128::new(qr.quotDw0, qr.quotDw1, qr.remDw0, qr.remDw1)
+}
+
+pub(crate) fn u256DivResidue_128(x: U256, y: U128) -> Quot128Residue {
+    let qr = u256DivRem_128(x, y);
+    let residue = residueFromRemainderDivisor_128(qr.remDw0, qr.remDw1, y.dw0(), y.dw1());
+    Quot128Residue::new(qr.quotDw0, qr.quotDw1, residue)
+}

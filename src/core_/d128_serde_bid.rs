@@ -1,0 +1,170 @@
+// BID (Binary Integer Decimal) encode/decode for decimal128 (IEEE 754-2019
+// §3.5.2): the coefficient is a plain binary integer in the trailing significand
+// T, with its top 3 bits and the biased exponent in the 17-bit combination field
+// G. Non-canonical finites/payloads canonicalize to zero per spec.
+
+use super::*;
+use crate::primitive::*;
+
+const QTINY_NEG_6176: i64 = -6176;
+const QMAX_6111: i64 = 6111;
+
+// 10^34 - 1 (34 nines), hi/lo.
+const COEFF_MAX_HI: i64 = 0x0001_ED09_BEAD_87C0;
+const COEFF_MAX_LO: i64 = 0x378D_8E63_FFFF_FFFF;
+// 10^33 - 1 (33 nines), hi/lo.
+const PAYLOAD_MAX_HI: i64 = 0x0000_314D_C644_8D93;
+const PAYLOAD_MAX_LO: i64 = 0x38C1_5B09_FFFF_FFFF;
+
+pub(crate) fn bid128Encode(d: D128) -> U128 {
+    let coeff: U128 = if d128_isFIN(d) {
+        d128_u128(d)
+    } else if d128_isNAN(d) {
+        d128_nanPayload(d)
+    } else {
+        verify!("", d128_isINF(d));
+        U128(0)
+    };
+
+    let coeff_hi64 = coeff.dw1();
+    let most_sig_bits3 = ushr_64_64(coeff_hi64, 110 - 64) & 0x07;
+    let sign_combo = encodeSignAndGCombinationFieldBid128(d, most_sig_bits3);
+    let significand_hi46 = coeff_hi64 & ((1i64 << (110 - 64)) - 1);
+    let bid_hi = sign_combo | significand_hi46;
+    let bid_lo = coeff.dw0();
+    fromLoHi_128_64x64(bid_lo, bid_hi)
+}
+
+fn encodeSignAndGCombinationFieldBid128(d: D128, mostSigBits3: i64) -> i64 {
+    let sign_bit_long = d128_signBit(d) << 63;
+    let g_combination_field: i64;
+    if d128_isFIN(d) {
+        let q_exp = d128_qExp(d);
+        verify!("", q_exp >= QTINY_NEG_6176 && q_exp <= QMAX_6111);
+        let biased_q_exp = q_exp - QTINY_NEG_6176;
+        verify!("", (biased_q_exp & 0x3000) != 0x3000);
+        g_combination_field = (biased_q_exp << 3) | mostSigBits3;
+    } else if d128_isINF(d) {
+        g_combination_field = 0b11110 << 12;
+    } else {
+        verify!("", d128_isNAN(d));
+        if d128_isSNAN(d) {
+            g_combination_field = 0b111111 << 11;
+        } else {
+            g_combination_field = 0b111110 << 11;
+        }
+    }
+    sign_bit_long | (g_combination_field << 46)
+}
+
+pub(crate) fn bid128Decode(bidHi: i64, bidLo: i64) -> D128 {
+    let bias = 6176;
+    let w5 = 17;
+    let t = 110;
+
+    let sign = ushr_64_64(bidHi, 63) != 0;
+    let combination = ushr_64_64(bidHi, t - 64) & 0x1FFFF;
+    let coeff_t_hi = bidHi & ((1i64 << (t - 64)) - 1);
+
+    let top2 = combination >> (w5 - 2);
+    let top4 = combination >> (w5 - 4);
+    let top5 = combination >> (w5 - 5);
+
+    let coeff_hi_prefix: i64;
+    let q_exp: i64;
+
+    if top2 != 0b11 {
+        let biased_exponent_e = combination >> 3;
+        q_exp = biased_exponent_e - bias;
+        coeff_hi_prefix = combination & 0x07;
+    } else if top4 != 0b1111 {
+        let biased_exponent_e = (combination >> 1) & ((1 << 14) - 1);
+        q_exp = biased_exponent_e - bias;
+        coeff_hi_prefix = 8 + (combination & 1);
+    } else if top5 == 0b11110 {
+        return d128_infinity(sign);
+    } else {
+        verify!("", top5 == 0b11111);
+        let is_signaling = ((combination >> (w5 - 6)) & 1) != 0;
+        let payload_canon_lo: i64;
+        let payload_canon_hi: i64;
+        if ucmp_int_64x64(coeff_t_hi, PAYLOAD_MAX_HI) > 0
+            || (coeff_t_hi == PAYLOAD_MAX_HI && ucmp_int_64x64(bidLo, PAYLOAD_MAX_LO) > 0)
+        {
+            payload_canon_lo = 0;
+            payload_canon_hi = 0;
+        } else {
+            payload_canon_lo = bidLo;
+            payload_canon_hi = coeff_t_hi;
+        }
+        return d128_nan_64x64(sign, is_signaling, payload_canon_lo, payload_canon_hi);
+    }
+
+    let dw1_bits = (coeff_hi_prefix << (t - 64)) | coeff_t_hi;
+    let dw0_bits = bidLo;
+
+    // Non-canonical finite coefficient (> 10^34 - 1) is treated as zero.
+    if isZero_bool_128(dw0_bits, dw1_bits)
+        || ucmp_int_64x64(dw1_bits, COEFF_MAX_HI) > 0
+        || (dw1_bits == COEFF_MAX_HI && ucmp_int_64x64(dw0_bits, COEFF_MAX_LO) > 0)
+    {
+        return d128_zero(sign, q_exp);
+    }
+    decimalFNZ_64x64(sign, q_exp, dw0_bits, dw1_bits)
+}
+
+pub(crate) fn d128_fromBID(bid: U128) -> D128 {
+    bid128Decode(bid.dw1(), bid.dw0())
+}
+
+pub(crate) fn d128_toBID(x: D128) -> U128 {
+    bid128Encode(x)
+}
+
+// MARK: - Intel BID test-vector hex parser
+
+pub(crate) fn bid128ParseIntelHex(s: &str) -> Option<U128> {
+    let chars = s.as_bytes();
+    let n = chars.len();
+    if n != 34 && n != 35 {
+        return None;
+    }
+    if chars[0] != b'[' || chars[n - 1] != b']' {
+        return None;
+    }
+    let hi_start: usize;
+    let lo_start: usize;
+    if n == 35 {
+        if chars[17] != b',' {
+            return None;
+        }
+        hi_start = 1;
+        lo_start = 18;
+    } else {
+        hi_start = 1;
+        lo_start = 17;
+    }
+    let hi = parseHex16(chars, hi_start)?;
+    let lo = parseHex16(chars, lo_start)?;
+    Some(fromLoHi_128_64x64(lo, hi))
+}
+
+fn parseHex16(chars: &[u8], off: usize) -> Option<i64> {
+    let mut dw: i64 = 0;
+    let mut i = 0;
+    while i < 16 {
+        let ch = chars[off + i];
+        let nib: i64 = if ch.is_ascii_digit() {
+            (ch - b'0') as i64
+        } else if (b'A'..=b'F').contains(&ch) {
+            (ch - b'A' + 10) as i64
+        } else if (b'a'..=b'f').contains(&ch) {
+            (ch - b'a' + 10) as i64
+        } else {
+            return None;
+        };
+        dw = (dw << 4) | nib;
+        i += 1;
+    }
+    Some(dw)
+}

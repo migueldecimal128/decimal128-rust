@@ -1,0 +1,93 @@
+// D38 constants for the ln / log10 Padé kernels. Transliterated byte-for-byte
+// from Swift D128LogConstants. The trailing comment on each entry is the
+// 38-digit decimal it encodes.
+
+use super::{D38, d38_digitLen, d38_qExp};
+
+pub(crate) const D38_ONE: D38 = D38::from_raw(0, 0x1, 0); // 1
+
+/// The square-root reduction stops once |c' − 1| < this, so the [9,9] Padé
+/// delivers ≥34 correct digits.
+pub(crate) const Z_THRESHOLD: D38 = D38::from_raw(-4, 0x2, 0); // 0.02
+
+/// D38 from a signed integer (exact, qExp 0).
+pub(crate) fn d38_fromInt(n: i64) -> D38 {
+    let mag = n.unsigned_abs();
+    D38::from_sign_qexp(n < 0, 0, mag as i64, 0)
+}
+
+/// Scientific exponent: the power of ten of the leading digit.
+pub(crate) fn d38_sciExp(x: D38) -> i64 {
+    d38_qExp(x) + d38_digitLen(x) - 1
+}
+
+// ln(10), 38 significant digits.
+pub(crate) const LN10: D38 = D38::from_raw(-74, 0x00f92d091faa68dc, 0x11529e19baaed959); // 2.3025850929940456840179914546843642076
+
+// [9,9] Padé numerator weights for ln(1+z).
+pub(crate) const padeLnPWeights: [D38; 9] = [
+    D38::from_raw(0, 0x1, 0),                                             // 1
+    D38::from_raw(0, 0x4, 0),                                             // 4
+    D38::from_raw(-74, 0xbc36842028282828u64 as i64, 0x314e64d038518c90), // 6.5539215686274509803921568627450980392
+    D38::from_raw(-74, 0x27488fa078787878, 0x2a982984f704c5d4), // 5.6617647058823529411764705882352941176
+    D38::from_raw(-74, 0x1a5a896387878788, 0x14c9cc2f45e3cf10), // 2.7632352941176470588235294117647058824
+    D38::from_raw(-76, 0x5788ac7ebebebebf, 0x38f0a5705c9c3656), // 0.75686274509803921568627450980392156863
+    D38::from_raw(-76, 0xebef05ad2fd2fd30u64 as i64, 0x0824a912390f6e71), // 0.10824175824175824175824175824175824176
+    D38::from_raw(-80, 0x7d4672b3db9813dc, 0x32f0cc901cdcd34f), // 0.0067711700064641241111829347123464770524
+    D38::from_raw(-82, 0x5fa4c0d2d5a88fed, 0x08c137256360cf1e), // 0.00011637055754702813526342938107643989997
+];
+
+// [9,9] Padé numerator weights for log10(1+z) (= padeLnP / ln(10)).
+pub(crate) const padeLog10PWeights: [D38; 9] = [
+    D38::from_raw(-76, 0x28178c5edd064c45, 0x20ac351d00b129f6), // 0.43429448190325182765112891891660508229
+    D38::from_raw(-74, 0x10096b592535b81c, 0x0d11aed866ad43fc), // 1.7371779276130073106045156756664203292
+    D38::from_raw(-74, 0xa591f174e2edaa35u64 as i64, 0x1569d60291a54dd2), // 2.8463319720816063410272517872132401717
+    D38::from_raw(-74, 0xb894dca6a68cfa3eu64 as i64, 0x127f9e124d917b85), // 2.4588731695992934359659504968072493630
+    D38::from_raw(-74, 0x95fefa404fd2918au64 as i64, 0x09073a324ab1dbab), // 1.2000578404356032119948106450651484554
+    D38::from_raw(-76, 0xc3fdbe9216b877f8u64 as i64, 0x18ba8e9976fc8d2f), // 0.32870131375422589308497208372903835640
+    D38::from_raw(-78, 0x0132cecbf4de069b, 0x235d90b315d91582), // 0.047008798315901434091907910454160000667
+    D38::from_raw(-80, 0x29dff48f5573e1bb, 0x161f8c0d446616b4), // 0.0029406817698361751096610054464456614331
+    D38::from_raw(-84, 0x731975963a3039ef, 0x2605799130309d63), // 0.000050539090998679135885762898261158410735
+];
+
+// Shared [9,9] Padé denominator weights (ln and log10).
+pub(crate) const padeLogQWeights: [D38; 10] = [
+    D38::from_raw(0, 0x1, 0),                                             // 1
+    D38::from_raw(-2, 0x2d, 0),                                           // 4.5
+    D38::from_raw(-74, 0x535fecd2d2d2d2d3, 0x3fb9c2707cde945b), // 8.4705882352941176470588235294117647059
+    D38::from_raw(-74, 0x8fc741c1e1e1e1e2u64 as i64, 0x410da1282a233772), // 8.6470588235294117647058823529411764706
+    D38::from_raw(-74, 0x56445aa787878788, 0x27082d7e7faebade), // 5.1882352941176470588235294117647058824
+    D38::from_raw(-74, 0xfa3cfbce1e1e1e1eu64 as i64, 0x0df0a2889b50b073), // 1.8529411764705882352941176470588235294
+    D38::from_raw(-76, 0x63c54cba7f6bba7f, 0x1c9846d693edb8b9), // 0.38009049773755656108597285067873303167
+    D38::from_raw(-78, 0x0f77f6c7d1aa47d2, 0x1ea327539e7eb3a2), // 0.040723981900452488687782805429864253394
+    D38::from_raw(-80, 0xefc22a5ad3aa7dbcu64 as i64, 0x0ded11e030c53a60), // 0.0018510900863842040312628547922665569724
+    D38::from_raw(-84, 0xedf42f0f95d9e10au64 as i64, 0x0f79304e6f1407f9), // 0.000020567667626491155902920608802961744138
+];
+
+// ln(k) for the leading digit k ∈ [1,9]; indices 0 and 1 are zero.
+pub(crate) const LN_TABLE: [D38; 10] = [
+    D38::from_raw(0, 0, 0),                                               // 0
+    D38::from_raw(0, 0, 0),                                               // 0
+    D38::from_raw(-76, 0x43d4c3f714899de8, 0x34258773b151f6b7), // 0.69314718055994530941723212145817656808
+    D38::from_raw(-74, 0xf965bf005dca9056u64 as i64, 0x0843d9ad862bb4d5), // 1.0986122886681096913952452369225257046
+    D38::from_raw(-74, 0x40c427316a81ec62, 0x0a6de7e3f04397be), // 1.3862943611198906188344642429163531362
+    D38::from_raw(-74, 0xe09719706a6972abu64 as i64, 0x0c1baa27c28d0d79), // 1.6094379124341003746007593332261876395
+    D38::from_raw(-74, 0x19c7d299130b8687, 0x0d7acd9f7e4d80b5), // 1.7917594692280550008124773583807022727
+    D38::from_raw(-74, 0x8a84e0f01e179830u64 as i64, 0x0ea3afc6aa7f4643), // 1.9459101490553133051053527434431797296
+    D38::from_raw(-74, 0x61263aca1fc2e292, 0x0fa4dbd5e865639d), // 2.0794415416798359282516963643745297042
+    D38::from_raw(-74, 0xf2cb7e00bb9520adu64 as i64, 0x1087b35b0c5769ab), // 2.1972245773362193827904904738450514093
+];
+
+// log10(k) for the leading digit k ∈ [1,9]; indices 0 and 1 are zero.
+pub(crate) const LOG10_TABLE: [D38; 10] = [
+    D38::from_raw(0, 0, 0),                                               // 0
+    D38::from_raw(0, 0, 0),                                               // 0
+    D38::from_raw(-76, 0x68f5642dab7d5095, 0x16a5a077ce18b916), // 0.30102999566398119521373889472449302677
+    D38::from_raw(-76, 0xbd07496ab84229a8u64 as i64, 0x23e50567d65bf3bf), // 0.47712125471966243729502790325511530920
+    D38::from_raw(-76, 0xd1eac85b56faa12au64 as i64, 0x2d4b40ef9c31722c), // 0.60205999132796239042747778944898605354
+    D38::from_raw(-76, 0xa094be125482af6bu64 as i64, 0x3495ac308c6e0b63), // 0.69897000433601880478626110527550697323
+    D38::from_raw(-76, 0x25fcad9863bf7a3d, 0x3a8aa5dfa474acd6), // 0.77815125038364363250876679797960833597
+    D38::from_raw(-76, 0x1c18c8d8090ee114, 0x3f93ff07c0fb9b16), // 0.84509804001425683071221625859263619348
+    D38::from_raw(-76, 0x3ae02c890277f1be, 0x43f0e1676a4a2b43), // 0.90308998699194358564121668417347908030
+    D38::from_raw(-76, 0x7a0e92d570845350, 0x47ca0acfacb7e77f), // 0.95424250943932487459005580651023061840
+];

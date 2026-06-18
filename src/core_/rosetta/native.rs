@@ -1,0 +1,123 @@
+// Native dialect — the 4th Source. A native line IS a printed RosettaCase:
+//
+//     <canonicalOp> <ROUNDING> <op1> [op2 [op3]] -> <result> [flags]
+//
+// canonicalOp is the canonical d128 name directly (no stage-1 map); rounding is
+// Round's SCREAMING_SNAKE name; operands/result are decimal strings with Q/S
+// (payload-0 NaNs), `#`DPD, and `[hex]` BID available for exact bit patterns;
+// flags are canonical xuozi letters. Native uses the plain reconcile path (value
+// by kind + flags exact), no quirks. Blank and `//` comment lines are ignored.
+// Transliterated from the Swift NativeParser. These hand-authored cases are the
+// sole corpus coverage for pow/pown/rootn/compound, the NaN-propagating min/max
+// forms, and the exp/raw format styles.
+
+use super::case::{Case, Source, flag_letters_canonical};
+use crate::core_::Round;
+
+/// Map a canonical d128 op name to the dispatch op token, or `None` if unknown
+/// (a loud authoring error in Swift; here it drops the line).
+fn operation_for(name: &str) -> Option<&'static str> {
+    let op = match name {
+        "d128_add_ctx" => "add",
+        "d128_subtract_ctx" => "subtract",
+        "d128_multiply_ctx" => "multiply",
+        "d128_divide_ctx" => "divide",
+        "d128_fma_ctx" => "fma",
+        "d128_sqrt_ctx" => "sqrt",
+        "d128_compare_ctx" => "compare",
+        "d128_compareSignaling_ctx" => "comparesig",
+        "d128_pow_ctx" => "pow",
+        "d128_pown_ctx" => "pown",
+        "d128_rootn_ctx" => "rootn",
+        "d128_compound_ctx" => "compound",
+        "d128_exp_ctx" => "exp",
+        "d128_exp10_ctx" => "exp10",
+        "d128_ln_ctx" => "ln",
+        "d128_log10_ctx" => "log10",
+        "d128_toString" => "tosci",
+        "d128_toEngString" => "toeng",
+        "d128_toExpString" => "toexp",
+        "d128_toRawString" => "toraw",
+        "d128_isLess_ctx" => "isless",
+        "d128_isEqual_ctx" => "isequal",
+        "d128_isFinite" => "isfinite",
+        "d128_isInf" => "isinf",
+        "d128_isNaN" => "isnan",
+        "d128_isQNaN" => "isqnan",
+        "d128_isSignaling" => "issignaling",
+        "d128_isSigned" => "issigned",
+        "d128_roundToIntegralSignalInexact" => "tointegralx",
+        "d128_round_integral_nearest_even" => "round_integral_nearest_even",
+        "d128_round_integral_nearest_away" => "round_integral_nearest_away",
+        "d128_round_integral_zero" => "round_integral_zero",
+        "d128_round_integral_positive" => "round_integral_positive",
+        "d128_round_integral_negative" => "round_integral_negative",
+        "d128_minimum_ctx" => "minimum",
+        "d128_maximum_ctx" => "maximum",
+        "d128_minimumMagnitude_ctx" => "minimummag",
+        "d128_maximumMagnitude_ctx" => "maximummag",
+        "d128_minimumNumber_ctx" => "min",
+        "d128_maximumNumber_ctx" => "max",
+        "d128_minimumMagnitudeNumber_ctx" => "minmag",
+        "d128_maximumMagnitudeNumber_ctx" => "maxmag",
+        "d128_totalOrder" => "totalorder",
+        "d128_totalOrderMag" => "totalordermag",
+        _ => return None,
+    };
+    Some(op)
+}
+
+fn rounding_for(name: &str) -> Round {
+    match name {
+        "TIES_TO_EVEN" => Round::TIES_TO_EVEN,
+        "TIES_TO_AWAY" => Round::TIES_TO_AWAY,
+        "TOWARD_ZERO" => Round::TOWARD_ZERO,
+        "TOWARD_POSITIVE" => Round::TOWARD_POSITIVE,
+        "TOWARD_NEGATIVE" => Round::TOWARD_NEGATIVE,
+        _ => panic!("native: unknown rounding name '{name}'"),
+    }
+}
+
+/// Parse a whole native resource file into cases, dropping blank/comment lines.
+pub(super) fn parse(input: &str) -> Vec<Case> {
+    let mut out: Vec<Case> = Vec::new();
+    for line in input.lines() {
+        if let Some(case) = parse_line(line) {
+            out.push(case);
+        }
+    }
+    out
+}
+
+fn parse_line(line: &str) -> Option<Case> {
+    let trimmed = line.trim();
+    if trimmed.is_empty() || trimmed.starts_with("//") {
+        return None;
+    }
+    let tokens: Vec<&str> = trimmed.split_whitespace().collect();
+    let arrow = tokens.iter().position(|&t| t == "->")?;
+    // op rounding op1 [op2 op3] -> result [flags]
+    if arrow < 3 || arrow + 1 >= tokens.len() {
+        return None;
+    }
+    let operation = operation_for(tokens[0])?;
+    let rounding = rounding_for(tokens[1]);
+    let operands: Vec<String> = tokens[2..arrow].iter().map(|s| s.to_string()).collect();
+    let result = tokens[arrow + 1].to_string();
+    let flags = if arrow + 2 < tokens.len() {
+        tokens[arrow + 2]
+    } else {
+        ""
+    };
+
+    Some(Case {
+        source: Source::Native,
+        text: trimmed.to_string(),
+        operation: operation.to_string(),
+        operands,
+        result,
+        expected_flags: flag_letters_canonical(flags),
+        rounding,
+        traps: String::new(),
+    })
+}

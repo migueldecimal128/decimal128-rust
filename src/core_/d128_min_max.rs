@@ -1,0 +1,155 @@
+// IEEE 754-2019 §5.3.1 minimum / maximum (eight variants over three axes:
+// min/max, numeric-or-not, magnitude-or-not). Transliterated from Swift
+// D128MinMax. On magnitude ties the signed value decides; on value ties between
+// distinct cohorts or signed zeros, totalOrder decides.
+
+use super::*;
+use crate::primitive::*;
+
+pub(crate) fn d128_minimum(x: D128, y: D128) -> D128 {
+    minMaxImpl(x, y, MIN_OP)
+}
+pub(crate) fn d128_maximum(x: D128, y: D128) -> D128 {
+    minMaxImpl(x, y, MAX_OP)
+}
+pub(crate) fn d128_minimumNumber(x: D128, y: D128) -> D128 {
+    minMaxImpl(x, y, MIN_NUM_OP)
+}
+pub(crate) fn d128_maximumNumber(x: D128, y: D128) -> D128 {
+    minMaxImpl(x, y, MAX_NUM_OP)
+}
+pub(crate) fn d128_minimumMagnitude(x: D128, y: D128) -> D128 {
+    minMaxImpl(x, y, MIN_MAG_OP)
+}
+pub(crate) fn d128_maximumMagnitude(x: D128, y: D128) -> D128 {
+    minMaxImpl(x, y, MAX_MAG_OP)
+}
+pub(crate) fn d128_minimumMagnitudeNumber(x: D128, y: D128) -> D128 {
+    minMaxImpl(x, y, MIN_MAG_NUM_OP)
+}
+pub(crate) fn d128_maximumMagnitudeNumber(x: D128, y: D128) -> D128 {
+    minMaxImpl(x, y, MAX_MAG_NUM_OP)
+}
+
+// MARK: - Op encoding (matches Kotlin)
+
+const MAX_MASK: i64 = 1;
+const MAG_MASK: i64 = 2;
+const NUM_MASK: i64 = 4;
+
+const MIN_OP: i64 = 0;
+const MAX_OP: i64 = MAX_MASK;
+const MIN_MAG_OP: i64 = MAG_MASK;
+const MAX_MAG_OP: i64 = MAX_MASK | MAG_MASK;
+const MIN_NUM_OP: i64 = NUM_MASK;
+const MAX_NUM_OP: i64 = MAX_MASK | NUM_MASK;
+const MIN_MAG_NUM_OP: i64 = MAG_MASK | NUM_MASK;
+const MAX_MAG_NUM_OP: i64 = MAX_MASK | MAG_MASK | NUM_MASK;
+
+// MARK: - Implementation
+
+fn minMaxImpl(x: D128, y: D128, op: i64) -> D128 {
+    if !d128_isNAN(x) && !d128_isNAN(y) {
+        return minMaxNonNaN(x, y, op);
+    }
+    minMaxNaN(x, y, op)
+}
+
+fn minMaxNonNaN(x: D128, y: D128, op: i64) -> D128 {
+    let mut cmp = if (op & MAG_MASK) != 0 {
+        compareNumericMagnitude(x, y)
+    } else {
+        compareNumericSigned(x, y)
+    };
+    if cmp == 0 {
+        cmp = compareTotalOrder(x, y);
+    }
+    // cmp >= 0 means x >= y. For max we want x; for min we want y.
+    let pick_x = (cmp >= 0) == ((op & MAX_MASK) != 0);
+    if pick_x { x } else { y }
+}
+
+fn minMaxNaN(x: D128, y: D128, op: i64) -> D128 {
+    verify!("", d128_isNAN(x) || d128_isNAN(y));
+    if (op & NUM_MASK) != 0 {
+        // numeric variant: NaN treated as a missing operand.
+        if !d128_isNAN(x) {
+            if d128_isSNAN(y) {
+                signalInvalidCompare_quiet();
+            }
+            return x;
+        }
+        if !d128_isNAN(y) {
+            if d128_isSNAN(x) {
+                signalInvalidCompare_quiet();
+            }
+            return y;
+        }
+        // both NaN: fall through to propagation.
+    }
+    propagateNAN(x, y)
+}
+
+fn propagateNAN(x: D128, y: D128) -> D128 {
+    verify!("", d128_isNAN(x) || d128_isNAN(y));
+    if d128_isSNAN(x) {
+        return d128_quieted(x);
+    }
+    if d128_isSNAN(y) {
+        return d128_quieted(y);
+    }
+    if d128_isNAN(x) {
+        return d128_quieted(x);
+    }
+    d128_quieted(y)
+}
+
+// MARK: - Numeric comparison (no NaN)
+
+/// Signed numeric compare (-1/0/1), +0 == -0, distinct cohorts -> 0.
+fn compareNumericSigned(x: D128, y: D128) -> i64 {
+    verify!("", !d128_isNAN(x) && !d128_isNAN(y));
+    if bothFinite(x, y) {
+        if d128_isZER(x) && d128_isZER(y) {
+            return 0;
+        }
+        if d128_isZER(x) {
+            return if d128_signFlag(y) { 1 } else { -1 };
+        }
+        if d128_isZER(y) {
+            return if d128_signFlag(x) { -1 } else { 1 };
+        }
+        // both FNZ
+        let x_sign_flag = d128_signFlag(x);
+        if x_sign_flag != d128_signFlag(y) {
+            return if x_sign_flag { -1 } else { 1 };
+        }
+        let cmp_mag = cmpMagFnzFnz(x, y);
+        return if x_sign_flag { -cmp_mag } else { cmp_mag };
+    }
+    // at least one INF
+    if d128_isINF(x) && d128_isINF(y) {
+        if d128_signFlag(x) == d128_signFlag(y) {
+            return 0;
+        }
+        return if d128_signFlag(x) { -1 } else { 1 };
+    }
+    if d128_isINF(x) {
+        return if d128_signFlag(x) { -1 } else { 1 };
+    }
+    if d128_signFlag(y) { 1 } else { -1 }
+}
+
+/// Unsigned magnitude compare (-1/0/1).
+fn compareNumericMagnitude(x: D128, y: D128) -> i64 {
+    verify!("", !d128_isNAN(x) && !d128_isNAN(y));
+    if d128_isFNZ(x) && d128_isFNZ(y) {
+        return cmpMagFnzFnz(x, y);
+    }
+    // INF/ZER combinations only: INF beats non-INF; ZER loses to non-ZER.
+    let x_inf = d128_isINF(x) as i64;
+    let y_inf = d128_isINF(y) as i64;
+    let x_zer = d128_isZER(x) as i64;
+    let y_zer = d128_isZER(y) as i64;
+    (x_inf - y_inf) | (y_zer - x_zer)
+}

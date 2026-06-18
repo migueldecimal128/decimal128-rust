@@ -1,0 +1,119 @@
+// IEEE 754-2019 §5.3.3 logB / scaleB and §5.3.2 quantize, plus the §5.7.3
+// sameQuantum predicate and the quantum-exponent query. Transliterated from
+// Swift D128LogBScaleB.
+
+use super::*;
+use crate::primitive::*;
+
+/// logB(x): the adjusted (scientific) exponent as a D128. ±0 -> -∞ (divByZero),
+/// ±∞ -> +∞, qNaN propagates, sNaN signals invalid.
+pub(crate) fn d128_logB(x: D128, ctxnull: Option<&Context>) -> D128 {
+    if d128_isZER(x) {
+        return ctxSignalDivByZero(ctxnull, true);
+    }
+    if d128_isFNZ(x) {
+        return d128_fromInt(d128_sciExp(x));
+    }
+    if d128_isINF(x) {
+        return D128_POS_INFINITY;
+    }
+    ctxNanOperand1(ctxnull, x)
+}
+
+/// scaleB(x, pow10Delta): x × 10^pow10Delta, rounded within ctx. Infinities pass
+/// through; sNaN signals invalid.
+pub(crate) fn d128_scaleB(x: D128, pow10Delta: i64, ctxnull: Option<&Context>) -> D128 {
+    if d128_isFIN(x) {
+        let pow10_delta_capped = pow10Delta.clamp(-100_000, 100_000);
+        let q_new = d128_qExp(x) + pow10_delta_capped;
+        let rounding = match ctxnull {
+            Some(c) => c.round,
+            None => Round::TIES_TO_EVEN,
+        };
+        return finalize_128_ctx(
+            d128_signFlag(x),
+            q_new,
+            d128_u128(x),
+            RESIDUE_EXACT,
+            rounding,
+            ctxnull,
+        );
+    }
+    if d128_isINF(x) {
+        return x;
+    }
+    ctxNanOperand1(ctxnull, x)
+}
+
+/// True iff x and other share the same quantum (encoded exponent). Two
+/// infinities share a quantum; a NaN shares a quantum only with another NaN.
+pub(crate) fn d128_isSameQuantum(x: D128, other: D128) -> bool {
+    if d128_isFIN(x) {
+        return d128_isFIN(other) && d128_qExp(x) == d128_qExp(other);
+    }
+    if d128_isINF(x) {
+        return d128_isINF(other);
+    }
+    d128_isNAN(other)
+}
+
+/// The quantum exponent of a finite value; i64::MIN (and invalid) otherwise.
+pub(crate) fn d128_quantumInt(x: D128, ctxnull: Option<&Context>) -> i64 {
+    if d128_isFIN(x) {
+        return d128_qExp(x);
+    }
+    let _ = ctxSignalInvalidOperationWithResult(ctxnull, InvalidCause::QUANTUM_OF_NON_FINITE, x);
+    i64::MIN
+}
+
+/// quantize(x, y): x rescaled to the quantum of y, rounded under ctx, sign of x.
+pub(crate) fn d128_quantize(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
+    if d128_isNAN(x) || d128_isNAN(y) {
+        return ctxNanOperand2(ctxnull, x, y);
+    }
+    let x_inf = d128_isINF(x);
+    let y_inf = d128_isINF(y);
+    if x_inf || y_inf {
+        if x_inf && y_inf {
+            return d128_infinity(d128_signFlag(x));
+        }
+        return ctxSignalInvalidOperation(
+            ctxnull,
+            InvalidCause::QUANTIZE_EXACTLY_ONE_OPERAND_IS_INFINITE,
+        );
+    }
+
+    // Both finite: result takes its sign from x, exponent from y.
+    let sign = d128_signFlag(x);
+    let q_target = d128_qExp(y);
+    let coeff = d128_u128(x);
+
+    // Zero is representable at any exponent, exactly.
+    if isZero_bool_128(coeff.dw0(), coeff.dw1()) {
+        return d128_zero(sign, q_target);
+    }
+
+    let delta = d128_qExp(x) - q_target;
+    if delta == 0 {
+        return x;
+    }
+    let rounding = match ctxnull {
+        Some(c) => c.round,
+        None => Round::TIES_TO_EVEN,
+    };
+    if delta > 0 {
+        // Finer quantum: append `delta` zeros. Exact unless > 34 digits.
+        if digitLen_int_128(coeff.dw0(), coeff.dw1()) + delta > 34 {
+            return ctxSignalInvalidOperation(
+                ctxnull,
+                InvalidCause::QUANTIZE_RESULT_WOULD_EXCEED_PRECISION,
+            );
+        }
+        let scaled = mulPow10_128_128(coeff.dw0(), coeff.dw1(), delta);
+        return finalize_128_ctx(sign, q_target, scaled, RESIDUE_EXACT, rounding, ctxnull);
+    }
+    // Coarser quantum: drop `-delta` low digits, rounding via finalize.
+    let qr = div_128_pow10_checked_q128res(coeff, -delta);
+    let reduced = fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
+    finalize_128_ctx(sign, q_target, reduced, qr.residue, rounding, ctxnull)
+}
