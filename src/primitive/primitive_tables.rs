@@ -38,7 +38,7 @@ pub(crate) struct Pow10Storage {
 // MARK: - Table
 
 #[rustfmt::skip]
-pub(crate) static POW10: Pow10Storage = Pow10Storage {
+pub(in crate::primitive) static POW10: Pow10Storage = Pow10Storage {
     dw: [
         // --- Region A: 10^0 .. 10^38 as U128 (lo, hi) pairs, offset (p << 1) ---
         0x1, 0, // 10^0
