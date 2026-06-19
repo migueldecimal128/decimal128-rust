@@ -74,7 +74,15 @@ fn evaluate(case: &Case, out: &mut Outcome) {
         return;
     }
 
-    let ctx = DecimalContext::with_rounding(Rounding::from_core(case.rounding));
+    let mut ctx = DecimalContext::with_rounding(Rounding::from_core(case.rounding));
+    // The direction-fixed convertToInteger ops carry their rounding in the op
+    // name, not in `case.rounding`. Under modifier-as-receiver there is no
+    // rounding parameter, so we set the context's rounding to the op's fixed
+    // direction before dispatch and read it back inside `ctx.to_int64(_)`
+    // (WrapperLayer.md §11.2.3).
+    if let Some(dir) = to_int64_direction(case.operation.as_str()) {
+        ctx.set_rounding(dir);
+    }
     match plan(case, &ctx) {
         Plan::Skip => out.skipped += 1,
         Plan::Dec(actual, style, check_flags) => {
@@ -123,13 +131,14 @@ fn plan(case: &Case, ctx: &DecimalContext) -> Plan {
     }
 
     match op {
-        // Binary arithmetic (flag-tracked).
-        "add" => bin(case, pc, true, |x, y| x.adding_context(y, ctx)),
-        "subtract" => bin(case, pc, true, |x, y| x.subtracting_context(y, ctx)),
-        "multiply" => bin(case, pc, true, |x, y| x.multiplied_by_context(y, ctx)),
-        "divide" => bin(case, pc, true, |x, y| x.divided_by_context(y, ctx)),
+        // Binary arithmetic (flag-tracked) — modifier-as-receiver: the context
+        // is the receiver, operands are parameters (WrapperLayer.md §11).
+        "add" => bin(case, pc, true, |x, y| ctx.add(x, y)),
+        "subtract" => bin(case, pc, true, |x, y| ctx.subtract(x, y)),
+        "multiply" => bin(case, pc, true, |x, y| ctx.multiply(x, y)),
+        "divide" => bin(case, pc, true, |x, y| ctx.divide(x, y)),
 
-        // Ternary fma: corpus fma(a,b,c) = a*b + c == c.adding_product(a,b).
+        // Ternary fma: corpus fma(a,b,c) = a*b + c == ctx.fma(a, b, c).
         "fma" => {
             let (Some(a), Some(b), Some(c)) = (
                 decode(op_at(case, 0), pc),
@@ -138,78 +147,55 @@ fn plan(case: &Case, ctx: &DecimalContext) -> Plan {
             ) else {
                 return Plan::Skip;
             };
-            Plan::Dec(
-                c.adding_product_context(a, b, ctx),
-                DecimalStyle::Automatic,
-                true,
-            )
+            Plan::Dec(ctx.fma(a, b, c), DecimalStyle::Automatic, true)
         }
 
         // Unary math (flag-tracked).
         "sqrt" => un(case, pc, true, DecimalStyle::Automatic, |x| {
-            x.square_root_context(ctx)
+            ctx.square_root(x)
         }),
-        "exp" => un(case, pc, true, DecimalStyle::Automatic, |x| {
-            x.exp_context(ctx)
-        }),
-        "exp10" => un(case, pc, true, DecimalStyle::Automatic, |x| {
-            x.exp10_context(ctx)
-        }),
-        "ln" => un(case, pc, true, DecimalStyle::Automatic, |x| {
-            x.ln_context(ctx)
-        }),
-        "log10" => un(case, pc, true, DecimalStyle::Automatic, |x| {
-            x.log10_context(ctx)
-        }),
+        "exp" => un(case, pc, true, DecimalStyle::Automatic, |x| ctx.exp(x)),
+        "exp10" => un(case, pc, true, DecimalStyle::Automatic, |x| ctx.exp10(x)),
+        "ln" => un(case, pc, true, DecimalStyle::Automatic, |x| ctx.ln(x)),
+        "log10" => un(case, pc, true, DecimalStyle::Automatic, |x| ctx.log10(x)),
 
-        // Round to integral.
+        // Round to integral (flag-tracked on the context, then the quiet directed
+        // forms on the Rounding direction).
         "tointegralx" => un(case, pc, true, DecimalStyle::Automatic, |x| {
-            x.rounded_context(ctx)
+            ctx.round_to_integral(x)
         }),
         "round_integral_nearest_even" => un(case, pc, false, DecimalStyle::Automatic, |x| {
-            x.rounded(Rounding::ToNearestOrEven)
+            Rounding::ToNearestOrEven.round_to_integral(x)
         }),
         "round_integral_nearest_away" => un(case, pc, false, DecimalStyle::Automatic, |x| {
-            x.rounded(Rounding::ToNearestOrAwayFromZero)
+            Rounding::ToNearestOrAwayFromZero.round_to_integral(x)
         }),
         "round_integral_zero" => un(case, pc, false, DecimalStyle::Automatic, |x| {
-            x.rounded(Rounding::TowardZero)
+            Rounding::TowardZero.round_to_integral(x)
         }),
         "round_integral_positive" => un(case, pc, false, DecimalStyle::Automatic, |x| {
-            x.rounded(Rounding::TowardPositive)
+            Rounding::TowardPositive.round_to_integral(x)
         }),
         "round_integral_negative" => un(case, pc, false, DecimalStyle::Automatic, |x| {
-            x.rounded(Rounding::TowardNegative)
+            Rounding::TowardNegative.round_to_integral(x)
         }),
 
         // Remainder / integer division.
-        "remaindernear" => bin(case, pc, true, |x, y| x.remainder_context(y, ctx)),
-        "remainder" => bin(case, pc, true, |x, y| {
-            x.truncating_remainder_context(y, ctx)
-        }),
-        "divideint" => bin(case, pc, true, |x, y| x.integer_divided_by_context(y, ctx)),
+        "remaindernear" => bin(case, pc, true, |x, y| ctx.remainder(x, y)),
+        "remainder" => bin(case, pc, true, |x, y| ctx.truncating_remainder(x, y)),
+        "divideint" => bin(case, pc, true, |x, y| ctx.integer_divided_by(x, y)),
 
         // min/max *Number forms.
-        "max" => bin(case, pc, true, |x, y| {
-            Decimal128::maximum_number_context(x, y, ctx)
-        }),
-        "min" => bin(case, pc, true, |x, y| {
-            Decimal128::minimum_number_context(x, y, ctx)
-        }),
-        "maxmag" => bin(case, pc, true, |x, y| {
-            Decimal128::maximum_magnitude_number_context(x, y, ctx)
-        }),
-        "minmag" => bin(case, pc, true, |x, y| {
-            Decimal128::minimum_magnitude_number_context(x, y, ctx)
-        }),
+        "max" => bin(case, pc, true, |x, y| ctx.maximum_number(x, y)),
+        "min" => bin(case, pc, true, |x, y| ctx.minimum_number(x, y)),
+        "maxmag" => bin(case, pc, true, |x, y| ctx.maximum_magnitude_number(x, y)),
+        "minmag" => bin(case, pc, true, |x, y| ctx.minimum_magnitude_number(x, y)),
 
         // strip (quiet) / logB (flag-tracked).
         "reduce" => un(case, pc, false, DecimalStyle::Automatic, |x| {
             x.stripping_trailing_zeros()
         }),
-        "logb" => un(case, pc, true, DecimalStyle::Automatic, |x| {
-            x.log_b_context(ctx)
-        }),
+        "logb" => un(case, pc, true, DecimalStyle::Automatic, |x| ctx.log_b(x)),
 
         // Bit-level magnitude/negate/copy/apply/next (no flags).
         "abs" | "copyabs" => un(case, pc, false, DecimalStyle::Automatic, |x| x.magnitude()),
@@ -231,7 +217,7 @@ fn plan(case: &Case, ctx: &DecimalContext) -> Plan {
         }
 
         // Quantum.
-        "quantize" => bin(case, pc, true, |x, y| x.quantized_to_context(y, ctx)),
+        "quantize" => bin(case, pc, true, |x, y| ctx.quantized_to(x, y)),
         "samequantum" => {
             let (Some(x), Some(y)) = (decode(op_at(case, 0), pc), decode(op_at(case, 1), pc))
             else {
@@ -247,7 +233,7 @@ fn plan(case: &Case, ctx: &DecimalContext) -> Plan {
                 return Plan::Skip;
             };
             Plan::Dec(
-                x.scaled_by_power_of_10_context(n, ctx),
+                ctx.scaled_by_power_of_10(x, n),
                 DecimalStyle::Automatic,
                 true,
             )
@@ -264,36 +250,16 @@ fn plan(case: &Case, ctx: &DecimalContext) -> Plan {
             let Some(x) = decode(op_at(case, 0), pc) else {
                 return Plan::Skip;
             };
-            Plan::Int(x.quantum_exponent(Some(ctx)), true)
+            Plan::Int(ctx.quantum_exponent(x), true)
         }
-        "to_int64_rnint" => int_op(case, pc, |x| {
-            x.to_int64(Rounding::ToNearestOrEven, Some(ctx))
-        }),
-        "to_int64_rninta" => int_op(case, pc, |x| {
-            x.to_int64(Rounding::ToNearestOrAwayFromZero, Some(ctx))
-        }),
-        "to_int64_ceil" => int_op(case, pc, |x| {
-            x.to_int64(Rounding::TowardPositive, Some(ctx))
-        }),
-        "to_int64_floor" => int_op(case, pc, |x| {
-            x.to_int64(Rounding::TowardNegative, Some(ctx))
-        }),
-        "to_int64_int" => int_op(case, pc, |x| x.to_int64(Rounding::TowardZero, Some(ctx))),
-        "to_int64_xrnint" => int_op(case, pc, |x| {
-            x.to_int64_signaling_inexact(Rounding::ToNearestOrEven, Some(ctx))
-        }),
-        "to_int64_xrninta" => int_op(case, pc, |x| {
-            x.to_int64_signaling_inexact(Rounding::ToNearestOrAwayFromZero, Some(ctx))
-        }),
-        "to_int64_xceil" => int_op(case, pc, |x| {
-            x.to_int64_signaling_inexact(Rounding::TowardPositive, Some(ctx))
-        }),
-        "to_int64_xfloor" => int_op(case, pc, |x| {
-            x.to_int64_signaling_inexact(Rounding::TowardNegative, Some(ctx))
-        }),
-        "to_int64_xint" => int_op(case, pc, |x| {
-            x.to_int64_signaling_inexact(Rounding::TowardZero, Some(ctx))
-        }),
+        // Convert to Int64 — 5 directions × {quiet, signal-inexact}. Each op fixes
+        // the direction; with flags wanted, that is a context whose `rounding()`
+        // is that direction (modifier-as-receiver — no rounding parameter,
+        // §11.2.3). `evaluate` pre-set the context's rounding for these ops.
+        "to_int64_rnint" | "to_int64_rninta" | "to_int64_ceil" | "to_int64_floor"
+        | "to_int64_int" => int_op(case, pc, |x| ctx.to_int64(x)),
+        "to_int64_xrnint" | "to_int64_xrninta" | "to_int64_xceil" | "to_int64_xfloor"
+        | "to_int64_xint" => int_op(case, pc, |x| ctx.to_int64_signaling_inexact(x)),
 
         // Unary class predicates (no flags).
         "isfinite" => pred(case, pc, |x| x.is_finite()),
@@ -326,8 +292,8 @@ fn plan(case: &Case, ctx: &DecimalContext) -> Plan {
         }
 
         // Three-way comparisons.
-        "compare" => cmp(case, pc, true, |x, y| x.compared_context(y, ctx)),
-        "comparesig" => cmp(case, pc, true, |x, y| x.compared_signaling_context(y, ctx)),
+        "compare" => cmp(case, pc, true, |x, y| ctx.compare(x, y)),
+        "comparesig" => cmp(case, pc, true, |x, y| ctx.compare_signaling(x, y)),
         "comparetotal" => cmp(case, pc, false, |x, y| x.total_ordering(y)),
         "comparetotmag" => cmp(case, pc, false, |x, y| x.total_magnitude_ordering(y)),
 
@@ -403,9 +369,9 @@ fn pred_cmp(
         return Plan::Skip;
     };
     let c = if signaling {
-        x.compared_signaling_context(y, ctx)
+        ctx.compare_signaling(x, y)
     } else {
-        x.compared_context(y, ctx)
+        ctx.compare(x, y)
     };
     Plan::Bool(predicate_bool(c, case.operation.as_str()), true)
 }
@@ -426,6 +392,19 @@ fn predicate_bool(c: DecimalComparison, op: &str) -> bool {
         "islessunordered" | "sig_less_unordered" => c == Ascending || c == Unordered,
         "isgreaterunordered" | "sig_greater_unordered" => c == Descending || c == Unordered,
         _ => false,
+    }
+}
+
+/// The fixed rounding direction encoded in a direction-fixed convertToInteger op
+/// name (§11.2.3), or `None` for any other op.
+fn to_int64_direction(op: &str) -> Option<Rounding> {
+    match op {
+        "to_int64_rnint" | "to_int64_xrnint" => Some(Rounding::ToNearestOrEven),
+        "to_int64_rninta" | "to_int64_xrninta" => Some(Rounding::ToNearestOrAwayFromZero),
+        "to_int64_ceil" | "to_int64_xceil" => Some(Rounding::TowardPositive),
+        "to_int64_floor" | "to_int64_xfloor" => Some(Rounding::TowardNegative),
+        "to_int64_int" | "to_int64_xint" => Some(Rounding::TowardZero),
+        _ => None,
     }
 }
 

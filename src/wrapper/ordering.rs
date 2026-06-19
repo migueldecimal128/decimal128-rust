@@ -26,26 +26,6 @@ impl Decimal128 {
     pub fn compared(self, other: Decimal128) -> DecimalComparison {
         DecimalComparison::from_code(d128_compare(self.core(), other.core()))
     }
-    /// Quiet three-way compare, accumulating flags into `context`.
-    pub fn compared_context(
-        self,
-        other: Decimal128,
-        context: &DecimalContext,
-    ) -> DecimalComparison {
-        DecimalComparison::from_code(d128_compare_ctx(self.core(), other.core(), context.core()))
-    }
-    /// Signaling three-way compare (any NaN signals into `context`).
-    pub fn compared_signaling_context(
-        self,
-        other: Decimal128,
-        context: &DecimalContext,
-    ) -> DecimalComparison {
-        DecimalComparison::from_code(d128_compareSignaling_ctx(
-            self.core(),
-            other.core(),
-            context.core(),
-        ))
-    }
 
     /// IEEE §5.10 total ordering (never `Unordered`).
     pub fn total_ordering(self, other: Decimal128) -> DecimalComparison {
@@ -74,5 +54,29 @@ impl Decimal128 {
     }
     pub fn is_unordered(self, other: Decimal128) -> bool {
         d128_isUnordered(self.core(), other.core())
+    }
+}
+
+// MARK: - Context-receiver comparison (flag-tracking, §11).
+//
+// The flag-raising three-way comparisons move onto `DecimalContext` as receiver
+// methods: the context is the receiver, operands are parameters, and any raised
+// flag (`invalidOperation` on a signaling-NaN operand, or any NaN for the
+// signaling form) accumulates into `self`. The bare quiet `compared` stays on
+// `Decimal128`.
+
+impl DecimalContext {
+    /// The quiet IEEE 754 comparison of `a` to `b`, recording any raised flag
+    /// (`invalidOperation` on a signaling-NaN operand) into this context. NaN
+    /// operands yield `Unordered`.
+    pub fn compare(&self, a: Decimal128, b: Decimal128) -> DecimalComparison {
+        DecimalComparison::from_code(d128_compare_ctx(a.core(), b.core(), self.core()))
+    }
+
+    /// The signaling IEEE 754 comparison of `a` to `b`: *any* NaN operand (quiet
+    /// or signaling) raises `invalidOperation` into this context. Returns
+    /// `Unordered` for NaN.
+    pub fn compare_signaling(&self, a: Decimal128, b: Decimal128) -> DecimalComparison {
+        DecimalComparison::from_code(d128_compareSignaling_ctx(a.core(), b.core(), self.core()))
     }
 }

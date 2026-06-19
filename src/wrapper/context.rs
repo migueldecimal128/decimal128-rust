@@ -7,7 +7,17 @@
 use super::decimal128::Decimal128;
 use super::flags::DecimalFlags;
 use super::rounding::Rounding;
-use crate::core_::{Context, d128_parse_ctx};
+use crate::core_::{
+    Context, d128_add_ctx, d128_divide_ctx, d128_divideInteger_ctx, d128_fma_ctx, d128_logB,
+    d128_maximumMagnitudeNumber_ctx, d128_maximumNumber_ctx, d128_minimumMagnitudeNumber_ctx,
+    d128_minimumNumber_ctx, d128_multiply_ctx, d128_parse_ctx, d128_quantize, d128_quantumInt,
+    d128_remainderNear_ctx, d128_remainderTrunc_ctx, d128_roundToIntegralSignalInexact, d128_scaleB,
+    d128_stripTrailingZeros_ctx, d128_subtract_ctx, d128_toInt64TiesToAway,
+    d128_toInt64TiesToAwaySignalInexact, d128_toInt64TiesToEven, d128_toInt64TiesToEvenSignalInexact,
+    d128_toInt64TowardNegative, d128_toInt64TowardNegativeSignalInexact, d128_toInt64TowardPositive,
+    d128_toInt64TowardPositiveSignalInexact, d128_toInt64TowardZero,
+    d128_toInt64TowardZeroSignalInexact,
+};
 
 /// A rounding direction and a flag sink that `*_context` operations accumulate
 /// into. Construct one, drive context-flavored operations with it, then read
@@ -70,9 +80,156 @@ impl DecimalContext {
         }
     }
 
-    /// The wrapped engine context (used by the `Decimal128` `*_context`
-    /// operations and `parse_or_nan`, added in later phases).
+    /// The wrapped engine context (used by the receiver-form arithmetic in this
+    /// module, `math`, `ordering`, and `parse_or_nan`).
     pub(crate) fn core(&self) -> &Context {
         &self.inner
+    }
+}
+
+// MARK: - Arithmetic on the context (modifier-as-receiver, §11).
+//
+// The context is the receiver; the operands are parameters. Each rounds by
+// `self.rounding()` and records raised exceptions into `self`'s flag sink (the
+// Python `decimal.Context` / GDAS model). The no-flag `Rounding`-receiver forms
+// live in `rounding.rs`; the bare ties-to-even forms and the operators stay on
+// `Decimal128`. The math/compare receiver forms live in `math.rs` / `ordering.rs`.
+
+impl DecimalContext {
+    /// `a + b`, rounded and flag-tracked through this context.
+    pub fn add(&self, a: Decimal128, b: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_add_ctx(a.core(), b.core(), self.core()))
+    }
+
+    /// `a - b`, rounded and flag-tracked through this context.
+    pub fn subtract(&self, a: Decimal128, b: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_subtract_ctx(a.core(), b.core(), self.core()))
+    }
+
+    /// `a * b`, rounded and flag-tracked through this context.
+    pub fn multiply(&self, a: Decimal128, b: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_multiply_ctx(a.core(), b.core(), self.core()))
+    }
+
+    /// `a / b`, rounded and flag-tracked through this context.
+    pub fn divide(&self, a: Decimal128, b: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_divide_ctx(a.core(), b.core(), self.core()))
+    }
+
+    /// `a × b + c` (fused multiply-add) with a single rounding, flag-tracked
+    /// through this context. Matches Python `decimal.Context.fma` / GDAS
+    /// `fusedMultiplyAdd`.
+    pub fn fma(&self, a: Decimal128, b: Decimal128, c: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_fma_ctx(a.core(), b.core(), c.core(), self.core()))
+    }
+
+    /// The remainder of `a / b` with the quotient truncated toward zero,
+    /// flag-tracked (e.g. `invalidOperation` for a zero divisor).
+    pub fn truncating_remainder(&self, a: Decimal128, b: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_remainderTrunc_ctx(a.core(), b.core(), self.core()))
+    }
+
+    /// The IEEE 754 remainder of `a / b` (quotient to nearest, ties to even),
+    /// flag-tracked.
+    pub fn remainder(&self, a: Decimal128, b: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_remainderNear_ctx(a.core(), b.core(), self.core()))
+    }
+
+    /// The integer part of `a / b`, truncated toward zero (IEEE 754
+    /// `divideInteger`), flag-tracked.
+    pub fn integer_divided_by(&self, a: Decimal128, b: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_divideInteger_ctx(a.core(), b.core(), self.core()))
+    }
+
+    /// The adjusted (scientific) exponent of `x` as a `Decimal128` (IEEE 754
+    /// `logB`), flag-tracked (`divisionByZero` for a zero operand,
+    /// `invalidOperation` for a signaling NaN).
+    pub fn log_b(&self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_logB(x.core(), Some(self.core())))
+    }
+
+    /// `x × 10^n` (IEEE `scaleB`), flag-tracked through this context.
+    pub fn scaled_by_power_of_10(&self, x: Decimal128, n: i64) -> Decimal128 {
+        Decimal128::from_core(d128_scaleB(x.core(), n, Some(self.core())))
+    }
+
+    /// `x` re-expressed to share `other`'s quantum (IEEE `quantize`),
+    /// flag-tracked through this context.
+    pub fn quantized_to(&self, x: Decimal128, other: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_quantize(x.core(), other.core(), Some(self.core())))
+    }
+
+    /// `x`'s quantum exponent `q` (its quantum is `1×10^q`). NaN/∞ raise
+    /// `invalidOperation` into this context and return an unspecified sentinel.
+    pub fn quantum_exponent(&self, x: Decimal128) -> i64 {
+        d128_quantumInt(x.core(), Some(self.core()))
+    }
+
+    /// `x` rounded to an integral by this context's direction, recording
+    /// `inexact` into the context if rounding discarded a fraction.
+    pub fn round_to_integral(&self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_roundToIntegralSignalInexact(x.core(), self.core()))
+    }
+
+    /// `x` with trailing zeros stripped (IEEE `stripTrailingZeros`),
+    /// flag-tracked through this context.
+    pub fn stripping_trailing_zeros(&self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_stripTrailingZeros_ctx(x.core(), 99, self.core()))
+    }
+
+    /// The lesser of `x` and `y`, ignoring a single NaN operand; flag-tracked.
+    pub fn minimum_number(&self, x: Decimal128, y: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_minimumNumber_ctx(x.core(), y.core(), self.core()))
+    }
+    /// The greater of `x` and `y`, ignoring a single NaN operand; flag-tracked.
+    pub fn maximum_number(&self, x: Decimal128, y: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_maximumNumber_ctx(x.core(), y.core(), self.core()))
+    }
+    /// The lesser-magnitude operand, ignoring a single NaN operand; flag-tracked.
+    pub fn minimum_magnitude_number(&self, x: Decimal128, y: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_minimumMagnitudeNumber_ctx(
+            x.core(),
+            y.core(),
+            self.core(),
+        ))
+    }
+    /// The greater-magnitude operand, ignoring a single NaN operand; flag-tracked.
+    pub fn maximum_magnitude_number(&self, x: Decimal128, y: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_maximumMagnitudeNumber_ctx(
+            x.core(),
+            y.core(),
+            self.core(),
+        ))
+    }
+
+    /// Converts `x` to `i64`, discarding any fraction by this context's
+    /// `rounding()`. Raises `invalidOperation` into the context for a
+    /// NaN/infinite/out-of-range operand; does **not** raise `inexact` for a
+    /// discarded fraction — use
+    /// [`to_int64_signaling_inexact`](DecimalContext::to_int64_signaling_inexact)
+    /// for that.
+    pub fn to_int64(&self, x: Decimal128) -> i64 {
+        let c = Some(self.core());
+        match self.rounding() {
+            Rounding::ToNearestOrEven => d128_toInt64TiesToEven(x.core(), c),
+            Rounding::ToNearestOrAwayFromZero => d128_toInt64TiesToAway(x.core(), c),
+            Rounding::TowardZero => d128_toInt64TowardZero(x.core(), c),
+            Rounding::TowardPositive => d128_toInt64TowardPositive(x.core(), c),
+            Rounding::TowardNegative => d128_toInt64TowardNegative(x.core(), c),
+        }
+    }
+
+    /// Like [`to_int64`](DecimalContext::to_int64), but additionally raises
+    /// `inexact` into the context when a fractional part is discarded (IEEE
+    /// convertToIntegerExact).
+    pub fn to_int64_signaling_inexact(&self, x: Decimal128) -> i64 {
+        let c = Some(self.core());
+        match self.rounding() {
+            Rounding::ToNearestOrEven => d128_toInt64TiesToEvenSignalInexact(x.core(), c),
+            Rounding::ToNearestOrAwayFromZero => d128_toInt64TiesToAwaySignalInexact(x.core(), c),
+            Rounding::TowardZero => d128_toInt64TowardZeroSignalInexact(x.core(), c),
+            Rounding::TowardPositive => d128_toInt64TowardPositiveSignalInexact(x.core(), c),
+            Rounding::TowardNegative => d128_toInt64TowardNegativeSignalInexact(x.core(), c),
+        }
     }
 }

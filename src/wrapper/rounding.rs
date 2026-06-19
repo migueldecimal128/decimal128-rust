@@ -1,6 +1,19 @@
-//! The user-facing rounding-direction enum (`WrapperLayer.md §2.2`).
+//! The user-facing rounding-direction enum (`WrapperLayer.md §2.2`), plus the
+//! directed (no-flag) arithmetic surface that takes the rounding direction as
+//! the receiver (modifier-as-receiver, §11).
 
+use super::Decimal128;
 use crate::core_::Round;
+use crate::core_::{
+    d128_add_rnd, d128_divide_rnd, d128_multiply_rnd, d128_roundToIntegralTiesToAway,
+    d128_roundToIntegralTiesToEven, d128_roundToIntegralTowardNegative,
+    d128_roundToIntegralTowardPositive, d128_roundToIntegralTowardZero, d128_subtract_rnd,
+    d128_toInt64TiesToAway, d128_toInt64TiesToAwaySignalInexact, d128_toInt64TiesToEven,
+    d128_toInt64TiesToEvenSignalInexact, d128_toInt64TowardNegative,
+    d128_toInt64TowardNegativeSignalInexact, d128_toInt64TowardPositive,
+    d128_toInt64TowardPositiveSignalInexact, d128_toInt64TowardZero,
+    d128_toInt64TowardZeroSignalInexact,
+};
 
 /// IEEE 754-2019 rounding direction. The discriminants mirror the engine's
 /// `Round` codes (0–4), so the crossing is a zero-translation cast.
@@ -33,6 +46,77 @@ impl Rounding {
             3 => Rounding::TowardPositive,
             4 => Rounding::TowardNegative,
             _ => Rounding::ToNearestOrEven,
+        }
+    }
+}
+
+// MARK: - Arithmetic on the rounding direction (modifier-as-receiver, §11).
+//
+// The rounding direction is the receiver; the operands are parameters. Each
+// rounds in `self`'s direction and raises no flags (the no-flag counterpart of
+// the `DecimalContext` arithmetic). Present only where the engine exposes a
+// `_rnd` form: add/subtract/multiply/divide, round-to-integral, and the int64
+// conversions. The `_ctx` (flag-tracking) forms live on `DecimalContext`; the
+// bare ties-to-even forms and the operators stay on `Decimal128`.
+
+impl Rounding {
+    /// `a + b`, rounded in this direction.
+    pub fn add(self, a: Decimal128, b: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_add_rnd(a.core(), b.core(), self.to_core()))
+    }
+
+    /// `a - b`, rounded in this direction.
+    pub fn subtract(self, a: Decimal128, b: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_subtract_rnd(a.core(), b.core(), self.to_core()))
+    }
+
+    /// `a * b`, rounded in this direction.
+    pub fn multiply(self, a: Decimal128, b: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_multiply_rnd(a.core(), b.core(), self.to_core()))
+    }
+
+    /// `a / b`, rounded in this direction.
+    pub fn divide(self, a: Decimal128, b: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_divide_rnd(a.core(), b.core(), self.to_core()))
+    }
+
+    /// `x` rounded to an integral (no fractional digits) in this direction.
+    /// Quiet — raises no flags.
+    pub fn round_to_integral(self, x: Decimal128) -> Decimal128 {
+        let r = match self {
+            Rounding::ToNearestOrEven => d128_roundToIntegralTiesToEven(x.core()),
+            Rounding::ToNearestOrAwayFromZero => d128_roundToIntegralTiesToAway(x.core()),
+            Rounding::TowardZero => d128_roundToIntegralTowardZero(x.core()),
+            Rounding::TowardPositive => d128_roundToIntegralTowardPositive(x.core()),
+            Rounding::TowardNegative => d128_roundToIntegralTowardNegative(x.core()),
+        };
+        Decimal128::from_core(r)
+    }
+
+    /// Converts `x` to `i64`, discarding any fraction in this direction, with no
+    /// flag tracking. A NaN/infinite/out-of-range operand returns an unspecified
+    /// sentinel.
+    pub fn to_int64(self, x: Decimal128) -> i64 {
+        match self {
+            Rounding::ToNearestOrEven => d128_toInt64TiesToEven(x.core(), None),
+            Rounding::ToNearestOrAwayFromZero => d128_toInt64TiesToAway(x.core(), None),
+            Rounding::TowardZero => d128_toInt64TowardZero(x.core(), None),
+            Rounding::TowardPositive => d128_toInt64TowardPositive(x.core(), None),
+            Rounding::TowardNegative => d128_toInt64TowardNegative(x.core(), None),
+        }
+    }
+
+    /// Like [`to_int64`](Rounding::to_int64), but the signaling form (IEEE
+    /// convertToIntegerExact). Without a context there is no flag sink, so the
+    /// `inexact` signal is dropped; use
+    /// [`DecimalContext::to_int64_signaling_inexact`] to capture it.
+    pub fn to_int64_signaling_inexact(self, x: Decimal128) -> i64 {
+        match self {
+            Rounding::ToNearestOrEven => d128_toInt64TiesToEvenSignalInexact(x.core(), None),
+            Rounding::ToNearestOrAwayFromZero => d128_toInt64TiesToAwaySignalInexact(x.core(), None),
+            Rounding::TowardZero => d128_toInt64TowardZeroSignalInexact(x.core(), None),
+            Rounding::TowardPositive => d128_toInt64TowardPositiveSignalInexact(x.core(), None),
+            Rounding::TowardNegative => d128_toInt64TowardNegativeSignalInexact(x.core(), None),
         }
     }
 }

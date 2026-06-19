@@ -85,26 +85,26 @@ fn arithmetic_methods() {
 fn rounding_and_context_forms() {
     // 1.5 built without a literal (parse is a later phase).
     let one_point_five = d(15).scaled_by_power_of_10(-1);
-    assert!(one_point_five.rounded(Rounding::ToNearestOrEven) == d(2));
-    assert!(one_point_five.rounded(Rounding::TowardZero) == d(1));
-    assert!(one_point_five.rounded(Rounding::TowardPositive) == d(2));
+    assert!(one_point_five.rounded() == d(2)); // bare = ties-to-even
+    assert!(Rounding::TowardZero.round_to_integral(one_point_five) == d(1));
+    assert!(Rounding::TowardPositive.round_to_integral(one_point_five) == d(2));
 
-    // Directed rounding of 1/3 differs by direction.
-    let down = d(1).divided_by_rounding(d(3), Rounding::TowardZero);
-    let up = d(1).divided_by_rounding(d(3), Rounding::TowardPositive);
+    // Directed rounding of 1/3 differs by direction (modifier-as-receiver).
+    let down = Rounding::TowardZero.divide(d(1), d(3));
+    let up = Rounding::TowardPositive.divide(d(1), d(3));
     assert!(down != up);
 
     // The context form accumulates flags.
     let ctx = DecimalContext::new();
-    let _third = d(1).divided_by_context(d(3), &ctx);
+    let _third = ctx.divide(d(1), d(3));
     assert!(ctx.raised_flags().contains(DecimalFlags::INEXACT));
     ctx.clear_flags();
-    let _exact = d(6).divided_by_context(d(3), &ctx); // 2, exact
+    let _exact = ctx.divide(d(6), d(3)); // 2, exact
     assert!(ctx.raised_flags().is_empty());
 
     // Division by zero records the flag and yields infinity.
     let ctx2 = DecimalContext::new();
-    let inf = d(5).divided_by_context(d(0), &ctx2);
+    let inf = ctx2.divide(d(5), d(0));
     assert!(inf == Decimal128::INFINITY);
     assert!(ctx2.raised_flags().contains(DecimalFlags::DIVISION_BY_ZERO));
 }
@@ -116,8 +116,8 @@ fn math_methods() {
     assert!(d(2).exp10() == d(100)); // 10^2
     assert!(d(2).raised_to(d(10)) == d(1024)); // integer exponent -> exact
     // exp / ln round-trip through round-to-integral.
-    assert!(d(5).exp().ln().rounded(Rounding::ToNearestOrEven) == d(5));
-    assert!(d(1).exp().ln().rounded(Rounding::ToNearestOrEven) == d(1));
+    assert!(d(5).exp().ln().rounded() == d(5));
+    assert!(d(1).exp().ln().rounded() == d(1));
 }
 
 #[test]
@@ -153,26 +153,23 @@ fn quantum_and_conversion() {
     assert!(d(5).has_same_quantum(d(7))); // both qExp 0
     let five_tenths = d(50).scaled_by_power_of_10(-1); // value 5, qExp -1
     assert!(!d(5).has_same_quantum(five_tenths));
-    assert_eq!(d(5).quantum_exponent(None), 0);
-    assert_eq!(five_tenths.quantum_exponent(None), -1);
+    assert_eq!(d(5).quantum_exponent(), 0);
+    assert_eq!(five_tenths.quantum_exponent(), -1);
 
-    // to_int64 dispatch on rounding.
-    assert_eq!(d(7).to_int64(Rounding::TowardZero, None), 7);
+    // Bare to_int64 truncates toward zero; directed forms live on Rounding.
+    assert_eq!(d(7).to_int64(), 7);
     let one_point_five = d(15).scaled_by_power_of_10(-1);
-    assert_eq!(one_point_five.to_int64(Rounding::ToNearestOrEven, None), 2);
-    assert_eq!(one_point_five.to_int64(Rounding::TowardZero, None), 1);
+    assert_eq!(Rounding::ToNearestOrEven.to_int64(one_point_five), 2);
+    assert_eq!(Rounding::TowardZero.to_int64(one_point_five), 1);
 
-    // signaling-inexact form raises inexact.
-    let ctx = DecimalContext::new();
-    assert_eq!(
-        one_point_five.to_int64_signaling_inexact(Rounding::TowardZero, Some(&ctx)),
-        1
-    );
+    // The context's signaling-inexact form raises inexact (rounds by ctx).
+    let ctx = DecimalContext::with_rounding(Rounding::TowardZero);
+    assert_eq!(ctx.to_int64_signaling_inexact(one_point_five), 1);
     assert!(ctx.raised_flags().contains(DecimalFlags::INEXACT));
 
     // NaN -> sentinel + invalid.
     let ctx2 = DecimalContext::new();
-    let _ = Decimal128::NAN.to_int64(Rounding::TowardZero, Some(&ctx2));
+    let _ = ctx2.to_int64(Decimal128::NAN);
     assert!(
         ctx2.raised_flags()
             .contains(DecimalFlags::INVALID_OPERATION)

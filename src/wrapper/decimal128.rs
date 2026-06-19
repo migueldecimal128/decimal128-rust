@@ -12,29 +12,17 @@ use core::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Sub, SubAss
 use super::{DecimalContext, IeeeClass, Rounding};
 use crate::core_::{
     CMP754_EQ, CMP754_GT, CMP754_LT, D128, D128_POS_INFINITY, D128_QNAN0, D128_SNAN0, D128_ZERO,
-    d128_add_ctx, d128_add_rnd, d128_add_tte, d128_compare, d128_copySign, d128_divide_ctx,
-    d128_divide_rnd, d128_divide_tte, d128_divideInteger, d128_divideInteger_ctx, d128_fma_ctx,
-    d128_fma_tte, d128_fromInt, d128_fromUInt, d128_isEqual, d128_logB, d128_multiply_ctx,
-    d128_multiply_rnd, d128_multiply_tte, d128_negate, d128_nextDown, d128_nextUp, d128_quantize,
-    d128_remainderNear, d128_remainderNear_ctx, d128_remainderTrunc, d128_remainderTrunc_ctx,
-    d128_roundToIntegralSignalInexact, d128_roundToIntegralTiesToAway,
-    d128_roundToIntegralTiesToEven, d128_roundToIntegralTowardNegative,
-    d128_roundToIntegralTowardPositive, d128_roundToIntegralTowardZero, d128_scaleB,
-    d128_stripTrailingZeros, d128_stripTrailingZeros_ctx, d128_subtract_ctx, d128_subtract_rnd,
-    d128_subtract_tte,
+    d128_add_tte, d128_compare, d128_copySign, d128_divide_tte, d128_divideInteger, d128_fma_tte,
+    d128_fromInt, d128_fromUInt, d128_isEqual, d128_logB, d128_multiply_tte, d128_negate,
+    d128_nextDown, d128_nextUp, d128_quantize, d128_remainderNear, d128_remainderTrunc,
+    d128_roundToIntegralTiesToEven, d128_scaleB, d128_stripTrailingZeros, d128_subtract_tte,
 };
 use crate::core_::{
     d128_abs, d128_ieeeClass, d128_isCanonical, d128_isFinite, d128_isINF, d128_isNAN,
     d128_isNormal, d128_isSNAN, d128_isSameQuantum, d128_isSubnormal, d128_isZER, d128_maximum,
-    d128_maximumMagnitude, d128_maximumMagnitudeNumber, d128_maximumMagnitudeNumber_ctx,
-    d128_maximumNumber, d128_maximumNumber_ctx, d128_minimum, d128_minimumMagnitude,
-    d128_minimumMagnitudeNumber, d128_minimumMagnitudeNumber_ctx, d128_minimumNumber,
-    d128_minimumNumber_ctx, d128_quantumInt, d128_signFlag, d128_toInt64TiesToAway,
-    d128_toInt64TiesToAwaySignalInexact, d128_toInt64TiesToEven,
-    d128_toInt64TiesToEvenSignalInexact, d128_toInt64TowardNegative,
-    d128_toInt64TowardNegativeSignalInexact, d128_toInt64TowardPositive,
-    d128_toInt64TowardPositiveSignalInexact, d128_toInt64TowardZero,
-    d128_toInt64TowardZeroSignalInexact,
+    d128_maximumMagnitude, d128_maximumMagnitudeNumber, d128_maximumNumber, d128_minimum,
+    d128_minimumMagnitude, d128_minimumMagnitudeNumber, d128_minimumNumber, d128_quantumInt,
+    d128_signFlag, d128_toInt64TowardZero,
 };
 use crate::core_::{d128_parse, d128_parseOrNaN, decimalFNZ_128};
 use crate::primitive::{U128, isLt_pow10_34_bool_128};
@@ -230,116 +218,46 @@ impl DivAssign for Decimal128 {
     }
 }
 
-// MARK: - Arithmetic methods (§4.1). The bare ties-to-even form is the operator
-// above; these add the `rounding:` and `context:` control. add/sub/mul/div have
-// both; the remaining ops the engine only exposes with a context get bare +
-// `_context` (the bare form is a plain method here since they have no operator).
+// MARK: - Bare arithmetic methods (§4.1, §11). The bare ties-to-even form is the
+// operator above (for add/sub/mul/div); these are the bare forms of the ops with
+// no operator (ties-to-even, quiet). The rounding/context forms live on
+// `Rounding` / `DecimalContext` as receivers (modifier-as-receiver) — see
+// `rounding.rs`, `context.rs`, and `math.rs`.
 
 impl Decimal128 {
-    pub fn adding_rounding(self, other: Decimal128, rounding: Rounding) -> Decimal128 {
-        Decimal128::from_core(d128_add_rnd(self.core, other.core, rounding.to_core()))
-    }
-    pub fn adding_context(self, other: Decimal128, context: &DecimalContext) -> Decimal128 {
-        Decimal128::from_core(d128_add_ctx(self.core, other.core, context.core()))
-    }
-    pub fn subtracting_rounding(self, other: Decimal128, rounding: Rounding) -> Decimal128 {
-        Decimal128::from_core(d128_subtract_rnd(self.core, other.core, rounding.to_core()))
-    }
-    pub fn subtracting_context(self, other: Decimal128, context: &DecimalContext) -> Decimal128 {
-        Decimal128::from_core(d128_subtract_ctx(self.core, other.core, context.core()))
-    }
-    pub fn multiplied_by_rounding(self, other: Decimal128, rounding: Rounding) -> Decimal128 {
-        Decimal128::from_core(d128_multiply_rnd(self.core, other.core, rounding.to_core()))
-    }
-    pub fn multiplied_by_context(self, other: Decimal128, context: &DecimalContext) -> Decimal128 {
-        Decimal128::from_core(d128_multiply_ctx(self.core, other.core, context.core()))
-    }
-    pub fn divided_by_rounding(self, other: Decimal128, rounding: Rounding) -> Decimal128 {
-        Decimal128::from_core(d128_divide_rnd(self.core, other.core, rounding.to_core()))
-    }
-    pub fn divided_by_context(self, other: Decimal128, context: &DecimalContext) -> Decimal128 {
-        Decimal128::from_core(d128_divide_ctx(self.core, other.core, context.core()))
-    }
-
     /// Fused multiply-add: `self + lhs*rhs` with a single rounding.
     pub fn adding_product(self, lhs: Decimal128, rhs: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_fma_tte(lhs.core, rhs.core, self.core))
-    }
-    pub fn adding_product_context(
-        self,
-        lhs: Decimal128,
-        rhs: Decimal128,
-        context: &DecimalContext,
-    ) -> Decimal128 {
-        Decimal128::from_core(d128_fma_ctx(lhs.core, rhs.core, self.core, context.core()))
     }
 
     /// Remainder after truncating (toward-zero) division.
     pub fn truncating_remainder(self, other: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_remainderTrunc(self.core, other.core))
     }
-    pub fn truncating_remainder_context(
-        self,
-        other: Decimal128,
-        context: &DecimalContext,
-    ) -> Decimal128 {
-        Decimal128::from_core(d128_remainderTrunc_ctx(
-            self.core,
-            other.core,
-            context.core(),
-        ))
-    }
 
     /// IEEE remainder (nearest, ties to even).
     pub fn remainder(self, other: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_remainderNear(self.core, other.core))
-    }
-    pub fn remainder_context(self, other: Decimal128, context: &DecimalContext) -> Decimal128 {
-        Decimal128::from_core(d128_remainderNear_ctx(
-            self.core,
-            other.core,
-            context.core(),
-        ))
     }
 
     /// Integer quotient `trunc(self / other)`.
     pub fn integer_divided_by(self, other: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_divideInteger(self.core, other.core))
     }
-    pub fn integer_divided_by_context(
-        self,
-        other: Decimal128,
-        context: &DecimalContext,
-    ) -> Decimal128 {
-        Decimal128::from_core(d128_divideInteger_ctx(
-            self.core,
-            other.core,
-            context.core(),
-        ))
-    }
 
     /// The adjusted (scientific) exponent, as a `Decimal128`.
     pub fn log_b(self) -> Decimal128 {
         Decimal128::from_core(d128_logB(self.core, None))
-    }
-    pub fn log_b_context(self, context: &DecimalContext) -> Decimal128 {
-        Decimal128::from_core(d128_logB(self.core, Some(context.core())))
     }
 
     /// `self × 10^n`.
     pub fn scaled_by_power_of_10(self, n: i64) -> Decimal128 {
         Decimal128::from_core(d128_scaleB(self.core, n, None))
     }
-    pub fn scaled_by_power_of_10_context(self, n: i64, context: &DecimalContext) -> Decimal128 {
-        Decimal128::from_core(d128_scaleB(self.core, n, Some(context.core())))
-    }
 
     /// `self` rescaled to the quantum (exponent) of `other`.
     pub fn quantized_to(self, other: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_quantize(self.core, other.core, None))
-    }
-    pub fn quantized_to_context(self, other: Decimal128, context: &DecimalContext) -> Decimal128 {
-        Decimal128::from_core(d128_quantize(self.core, other.core, Some(context.core())))
     }
 
     /// The smallest representable value greater than `self` (IEEE `nextUp`).
@@ -355,25 +273,13 @@ impl Decimal128 {
     pub fn stripping_trailing_zeros(self) -> Decimal128 {
         Decimal128::from_core(d128_stripTrailingZeros(self.core, 99))
     }
-    pub fn stripping_trailing_zeros_context(self, context: &DecimalContext) -> Decimal128 {
-        Decimal128::from_core(d128_stripTrailingZeros_ctx(self.core, 99, context.core()))
-    }
 
-    /// Round to an integral value in the given direction (quiet, no flags).
-    pub fn rounded(self, rounding: Rounding) -> Decimal128 {
-        let r = match rounding {
-            Rounding::ToNearestOrEven => d128_roundToIntegralTiesToEven(self.core),
-            Rounding::ToNearestOrAwayFromZero => d128_roundToIntegralTiesToAway(self.core),
-            Rounding::TowardZero => d128_roundToIntegralTowardZero(self.core),
-            Rounding::TowardPositive => d128_roundToIntegralTowardPositive(self.core),
-            Rounding::TowardNegative => d128_roundToIntegralTowardNegative(self.core),
-        };
-        Decimal128::from_core(r)
-    }
-    /// Round to integral by the context's rounding, signaling `inexact` when the
-    /// result differs from `self`.
-    pub fn rounded_context(self, context: &DecimalContext) -> Decimal128 {
-        Decimal128::from_core(d128_roundToIntegralSignalInexact(self.core, context.core()))
+    /// `self` rounded to an integral value, ties-to-even, quiet — raises no
+    /// flags (matching IEEE 754 decimal's default, unlike `f64`'s ties-away).
+    /// For a different direction use [`Rounding::round_to_integral`]; for flag
+    /// tracking use [`DecimalContext::round_to_integral`].
+    pub fn rounded(self) -> Decimal128 {
+        Decimal128::from_core(d128_roundToIntegralTiesToEven(self.core))
     }
 }
 
@@ -434,48 +340,31 @@ impl Decimal128 {
         d128_isSameQuantum(self.core, other.core)
     }
 
-    /// The quantum exponent `q` (the value's quantum is `1×10^q`). NaN/∞ raise
-    /// `invalidOperation` into `context` and return `i64::MIN`.
-    pub fn quantum_exponent(self, context: Option<&DecimalContext>) -> i64 {
-        d128_quantumInt(self.core, context.map(|c| c.core()))
+    /// The quantum exponent `q` (the value's quantum is `1×10^q`), with no flag
+    /// tracking. NaN/∞ return `i64::MIN`; use
+    /// [`DecimalContext::quantum_exponent`] to capture `invalidOperation`.
+    pub fn quantum_exponent(self) -> i64 {
+        d128_quantumInt(self.core, None)
     }
 }
 
-// MARK: - Integer conversion (§4.8). Dispatches on `rounding`. NaN/∞/out-of-range
-// raises `invalidOperation` into `context` and returns an unspecified sentinel.
+// MARK: - Integer conversion (§4.8, §11). The bare form truncates toward zero
+// with no flags (the `i64::from(f64)` analog). The directed (no-flag) form lives
+// on [`Rounding`] and the flag-tracking form on [`DecimalContext`].
 
 impl Decimal128 {
-    pub fn to_int64(self, rounding: Rounding, context: Option<&DecimalContext>) -> i64 {
-        let c = context.map(|c| c.core());
-        match rounding {
-            Rounding::ToNearestOrEven => d128_toInt64TiesToEven(self.core, c),
-            Rounding::ToNearestOrAwayFromZero => d128_toInt64TiesToAway(self.core, c),
-            Rounding::TowardZero => d128_toInt64TowardZero(self.core, c),
-            Rounding::TowardPositive => d128_toInt64TowardPositive(self.core, c),
-            Rounding::TowardNegative => d128_toInt64TowardNegative(self.core, c),
-        }
-    }
-
-    /// As `to_int64`, but also raises `inexact` when a fraction is discarded.
-    pub fn to_int64_signaling_inexact(
-        self,
-        rounding: Rounding,
-        context: Option<&DecimalContext>,
-    ) -> i64 {
-        let c = context.map(|c| c.core());
-        match rounding {
-            Rounding::ToNearestOrEven => d128_toInt64TiesToEvenSignalInexact(self.core, c),
-            Rounding::ToNearestOrAwayFromZero => d128_toInt64TiesToAwaySignalInexact(self.core, c),
-            Rounding::TowardZero => d128_toInt64TowardZeroSignalInexact(self.core, c),
-            Rounding::TowardPositive => d128_toInt64TowardPositiveSignalInexact(self.core, c),
-            Rounding::TowardNegative => d128_toInt64TowardNegativeSignalInexact(self.core, c),
-        }
+    /// Converts to `i64`, truncating any fraction toward zero, with no flag
+    /// tracking. For a different direction use [`Rounding::to_int64`]; for flag
+    /// tracking use [`DecimalContext::to_int64`].
+    pub fn to_int64(self) -> i64 {
+        d128_toInt64TowardZero(self.core, None)
     }
 }
 
-// MARK: - Static min/max (§2.1). The propagate forms are quiet (signal a
-// signaling-NaN operand to a process sink, hence no `context:`); the *Number
-// (NaN-as-missing) forms add a `_context` for flag observability.
+// MARK: - Static min/max (§2.1, §11). All bare statics on the value: the
+// propagate forms (NaN-propagating) and the `_number` forms (NaN-ignoring). The
+// flag-tracking `_number` forms move onto [`DecimalContext`] as receiver methods
+// (the propagate forms have no `_ctx` core entry, so they stay bare-only).
 
 impl Decimal128 {
     pub fn minimum(x: Decimal128, y: Decimal128) -> Decimal128 {
@@ -494,49 +383,13 @@ impl Decimal128 {
     pub fn minimum_number(x: Decimal128, y: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_minimumNumber(x.core, y.core))
     }
-    pub fn minimum_number_context(
-        x: Decimal128,
-        y: Decimal128,
-        context: &DecimalContext,
-    ) -> Decimal128 {
-        Decimal128::from_core(d128_minimumNumber_ctx(x.core, y.core, context.core()))
-    }
     pub fn maximum_number(x: Decimal128, y: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_maximumNumber(x.core, y.core))
-    }
-    pub fn maximum_number_context(
-        x: Decimal128,
-        y: Decimal128,
-        context: &DecimalContext,
-    ) -> Decimal128 {
-        Decimal128::from_core(d128_maximumNumber_ctx(x.core, y.core, context.core()))
     }
     pub fn minimum_magnitude_number(x: Decimal128, y: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_minimumMagnitudeNumber(x.core, y.core))
     }
-    pub fn minimum_magnitude_number_context(
-        x: Decimal128,
-        y: Decimal128,
-        context: &DecimalContext,
-    ) -> Decimal128 {
-        Decimal128::from_core(d128_minimumMagnitudeNumber_ctx(
-            x.core,
-            y.core,
-            context.core(),
-        ))
-    }
     pub fn maximum_magnitude_number(x: Decimal128, y: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_maximumMagnitudeNumber(x.core, y.core))
-    }
-    pub fn maximum_magnitude_number_context(
-        x: Decimal128,
-        y: Decimal128,
-        context: &DecimalContext,
-    ) -> Decimal128 {
-        Decimal128::from_core(d128_maximumMagnitudeNumber_ctx(
-            x.core,
-            y.core,
-            context.core(),
-        ))
     }
 }
