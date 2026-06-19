@@ -1,181 +1,191 @@
-// Shared read-only power-of-ten table (PrimitiveLayer.md §4.5, D16) as a single
-// flat signed-i64 limb array, lo first (D23/D28) — byte-identical to the C / JVM
-// / Swift ports so one table generator emits every core. The table is laid out
-// in two stride regions, concatenated:
-//   • 10^0 .. 10^38 as U128 (lo, hi) pairs   → offset (p << 1),          0..77
-//   • 10^39 .. 10^77 as U256 (dw0..dw3) quads → offset 78 + ((p-39) << 2), 78..233
-// then POW5_64 (5^0..5^13) folded into the tail at 234..247, padded to 256 so a
-// single `& 0xFF` (POW10_BCE) on any limb index proves it in-bounds (BCE). The
-// store is 16-byte aligned so a (lo, hi) pair loads as one 128-bit access.
-// Core reads only the dword surface (pow10_128_dw0/_dw1, pow10_256_dw0..3,
-// pow5_64); Primitive composes whole values from those accessors.
+// Shared read-only power-of-ten table (PrimitiveLayer.md §4.5, D16). 10^0..10^77
+// is held in one `[u128; 128]` store laid out in two regions:
+//   • 10^0 .. 10^38  -> one u128 each, at index p                  (0..38)
+//   • 10^39 .. 10^77 -> a (lo128, hi128) pair per U256 value,       (39..116)
+//                       at index POW10_QUAD_BASE + ((p - 39) << 1)
+// 117 entries round up to 128 so a single `& 0x7F` (POW10_BCE) on any index
+// proves it in-bounds (BCE). Native `u128` is 16-byte aligned, so a whole element
+// loads as a single 128-bit access with no `#[repr(align)]` wrapper. The 5^0..5^13
+// row lives in a small separate `i64` store (POW5_64). Core reads only the dword
+// surface (pow10_128_dw0/_dw1, pow10_256_dw0..3, pow5_64); Primitive composes whole
+// values from those accessors. SWIFT-PARITY: matches the Swift port's native-u128
+// storage; the C / JVM ports keep the flat-i64 form.
 
 use super::u128::U128;
-use super::u128_arith::{cmp_int_128x128, fromLoHi_128_64x64};
+use super::u128_arith::cmp_int_128x128;
 
 pub(crate) const MASK16L: u64 = 0x0000_0000_0000_FFFF;
 pub(crate) const MASK32L: u64 = 0x0000_0000_FFFF_FFFF;
 pub(crate) const MASK48L: u64 = 0x0000_FFFF_FFFF_FFFF;
 pub(crate) const MASK54L: u64 = 0x003F_FFFF_FFFF_FFFF;
 
-// Whole-table BCE mask: the store is 256 longs, so masking any limb index with
-// 0xFF proves 0 <= idx < 256 to the optimizer. Valid indices never exceed 247.
-pub(crate) const POW10_BCE: i64 = 0xFF;
+// Whole-table BCE mask: the store is 128 elements, so masking any index with 0x7F
+// proves 0 <= idx < 128. Valid indices never exceed 116, so the mask is a no-op.
+pub(crate) const POW10_BCE: i64 = 0x7F;
 
-// Offset (in longs) where the 4-limb (U256) region begins: 39 two-limb pairs.
-pub(crate) const POW10_QUAD_BASE: i64 = 78;
+// Index where the U256 (lo128, hi128) pair region begins: right after the 39
+// single-u128 entries for 10^0..10^38.
+pub(crate) const POW10_QUAD_BASE: i64 = 39;
 
-// Offset (in longs) of the POW5_64 region (5^0..5^13) folded into the tail.
-pub(crate) const POW5_64_BASE: i64 = 234;
+// BCE mask for the 16-element POW5_64 store (5^0..5^13).
+pub(crate) const POW5_BCE: i64 = 0xF;
 
-// MARK: - Storage (16-byte aligned for single-`ldp` pair loads)
-
-#[repr(align(16))]
-pub(crate) struct Pow10Storage {
-    pub(crate) dw: [i64; 256],
-}
-
-// MARK: - Table
+// MARK: - Table (native u128 -> 16-byte aligned, single-load elements)
 
 #[rustfmt::skip]
-pub(in crate::primitive) static POW10: Pow10Storage = Pow10Storage {
-    dw: [
-        // --- Region A: 10^0 .. 10^38 as U128 (lo, hi) pairs, offset (p << 1) ---
-        0x1, 0, // 10^0
-        0xA, 0, // 10^1
-        0x64, 0, // 10^2
-        0x3E8, 0, // 10^3
-        0x2710, 0, // 10^4
-        0x186A0, 0, // 10^5
-        0xF4240, 0, // 10^6
-        0x989680, 0, // 10^7
-        0x5F5E100, 0, // 10^8
-        0x3B9ACA00, 0, // 10^9
-        0x2540BE400, 0, // 10^10
-        0x174876E800, 0, // 10^11
-        0xE8D4A51000, 0, // 10^12
-        0x9184E72A000, 0, // 10^13
-        0x5AF3107A4000, 0, // 10^14
-        0x38D7EA4C68000, 0, // 10^15
-        0x2386F26FC10000, 0, // 10^16
-        0x16345785D8A0000, 0, // 10^17
-        0xDE0B6B3A7640000, 0, // 10^18
-        0x8AC7230489E80000u64 as i64, 0, // 10^19
-        0x6BC75E2D63100000, 0x5, // 10^20
-        0x35C9ADC5DEA00000, 0x36, // 10^21
-        0x19E0C9BAB2400000, 0x21E, // 10^22
-        0x2C7E14AF6800000, 0x152D, // 10^23
-        0x1BCECCEDA1000000, 0xD3C2, // 10^24
-        0x161401484A000000, 0x84595, // 10^25
-        0xDCC80CD2E4000000u64 as i64, 0x52B7D2, // 10^26
-        0x9FD0803CE8000000u64 as i64, 0x33B2E3C, // 10^27
-        0x3E25026110000000, 0x204FCE5E, // 10^28
-        0x6D7217CAA0000000, 0x1431E0FAE, // 10^29
-        0x4674EDEA40000000, 0xC9F2C9CD0, // 10^30
-        0xC0914B2680000000u64 as i64, 0x7E37BE2022, // 10^31
-        0x85ACEF8100000000u64 as i64, 0x4EE2D6D415B, // 10^32
-        0x38C15B0A00000000, 0x314DC6448D93, // 10^33
-        0x378D8E6400000000, 0x1ED09BEAD87C0, // 10^34
-        0x2B878FE800000000, 0x13426172C74D82, // 10^35
-        0xB34B9F1000000000u64 as i64, 0xC097CE7BC90715, // 10^36
-        0xF436A000000000, 0x785EE10D5DA46D9, // 10^37
-        0x98A224000000000, 0x4B3B4CA85A86C47A, // 10^38
-        // --- Region B: 10^39 .. 10^77 as U256 (dw0..dw3) quads, offset 78 + ((p-39) << 2) ---
-        0x5F65568000000000, 0xF050FE938943ACC4u64 as i64, 0x2, 0, // 10^39
-        0xB9F5610000000000u64 as i64, 0x6329F1C35CA4BFAB, 0x1D, 0, // 10^40
-        0x4395CA0000000000, 0xDFA371A19E6F7CB5u64 as i64, 0x125, 0, // 10^41
-        0xA3D9E40000000000u64 as i64, 0xBC627050305ADF14u64 as i64, 0xB7A, 0, // 10^42
-        0x6682E80000000000, 0x5BD86321E38CB6CE, 0x72CB, 0, // 10^43
-        0x11D100000000000, 0x9673DF52E37F2410u64 as i64, 0x47BF1, 0, // 10^44
-        0xB22A00000000000, 0xE086B93CE2F768A0u64 as i64, 0x2CD76F, 0, // 10^45
-        0x6F5A400000000000, 0xC5433C60DDAA1640u64 as i64, 0x1C06A5E, 0, // 10^46
-        0x5986800000000000, 0xB4A05BC8A8A4DE84u64 as i64, 0x118427B3, 0, // 10^47
-        0x7F41000000000000, 0xE4395D69670B12B, 0xAF298D05, 0, // 10^48
-        0xF88A000000000000u64 as i64, 0x8EA3DA61E066EBB2u64 as i64, 0x6D79F8232, 0, // 10^49
-        0xB564000000000000u64 as i64, 0x926687D2C40534FDu64 as i64, 0x446C3B15F9, 0, // 10^50
-        0x15E8000000000000, 0xB8014E3BA83411E9u64 as i64, 0x2AC3A4EDBBF, 0, // 10^51
-        0xDB10000000000000u64 as i64, 0x300D0E549208B31A, 0x1ABA4714957D, 0, // 10^52
-        0x8EA0000000000000u64 as i64, 0xE0828F4DB456FF0Cu64 as i64, 0x10B46C6CDD6E3, 0, // 10^53
-        0x9240000000000000u64 as i64, 0xC51999090B65F67Du64 as i64, 0xA70C3C40A64E6, 0, // 10^54
-        0xB680000000000000u64 as i64, 0xB2FFFA5A71FBA0E7u64 as i64, 0x6867A5A867F103, 0, // 10^55
-        0x2100000000000000, 0xFDFFC78873D4490Du64 as i64, 0x4140C78940F6A24, 0, // 10^56
-        0x4A00000000000000, 0xEBFDCB54864ADA83u64 as i64, 0x28C87CB5C89A2571, 0, // 10^57
-        0xE400000000000000u64 as i64, 0x37E9F14D3EEC8920, 0x97D4DF19D6057673u64 as i64, 0x1, // 10^58
-        0xE800000000000000u64 as i64, 0x2F236D04753D5B48, 0xEE50B7025C36A080u64 as i64, 0xF, // 10^59
-        0x1000000000000000, 0xD762422C946590D9u64 as i64, 0x4F2726179A224501, 0x9F, // 10^60
-        0xA000000000000000u64 as i64, 0x69D695BDCBF7A87A, 0x17877CEC0556B212, 0x639, // 10^61
-        0x4000000000000000, 0x2261D969F7AC94CA, 0xEB4AE1383562F4B8u64 as i64, 0x3E3A, // 10^62
-        0x8000000000000000u64 as i64, 0x57D27E23ACBDCFE6, 0x30ECCC3215DD8F31, 0x26E4D, // 10^63
-        0, 0x6E38ED64BF6A1F01, 0xE93FF9F4DAA797EDu64 as i64, 0x184F03, // 10^64
-        0, 0x4E3945EF7A25360A, 0x1C7FC3908A8BEF46, 0xF31627, // 10^65
-        0, 0xE3CBB5AC5741C64, 0x1CFDA3A5697758BF, 0x97EDD87, // 10^66
-        0, 0x8E5F518BB6891BE8u64 as i64, 0x21E864761EA97776, 0x5EF4A747, // 10^67
-        0, 0x8FB92F75215B1710u64 as i64, 0x5313EC9D329EAAA1, 0x3B58E88C7, // 10^68
-        0, 0x9D3BDA934D8EE6A0u64 as i64, 0x3EC73E23FA32AA4F, 0x25179157C9, // 10^69
-        0, 0x245689C107950240, 0x73C86D67C5FAA71C, 0x172EBAD6DDC, // 10^70
-        0, 0x6B61618A4BD21680, 0x85D4460DBBCA8719u64 as i64, 0xE7D34C64A9C, // 10^71
-        0, 0x31CDCF66F634E100, 0x3A4ABC8955E946FE, 0x90E40FBEEA1D, // 10^72
-        0, 0xF20A1A059E10CA00u64 as i64, 0x46EB5D5D5B1CC5ED, 0x5A8E89D752524, // 10^73
-        0, 0x746504382CA7E400, 0xC531A5A58F1FBB4Bu64 as i64, 0x3899162693736A, // 10^74
-        0, 0x8BF22A31BE8EE800u64 as i64, 0xB3F07877973D50F2u64 as i64, 0x235FADD81C2822B, // 10^75
-        0, 0x7775A5F171951000, 0x764B4ABE8652979, 0x161BCCA7119915B5, // 10^76
-        0, 0xAA987B6E6FD2A000u64 as i64, 0x49EF0EB713F39EBE, 0xDD15FE86AFFAD912u64 as i64, // 10^77
-        // --- Tail: POW5_64 (5^0..5^13) at offsets 234..247, then 8 zero pads to 256 ---
-        1, 5, 25, 125, // 5^0..5^3
-        625, 3_125, 15_625, 78_125, // 5^4..5^7
-        390_625, 1_953_125, 9_765_625, 48_828_125, // 5^8..5^11
-        244_140_625, 1_220_703_125, // 5^12..5^13
-        0, 0, 0, 0, // (padding)
-        0, 0, 0, 0, // (padding)
-    ],
-};
+pub(in crate::primitive) static POW10: [u128; 128] = [
+    // Region A: 10^0..10^38, one u128 per value at index p
+    1, // 10^0
+    10, // 10^1
+    100, // 10^2
+    1000, // 10^3
+    10000, // 10^4
+    100000, // 10^5
+    1000000, // 10^6
+    10000000, // 10^7
+    100000000, // 10^8
+    1000000000, // 10^9
+    10000000000, // 10^10
+    100000000000, // 10^11
+    1000000000000, // 10^12
+    10000000000000, // 10^13
+    100000000000000, // 10^14
+    1000000000000000, // 10^15
+    10000000000000000, // 10^16
+    100000000000000000, // 10^17
+    1000000000000000000, // 10^18
+    10000000000000000000, // 10^19
+    100000000000000000000, // 10^20
+    1000000000000000000000, // 10^21
+    10000000000000000000000, // 10^22
+    100000000000000000000000, // 10^23
+    1000000000000000000000000, // 10^24
+    10000000000000000000000000, // 10^25
+    100000000000000000000000000, // 10^26
+    1000000000000000000000000000, // 10^27
+    10000000000000000000000000000, // 10^28
+    100000000000000000000000000000, // 10^29
+    1000000000000000000000000000000, // 10^30
+    10000000000000000000000000000000, // 10^31
+    100000000000000000000000000000000, // 10^32
+    1000000000000000000000000000000000, // 10^33
+    10000000000000000000000000000000000, // 10^34
+    100000000000000000000000000000000000, // 10^35
+    1000000000000000000000000000000000000, // 10^36
+    10000000000000000000000000000000000000, // 10^37
+    100000000000000000000000000000000000000, // 10^38
+    // Region B: 10^39..10^77 as (lo128, hi128) pairs at POW10_QUAD_BASE + ((p-39) << 1)
+    319435266158123073073250785136463577088, 2, // 10^39 (lo, hi)
+    131811359292784559562136384478721867776, 29, // 10^40 (lo, hi)
+    297266492165030205231240022491914043392, 293, // 10^41 (lo, hi)
+    250405986282794344605403365464994742272, 2938, // 10^42 (lo, hi)
+    122083294381374201810411402627569942528, 29387, // 10^43 (lo, hi)
+    199985843050926627713990203980394790912, 293873, // 10^44 (lo, hi)
+    298446595904573959823029002645106851840, 2938735, // 10^45 (lo, hi)
+    262207023678231890523293166996922826752, 29387358, // 10^46 (lo, hi)
+    240093668335749660989309417946850787328, 293873587, // 10^47 (lo, hi)
+    18960114910927365649471927446130393088, 2938735877, // 10^48 (lo, hi)
+    189601149109273656494719274461303930880, 29387358770, // 10^49 (lo, hi)
+    194599656488044247630319707454198251520, 293873587705, // 10^50 (lo, hi)
+    244584730275750158986324037383141457920, 2938735877055, // 10^51 (lo, hi)
+    63870734310932345619618121809037099008, 29387358770557, // 10^52 (lo, hi)
+    298424976188384992732806610658602778624, 293873587705571, // 10^53 (lo, hi)
+    261990826516342219621069247131882094592, 2938735877055718, // 10^54 (lo, hi)
+    237931696716852951967070219296443465728, 29387358770557187, // 10^55 (lo, hi)
+    337622765642898738890454548373825388544, 293873587705571876, // 10^56 (lo, hi)
+    313686354140541217734174016852339982336, 2938735877055718769, // 10^57 (lo, hi)
+    74322239116966006171368701637485920256, 29387358770557187699, // 10^58 (lo, hi)
+    62657657327783134786937801511322779648, 293873587705571876992, // 10^59 (lo, hi)
+    286294206356892884406003407681459585024, 2938735877055718769921, // 10^60 (lo, hi)
+    140683128201421136353037217360450158592, 29387358770557187699218, // 10^61 (lo, hi)
+    45701814330457509676873743877428740096, 293873587705571876992184, // 10^62 (lo, hi)
+    116735776383636633305362831342519189504, 2938735877055718769921841, // 10^63 (lo, hi)
+    146510663073550942663504491129887260672, 29387358770557187699218413, // 10^64 (lo, hi)
+    103977163051755572781546481571799760896, 293873587705571876992184134, // 10^65 (lo, hi)
+    18924529754740337425340993422692974592, 2938735877055718769921841343, // 10^66 (lo, hi)
+    189245297547403374253409934226929745920, 29387358770557187699218413430, // 10^67 (lo, hi)
+    191041140869341425217226305110456401920, 293873587705571876992184134305, // 10^68 (lo, hi)
+    208999574088721934855390013945722961920, 2938735877055718769921841343055, // 10^69 (lo, hi)
+    48301539361588567773652494866620350464, 29387358770557187699218413430556, // 10^70 (lo, hi)
+    142733026694947214273150341234435293184, 293873587705571876992184134305561, // 10^71 (lo, hi)
+    66200799265718288878004982617280086016, 2938735877055718769921841343055614, // 10^72 (lo, hi)
+    321725625736244425316675218741032648704, 29387358770557187699218413430556141, // 10^73 (lo, hi)
+    154714955073998081996380720524412583936, 293873587705571876992184134305561419, // 10^74 (lo, hi)
+    186020083056226966110308775517052993536, 2938735877055718769921841343055614194, // 10^75 (lo, hi)
+    158788995957577343786214718011688878080, 29387358770557187699218413430556141945, // 10^76 (lo, hi)
+    226760491892019584008648750389815934976, 293873587705571876992184134305561419454, // 10^77 (lo, hi)
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, // padding to 128 (POW10_BCE)
+];
+
+#[rustfmt::skip]
+pub(in crate::primitive) static POW5_64: [i64; 16] = [
+    1, // 5^0
+    5, // 5^1
+    25, // 5^2
+    125, // 5^3
+    625, // 5^4
+    3125, // 5^5
+    15625, // 5^6
+    78125, // 5^7
+    390625, // 5^8
+    1953125, // 5^9
+    9765625, // 5^10
+    48828125, // 5^11
+    244140625, // 5^12
+    1220703125, // 5^13
+    0, 0, // padding to 16 (POW5_BCE)
+];
 
 // MARK: - Read surface
 
-// Region A — 10^p (p <= 38) as a (lo, hi) pair at flat offset (p << 1). The
-// final index is masked with POW10_BCE so the read is provably in-bounds.
+// Region A — 10^p (p <= 38) as one u128 at index p; split into (lo, hi) i64 dwords
+// for the core-facing surface. The index is masked with POW10_BCE so the read is
+// provably in-bounds (BCE).
 #[inline(always)]
 pub(crate) fn pow10_128_dw0(p: i64) -> i64 {
     verify!("", p <= 38);
-    POW10.dw[((p << 1) & POW10_BCE) as usize]
+    POW10[(p & POW10_BCE) as usize] as i64
 }
 #[inline(always)]
 pub(crate) fn pow10_128_dw1(p: i64) -> i64 {
     verify!("", p <= 38);
-    POW10.dw[(((p << 1) | 1) & POW10_BCE) as usize]
+    (POW10[(p & POW10_BCE) as usize] >> 64) as i64
 }
 
-// Region B — 10^(39+i) as a (dw0..dw3) quad at flat offset POW10_QUAD_BASE + (i << 2).
+// Region B — 10^(39+i) as a (lo128, hi128) pair at POW10_QUAD_BASE + (i << 1).
+// dw0/dw1 are the lo128 halves, dw2/dw3 the hi128 halves.
 #[inline(always)]
 pub(crate) fn pow10_256_dw0(i: i64) -> i64 {
-    POW10.dw[((POW10_QUAD_BASE + (i << 2)) & POW10_BCE) as usize]
+    POW10[((POW10_QUAD_BASE + (i << 1)) & POW10_BCE) as usize] as i64
 }
 #[inline(always)]
 pub(crate) fn pow10_256_dw1(i: i64) -> i64 {
-    POW10.dw[((POW10_QUAD_BASE + (i << 2) + 1) & POW10_BCE) as usize]
+    (POW10[((POW10_QUAD_BASE + (i << 1)) & POW10_BCE) as usize] >> 64) as i64
 }
 #[inline(always)]
 pub(crate) fn pow10_256_dw2(i: i64) -> i64 {
-    POW10.dw[((POW10_QUAD_BASE + (i << 2) + 2) & POW10_BCE) as usize]
+    POW10[((POW10_QUAD_BASE + (i << 1) + 1) & POW10_BCE) as usize] as i64
 }
 #[inline(always)]
 pub(crate) fn pow10_256_dw3(i: i64) -> i64 {
-    POW10.dw[((POW10_QUAD_BASE + (i << 2) + 3) & POW10_BCE) as usize]
+    (POW10[((POW10_QUAD_BASE + (i << 1) + 1) & POW10_BCE) as usize] >> 64) as i64
 }
 
-// POW5_64 region — 5^p (p <= 13) as a single i64 limb at flat offset
-// POW5_64_BASE + p (5^13 < 2^31, so the sign bit is always clear).
+// POW5_64 region — 5^p (p <= 13) as a single i64 limb (5^13 < 2^31, so the sign
+// bit is always clear).
 #[inline(always)]
 pub(crate) fn pow5_64(p: i64) -> i64 {
     verify!("", p <= 13);
-    POW10.dw[((POW5_64_BASE + p) & POW10_BCE) as usize]
+    POW5_64[(p & POW5_BCE) as usize]
 }
 
-// Whole-value 10^p as a U128, composed from the dword accessors. Mirrors the
-// Java/Kotlin pow10U128; the optimizer fuses the two aligned loads into one ldp.
+// Whole-value 10^p as a U128 — a direct Region-A element read. Used only by the
+// verify carve-out below (debug-only) and POW10_34/_38; non-verify core reads the
+// dword surface, so no whole-value table read reaches a hot path. Mirrors the
+// Java/Kotlin pow10U128.
 #[inline(always)]
 pub(crate) fn pow10U128(p: i64) -> U128 {
-    fromLoHi_128_64x64(pow10_128_dw0(p), pow10_128_dw1(p))
+    U128(POW10[(p & POW10_BCE) as usize])
 }
 
 #[inline(always)]
