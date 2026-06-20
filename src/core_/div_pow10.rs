@@ -4,14 +4,13 @@
 // primitive kernels, and chains Barrett chunks for wide reductions.
 
 use super::div_barrett::div_256_pow10_q128res_barrett_loop;
-use super::div_range_recip_mul_pow10::div_128_pow10_q128res_rrmp10;
 use super::residue::{
     residueFromDecadeWithDigitLen_128, residueFromDecadeWithDigitLen_256, residueMerge,
 };
 use crate::primitive::{
     BARRETT_POW10_MAX, Quot128Residue, Quot256Residue, RESIDUE_EXACT, RESIDUE_LT_HALF, U128, U256,
     digitLen_int_128, digitLen_int_256, div1e1_q128res_128_magic, divPow10_q128res_128_barrett,
-    divPow10_q128res_128_direct, divPow10_q128res_256_barrett, divPow10_q256res_256_barrett,
+    divPow10_q128res_128_recipmul, divPow10_q128res_256_barrett, divPow10_q256res_256_barrett,
     fromLoHi_128_64x64, isZero_bool_128,
 };
 use crate::verify::impossible;
@@ -40,16 +39,16 @@ pub(crate) fn div_128_pow10_checked_q128res(x: U128, pow10: i64) -> Quot128Resid
 
 pub(crate) fn div_128_pow10_q128res(x: U128, pow10: i64) -> Quot128Residue {
     verify!("", pow10 >= 1 && pow10 < digitLen_int_128(x.dw0(), x.dw1()));
-    if pow10 <= 19 {
-        if pow10 <= BARRETT_POW10_MAX {
-            if pow10 == 1 {
-                return div1e1_q128res_128_magic(x.dw0(), x.dw1());
-            }
-            return divPow10_q128res_128_barrett(x.dw0(), x.dw1(), pow10);
-        }
-        return divPow10_q128res_128_direct(x.dw0(), x.dw1(), pow10);
+    // A single reciprocal-multiply kernel covers pow10 2..38 uniformly,
+    // replacing the former barrett/direct/rrmp10 three-way split (a win or
+    // break-even at every pow10 on both arm64 and x86, and it closes the 37/38
+    // gap the rrmp10 path could not reach). pow10 == 1 keeps the divide-by-10
+    // magic: divisor 10 collapses the residue to a single-digit lookup, which
+    // the generic kernel cannot match at runtime pow10.
+    if pow10 == 1 {
+        return div1e1_q128res_128_magic(x.dw0(), x.dw1());
     }
-    div_128_pow10_q128res_rrmp10(x, pow10)
+    divPow10_q128res_128_recipmul(x.dw0(), x.dw1(), pow10)
 }
 
 pub(crate) fn div_256_pow10_checked_q256res(x: U256, pow10: i64) -> Quot256Residue {

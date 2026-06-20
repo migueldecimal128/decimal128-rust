@@ -167,20 +167,20 @@ fn barrett_256_roundtrip_and_table() {
 }
 
 #[test]
-fn divpow10_residue_barrett_vs_direct_and_native() {
+fn divpow10_residue_barrett_vs_recipmul_and_native() {
     let xs: [u128; 4] = [
         0,
         12345,
         0xABCD_EF01_2345_6789_9876_5432_10FE_DCBAu128,
         u128::MAX,
     ];
-    // p in 1..=13: barrett and direct must agree, and match native residue.
+    // p in 1..=13: barrett and recipmul must agree, and match native residue.
     let mut p: i64 = 1;
     while p <= BARRETT_POW10_MAX {
         let div = pow10U128(p).0;
         for x in xs {
             let b = divPow10_q128res_128_barrett(x as i64, (x >> 64) as i64, p);
-            let d = divPow10_q128res_128_direct(x as i64, (x >> 64) as i64, p);
+            let d = divPow10_q128res_128_recipmul(x as i64, (x >> 64) as i64, p);
             let q = fromLoHi_128_64x64(b.quotDw0, b.quotDw1).0;
             assert!(q == x / div, "res128 q p={p}");
             assert!(
@@ -189,22 +189,22 @@ fn divpow10_residue_barrett_vs_direct_and_native() {
             );
             assert!(
                 b.quotDw0 == d.quotDw0 && b.quotDw1 == d.quotDw1 && b.residue == d.residue,
-                "barrett vs direct p={p}"
+                "barrett vs recipmul p={p}"
             );
         }
         p += 1;
     }
-    // direct alone for the higher powers it covers (14..=38).
+    // recipmul alone for the higher powers (14..=38).
     let mut p2: i64 = 14;
     while p2 <= 38 {
         let div = pow10U128(p2).0;
         for x in xs {
-            let d = divPow10_q128res_128_direct(x as i64, (x >> 64) as i64, p2);
+            let d = divPow10_q128res_128_recipmul(x as i64, (x >> 64) as i64, p2);
             let q = fromLoHi_128_64x64(d.quotDw0, d.quotDw1).0;
-            assert!(q == x / div, "direct q p={p2}");
+            assert!(q == x / div, "recipmul q p={p2}");
             assert!(
                 d.residue == expected_residue(x % div, div),
-                "direct residue p={p2}"
+                "recipmul residue p={p2}"
             );
         }
         p2 += 1;

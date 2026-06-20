@@ -3,6 +3,7 @@
 // White-box (`pub(crate)`) tests must live in the crate; an external `tests/`
 // crate sees only the public API.
 
+mod recipmul;
 mod wave1;
 mod wave2;
 mod wave3;
