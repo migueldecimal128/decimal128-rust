@@ -5,17 +5,9 @@
 
 use super::primitive_tables::{MASK16L, MASK32L, MASK48L};
 use super::quot256_rem64::Quot256Rem64;
+use super::reciprocal_div_mg::{divRem_q64r64_128x64x64_v_mg, vReciprocal_64_64_mg};
 use super::u256::{U256, shr_256_256_typed};
 use crate::verify::{demand, impossible};
-
-/// `(hi:lo) / y`, `(hi:lo) % y` with `hi < y` so the quotient fits in 64 bits
-/// — the Rust spelling of Swift's `UInt64.dividingFullWidth`.
-#[inline(always)]
-fn div_full_64(hi: u64, lo: u64, y: u64) -> (u64, u64) {
-    let num = ((hi as u128) << 64) | (lo as u128);
-    let yy = y as u128;
-    ((num / yy) as u64, (num % yy) as u64)
-}
 
 /// Returns `(x / y0, x % y0)` — full 256÷64 quotient and 64-bit remainder.
 pub(crate) fn divRem_q256r64_256x64(
@@ -64,20 +56,53 @@ pub(crate) fn divRem_q256r64_256x64(
     divRem256by64_typed(x, y0)
 }
 
-/// Direct 4-step long division: U256 ÷ u64, base 2^64 — the 33–64-bit-divisor
-/// strategy. Precondition: y > 0.
+/// Möller–Granlund Algorithm 4 (DIV2BY1): U256 ÷ u64, base 2^64 — the
+/// 33–64-bit-divisor strategy. One reciprocal build + four DIV2BY1 steps
+/// (multiply + correct) replace four serial hardware divides. The normalization
+/// shift <= 31, so the top normalized limb u4 < dn (the DIV2BY1 precondition).
 fn divRem256by64(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64, y: i64) -> Quot256Rem64 {
+    let d0 = y as u64;
+    verify!("", (d0 >> 32) != 0); // 33–64-bit divisor: shift <= 31, so u4 < dn
+
+    let shift = d0.leading_zeros(); // 0..31
+    let dn = if shift == 0 { d0 } else { d0 << shift }; // normalized, top bit set
+    let v = vReciprocal_64_64_mg(dn as i64);
+
     let x0 = xDw0 as u64;
     let x1 = xDw1 as u64;
     let x2 = xDw2 as u64;
     let x3 = xDw3 as u64;
-    let y = y as u64;
-    let q3 = x3 / y;
-    let r3 = x3 % y;
-    let (q2, r2) = div_full_64(r3, x2, y);
-    let (q1, r1) = div_full_64(r2, x1, y);
-    let (q0, r0) = div_full_64(r1, x0, y);
-    Quot256Rem64::new(q0 as i64, q1 as i64, q2 as i64, q3 as i64, r0 as i64)
+    let (u0, u1, u2, u3, u4) = if shift == 0 {
+        (x0, x1, x2, x3, 0u64)
+    } else {
+        let rs = 64 - shift;
+        (
+            x0 << shift,
+            (x1 << shift) | (x0 >> rs),
+            (x2 << shift) | (x1 >> rs),
+            (x3 << shift) | (x2 >> rs),
+            x3 >> rs,
+        )
+    };
+
+    // One DIV2BY1 per quotient limb, high to low; running remainder starts at the
+    // top normalized limb (< dn) and stays < dn after each step.
+    let mut r = u4;
+    let s3 = divRem_q64r64_128x64x64_v_mg(r as i64, u3 as i64, dn as i64, v);
+    let q3 = s3.quotDw0 as u64;
+    r = s3.remDw0 as u64;
+    let s2 = divRem_q64r64_128x64x64_v_mg(r as i64, u2 as i64, dn as i64, v);
+    let q2 = s2.quotDw0 as u64;
+    r = s2.remDw0 as u64;
+    let s1 = divRem_q64r64_128x64x64_v_mg(r as i64, u1 as i64, dn as i64, v);
+    let q1 = s1.quotDw0 as u64;
+    r = s1.remDw0 as u64;
+    let s0 = divRem_q64r64_128x64x64_v_mg(r as i64, u0 as i64, dn as i64, v);
+    let q0 = s0.quotDw0 as u64;
+    r = s0.remDw0 as u64;
+
+    let remainder = if shift == 0 { r } else { r >> shift };
+    Quot256Rem64::new(q0 as i64, q1 as i64, q2 as i64, q3 as i64, remainder as i64)
 }
 
 #[inline(always)]

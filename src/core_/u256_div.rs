@@ -1,7 +1,7 @@
 // 256 / 128 division: dispatch by divisor and dividend width to the 64-bit
-// divisor path, a single 128/128 divide, or Knuth D.
+// divisor path, a single 128/128 divide, or Möller–Granlund reciprocal division.
 
-use super::div_knuth::div_256_128_q256r128_knuth;
+use super::u256_div_mg::{div_256_128_q128r128_mg, div_256_128_q256r128_mg};
 use crate::primitive::{
     Quot128Rem128, Quot128Residue, Quot256Rem128, U128, U256, cmp_int_128x128,
     divRem_q128r128_128x128, divRem_q256r64_256x64, isZero_bool_128,
@@ -25,11 +25,19 @@ pub(crate) fn u256DivRem128(x: U256, y: U128) -> Quot256Rem128 {
         return Quot256Rem128::new(qr.quotDw0, qr.quotDw1, 0, 0, qr.remDw0, qr.remDw1);
     }
 
-    // x > 2^128 and y > 2^64: full Knuth D.
-    div_256_128_q256r128_knuth(x, y)
+    // x > 2^128 and y > 2^64: Möller–Granlund reciprocal divide, full quotient
+    // (the sqrt / D38 callers consume the whole U256 quotient; the <=128-bit
+    // divide path is intercepted earlier in u256DivRem_128).
+    div_256_128_q256r128_mg(x, y)
 }
 
 pub(crate) fn u256DivRem_128(x: U256, y: U128) -> Quot128Rem128 {
+    // The D128 divide path (quotient <= 128 bits by contract) routes its class-N
+    // case (x > 2^128, y > 2^64) through the branch-light 2-step M&G divide;
+    // sqrt/D38 reach the wide-quotient loop via u256DivRem128 directly.
+    if !isZero_bool_128(x.dw2, x.dw3) && (y.0 >> 64) != 0 {
+        return div_256_128_q128r128_mg(x, y);
+    }
     let qr = u256DivRem128(x, y);
     verify!("", (qr.quotDw2 | qr.quotDw3) == 0);
     Quot128Rem128::new(qr.quotDw0, qr.quotDw1, qr.remDw0, qr.remDw1)
