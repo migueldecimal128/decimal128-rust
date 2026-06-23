@@ -1,16 +1,16 @@
 // The core divPow10 dispatch: divide a 128- or 256-bit coefficient by 10^pow10,
-// returning the quotient and a classified residue. Routes by pow10 / dividend
-// digitLen to the magic (10^1), Barrett (<=13), direct (14..19), or RRMP10 (>=20)
-// primitive kernels, and chains Barrett chunks for wide reductions.
+// returning the quotient and a classified residue. Routes by dividend width and
+// pow10 to the divide-by-10 magic (10^1), the recipmul kernels for the 128- and
+// 256-bit q128res reductions (D45/D47), and the Barrett q256res chunk loop for
+// the wide-quotient path.
 
-use super::div_barrett::div_256_pow10_q128res_barrett_loop;
 use super::residue::{
     residueFromDecadeWithDigitLen_128, residueFromDecadeWithDigitLen_256, residueMerge,
 };
 use crate::primitive::{
     BARRETT_POW10_MAX, Quot128Residue, Quot256Residue, RESIDUE_EXACT, RESIDUE_LT_HALF, U128, U256,
     digitLen_int_128, digitLen_int_256, div1e1_q128res_128_magic, divPow10_q128res_128_barrett,
-    divPow10_q128res_128_recipmul, divPow10_q128res_256_barrett, divPow10_q256res_256_barrett,
+    divPow10_q128res_128_recipmul, divPow10_q128res_256_recipmul, divPow10_q256res_256_barrett,
     fromLoHi_128_64x64, isZero_bool_128,
 };
 use crate::verify::impossible;
@@ -115,8 +115,10 @@ pub(crate) fn div_256_pow10_q128res(x: U256, pow10: i64) -> Quot128Residue {
     if isZero_bool_128(x.dw2, x.dw3) {
         return div_128_pow10_q128res(fromLoHi_128_64x64(x.dw0, x.dw1), pow10);
     }
-    if pow10 <= BARRETT_POW10_MAX {
-        return divPow10_q128res_256_barrett(x.dw0, x.dw1, x.dw2, x.dw3, pow10);
-    }
-    div_256_pow10_q128res_barrett_loop(x, pow10)
+    // A single reciprocal-multiply kernel (D47) covers the whole 256-bit-dividend
+    // q128res range pow10 1..77, replacing the former barrett(<=13)/barrett-loop(>13)
+    // split. It is flat in k where the barrett-loop grew with k, so it is a win
+    // across the range (and retires the rrmp10-256 machinery). Mirrors the 128-bit
+    // recipmul collapse (D45).
+    divPow10_q128res_256_recipmul(x.dw0, x.dw1, x.dw2, x.dw3, pow10)
 }

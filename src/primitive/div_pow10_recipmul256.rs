@@ -1,0 +1,142 @@
+// Single reciprocal-multiply kernel for x / 10^pow10 (256-bit dividend,
+// coefficient > 128 bits), pow10 1..77: one 256x256->512 multiply plus a shift,
+// uniform across the whole range — D45's 128-bit recipmul one tier up
+// (PrimitiveLayer.md D47). Backs the Core div_256_pow10_q128res dispatch for the
+// hi != 0 case. Native u128 is permitted inside primitive bodies (§4.6).
+//
+// M = ceil(2^S / 5^k) with S = s256 + 256: multiplying the 2^(k-1)-stripped
+// dividend by M and shifting right by S yields 2*(x / 10^k); stripping one bit
+// short of 2^k keeps the half-ulp bit as the LSB. M is up to 256 bits (two u128
+// limbs mHi:mLo); tables are 1-based (index 0 unused).
+
+use super::div_pow10_recipmul256_tables::{RMP10_256_MHI, RMP10_256_MLO, RMP10_256_S256};
+use super::quot128_residue::Quot128Residue;
+use super::residue::{Residue, RESIDUE_EXACT, RESIDUE_GT_HALF, RESIDUE_HALF, RESIDUE_LT_HALF};
+use super::u128::U128;
+use crate::verify::impossible;
+
+// 256x256 -> 512 product as eight u64 limbs (r[0] least significant). Comba with
+// a (acc_lo: u128, acc_hi: u64) accumulator so each column's up-to-four 64x64
+// products never lose carry. Mirrors the swift/C mul512_256x256.
+#[inline(always)]
+#[allow(unused_assignments)] // the final emit! clears acc_hi, never re-read
+fn mul512_256x256(a: [u64; 4], m: [u64; 4]) -> [u64; 8] {
+    let mut acc_lo: u128 = 0;
+    let mut acc_hi: u64 = 0;
+    let mut r = [0u64; 8];
+
+    macro_rules! mac {
+        ($x:expr, $y:expr) => {{
+            let prod = ($x as u128) * ($y as u128);
+            let (s, ov) = acc_lo.overflowing_add(prod);
+            acc_lo = s;
+            if ov {
+                acc_hi += 1;
+            }
+        }};
+    }
+    macro_rules! emit {
+        ($idx:expr) => {{
+            r[$idx] = acc_lo as u64;
+            acc_lo = (acc_lo >> 64) | ((acc_hi as u128) << 64);
+            acc_hi = 0;
+        }};
+    }
+
+    mac!(a[0], m[0]);
+    emit!(0);
+    mac!(a[1], m[0]);
+    mac!(a[0], m[1]);
+    emit!(1);
+    mac!(a[2], m[0]);
+    mac!(a[1], m[1]);
+    mac!(a[0], m[2]);
+    emit!(2);
+    mac!(a[3], m[0]);
+    mac!(a[2], m[1]);
+    mac!(a[1], m[2]);
+    mac!(a[0], m[3]);
+    emit!(3);
+    mac!(a[3], m[1]);
+    mac!(a[2], m[2]);
+    mac!(a[1], m[3]);
+    emit!(4);
+    mac!(a[3], m[2]);
+    mac!(a[2], m[3]);
+    emit!(5);
+    mac!(a[3], m[3]);
+    emit!(6);
+    r[7] = acc_lo as u64;
+    r
+}
+
+pub(crate) fn divPow10_q128res_256_recipmul(
+    xDw0: i64,
+    xDw1: i64,
+    xDw2: i64,
+    xDw3: i64,
+    pow10: i64,
+) -> Quot128Residue {
+    if pow10 > 0 && pow10 <= 77 {
+        let k = pow10 as usize;
+        let m_lo = RMP10_256_MLO[k];
+        let m_hi = RMP10_256_MHI[k];
+        let s256 = RMP10_256_S256[k] as u32; // = S - 256, in 0..127
+
+        let x_lo = ((xDw1 as u64 as u128) << 64) | (xDw0 as u64 as u128);
+        let x_hi = ((xDw3 as u64 as u128) << 64) | (xDw2 as u64 as u128);
+
+        // Strip k-1 low bits (the 2^(k-1) factor of 10^k); track as sticky.
+        // k-1 in 0..76 (< 128), so this is a single cross-limb funnel shift.
+        let sh = (pow10 - 1) as u32;
+        let (a_lo, a_hi, sticky_alfa) = if sh == 0 {
+            (x_lo, x_hi, false)
+        } else {
+            (
+                (x_lo >> sh) | (x_hi << (128 - sh)),
+                x_hi >> sh,
+                (x_lo & ((1u128 << sh) - 1)) != 0,
+            )
+        };
+
+        // P = A * M  (512-bit), A = a_hi:a_lo, M = m_hi:m_lo.
+        let r = mul512_256x256(
+            [a_lo as u64, (a_lo >> 64) as u64, a_hi as u64, (a_hi >> 64) as u64],
+            [m_lo as u64, (m_lo >> 64) as u64, m_hi as u64, (m_hi >> 64) as u64],
+        );
+        let p_lo_lo = (r[0] as u128) | ((r[1] as u128) << 64);
+        let p_lo_hi = (r[2] as u128) | ((r[3] as u128) << 64);
+        let p_hi_lo = (r[4] as u128) | ((r[5] as u128) << 64);
+        let p_hi_hi = (r[6] as u128) | ((r[7] as u128) << 64);
+
+        // quotPlusRound = P >> S = pHi >> s256  (= 2q + roundBit, < 2^129).
+        let (qpr_lo, qpr_hi) = if s256 == 0 {
+            (p_hi_lo, p_hi_hi)
+        } else {
+            ((p_hi_lo >> s256) | (p_hi_hi << (128 - s256)), p_hi_hi >> s256)
+        };
+        // q = quotPlusRound >> 1; q fits 128 bits (the q128res contract).
+        let q = (qpr_lo >> 1) | (qpr_hi << 127);
+        let round_bit = (qpr_lo & 1) != 0;
+
+        // stickyBeta = (P mod 2^S) >= M, without a 512-bit compare:
+        //   low s256 bits of pHi nonzero  ->  fraction >= 2^256 > M
+        //   else compare the low 256 bits (pLo) against M (= m_hi:m_lo).
+        let high_frac = s256 != 0 && (p_hi_lo & ((1u128 << s256) - 1)) != 0;
+        let p_lo_ge_m = (p_lo_hi > m_hi) || (p_lo_hi == m_hi && p_lo_lo >= m_lo);
+        let sticky = sticky_alfa || high_frac || p_lo_ge_m;
+
+        let residue: Residue = if round_bit && sticky {
+            RESIDUE_GT_HALF
+        } else if round_bit {
+            RESIDUE_HALF
+        } else if sticky {
+            RESIDUE_LT_HALF
+        } else {
+            RESIDUE_EXACT
+        };
+
+        return Quot128Residue::from_quot(U128(q), residue);
+    }
+    impossible("divPow10_q128res_256_recipmul: pow10 out of range")
+}

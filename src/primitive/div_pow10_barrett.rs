@@ -103,22 +103,6 @@ pub(crate) fn divPow10_q128res_128_barrett(xDw0: i64, xDw1: i64, pow10: i64) -> 
     Quot128Residue::new(qr.quotDw0, qr.quotDw1, residue)
 }
 
-/// `x / 10^pow10` (256-bit dividend, quotient demanded to fit U128).
-pub(crate) fn divPow10_q128res_256_barrett(
-    xDw0: i64,
-    xDw1: i64,
-    xDw2: i64,
-    xDw3: i64,
-    pow10: i64,
-) -> Quot128Residue {
-    let qr = divPow10_q256r64_256_barrett(xDw0, xDw1, xDw2, xDw3, pow10);
-    if !isZero_bool_128(qr.quotDw2, qr.quotDw3) {
-        impossible("divPow10_q128res_256_barrett: quotient overflows U128");
-    }
-    let residue = residueFromRemainderPow10_64(qr.remDw0, pow10);
-    Quot128Residue::new(qr.quotDw0, qr.quotDw1, residue)
-}
-
 /// `x / 10^pow10` (256-bit dividend): 256-bit quotient + classified residue.
 pub(crate) fn divPow10_q256res_256_barrett(
     xDw0: i64,

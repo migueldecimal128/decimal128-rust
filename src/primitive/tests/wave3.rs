@@ -212,19 +212,13 @@ fn divpow10_residue_barrett_vs_recipmul_and_native() {
 }
 
 #[test]
-fn divpow10_q256res_and_q128res_256() {
+fn divpow10_q256res_256() {
     // 256-bit dividend, 256-bit quotient + residue.
     let x = u256_of_pow10(60);
     let p = 7;
     let res = divPow10_q256res_256_barrett(x.dw0, x.dw1, x.dw2, x.dw3, p);
     let q = U256::new(res.quotDw0, res.quotDw1, res.quotDw2, res.quotDw3);
     assert!(q == u256_of_pow10(53) && res.residue == 0);
-
-    // 256-bit dividend whose quotient fits U128.
-    let x2 = U256::from_lo(0x1234_5678_9ABC_DEF0_1122_3344_5566_7788);
-    let div = pow10U128(5).0;
-    let res2 = divPow10_q128res_256_barrett(x2.dw0, x2.dw1, x2.dw2, x2.dw3, 5);
-    let q2 = fromLoHi_128_64x64(res2.quotDw0, res2.quotDw1).0;
-    assert!(q2 == x2.lo() / div);
-    assert!(res2.residue == expected_residue(x2.lo() % div, div));
+    // (The 256-bit-dividend q128res path is now the recipmul kernel, validated in
+    // tests/recipmul256.rs; divPow10_q128res_256_barrett was retired in D47.)
 }
