@@ -86,6 +86,53 @@ pub(crate) fn finalizeAddSubFnz_128_ctx(
     roundAndPack_128_ctx(sign, q_exp, coeff0, coeff1, residue, rounding, ctxnull)
 }
 
+pub(crate) fn finalizeSwampedFnz_128_ctx(
+    sign: bool,
+    qExpIn: i64,
+    coeffIn: U128,
+    residue: Residue,
+    rounding: Round,
+    ctxnull: Option<&Context>,
+) -> D128 {
+    // Contract: coeff != 0, coeff < 10^34, qExp in [-6176, 6111], residue !=
+    // RESIDUE_EXACT (a swamped operand is always inexact, so there is never a
+    // precision trim and the result always signals inexact). Further-specialized
+    // entry for the Fully/Borderline Swamped add and subtract cases: collapses
+    // finalize to round, pack, and signal inexact — skipping the 10^34 trim
+    // compare and the general round/pack machinery. The lone non-trivial case is
+    // a round-up that rolls 10^34-1 over the decade at the max exponent.
+    verify!("", qExpIn >= -6176 && qExpIn <= 6111);
+    verify!("", !isZero_bool_128(coeffIn.dw0(), coeffIn.dw1()));
+    verify!("", cmp_int_128x128_pow10(coeffIn.dw0(), coeffIn.dw1(), 34) < 0);
+    verify!("", residue != RESIDUE_EXACT);
+    let mut coeff0 = coeffIn.dw0();
+    let mut coeff1 = coeffIn.dw1();
+    let mut q_exp = qExpIn;
+    let is_odd = (coeff0 & 1) != 0;
+    if needsRoundUp(rounding, sign, is_odd, residue) {
+        let incremented = add_128_128x128(coeff0, coeff1, 1, 0);
+        coeff0 = incremented.dw0();
+        coeff1 = incremented.dw1();
+        if cmp_int_128x128_pow10(coeff0, coeff1, 34) == 0 {
+            // rolled over the decade
+            coeff0 = pow10_128_dw0(33);
+            coeff1 = pow10_128_dw1(33);
+            q_exp += 1;
+            if q_exp > 6111 {
+                // 10^33 cannot absorb the excess exponent within 34 digits, so a
+                // rollover at the max exponent always overflows (never clamps).
+                return finalizeOverflow_ctx(sign, rounding, ctxnull);
+            }
+        }
+    }
+    let z = decimalFNZ_64x64(sign, q_exp, coeff0, coeff1);
+    // The residue is never exact, so the result is always inexact.
+    if let Some(c) = ctxnull {
+        return ctxSignalInexact(c, z);
+    }
+    z
+}
+
 fn finalize_128_nonTrivial_ctx(
     sign: bool,
     qExpIn: i64,

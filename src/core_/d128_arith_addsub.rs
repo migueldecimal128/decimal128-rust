@@ -164,13 +164,18 @@ fn addFnzFnzUnalignedLikeSign_rnd_ctx(
     let mut z_coeff = mulPow10_128_128(m.ubdLo64, d128_hi49(m), shift_left);
     let q_align = m_q - shift_left;
     let shift_right = q_align - n_q;
-    // Swamped fast path: n lies strictly below the result's least-significant
-    // digit (shift_right > digitLen(n)), so its whole value is a strictly-less-
-    // than-half sticky residue and adds nothing to the coefficient. This is the
-    // dominant (~95%) far case; skip the wide divide and the add. Output is
-    // identical to the divide path, which returns quot=0 / RESIDUE_LT_HALF here.
+    // Fully Swamped fast path: n lies strictly below the result's least-
+    // significant digit (shift_right > digitLen(n)), so its whole value is a
+    // strictly-less-than-half sticky residue and adds nothing to the coefficient.
+    // This is the dominant (~95%) far case; skip the wide divide and the add.
+    // Output is identical to the divide path, which returns quot=0 / RESIDUE_LT_HALF.
+    // (Borderline Swamped — shift_right == digitLen(n) — is NOT taken here: its
+    // residue is leading-digit-derived, so it falls through to the divide path.)
     if shift_right > d128_digitLen(n) {
-        return finalizeAddSubFnz_128_ctx(
+        // z_coeff is m filled to <= 34 digits (< 10^34, nonzero); take the
+        // specialized no-trim Fully Swamped entry. The discarded n is strictly
+        // less than half a ULP, so the residue is LT_HALF.
+        return finalizeSwampedFnz_128_ctx(
             d128_signFlag(m),
             q_align,
             z_coeff,
@@ -276,7 +281,47 @@ pub(crate) fn subMagUnalignedFnzFnz_rnd_ctx(
     }
     verify!("", m_digit_len <= 34);
     verify!("", s_digit_len <= 34);
-    let headroom_with_guard = 1 + 34 - m_digit_len;
+
+    // Fully + Borderline Swamped fast path, at 34-digit (headroom) scale. s lies at
+    // or below the result's least-significant digit, contributing only a sub-ULP
+    // residue (quot = 0): the result is m filled to 34 digits, minus a borrow for
+    // the subtracted residue. No guard, no divide, no trim.
+    //   - Fully Swamped (shift_s34 > s_digit_len): residue strictly LT_HALF.
+    //   - Borderline    (shift_s34 == s_digit_len): residue is leading-digit-derived.
+    // EXCEPTION: when m filled to 34 digits is exactly 10^33, the borrow drops a
+    // digit and the exact result needs a finer exponent the 34-digit alignment
+    // cannot represent (e.g. 1 - 77e-36 -> 34 nines one decade finer). That case
+    // alone routes to the guard path below.
+    let headroom = 34 - m_digit_len;
+    let shift_m34 = gap.min(headroom);
+    let q_align34 = m_q - shift_m34;
+    let shift_s34 = q_align34 - s_q;
+    if shift_s34 >= s_digit_len {
+        let m_scaled = mulPow10_128_128(m_coeff.dw0(), m_coeff.dw1(), shift_m34);
+        if cmp_int_128x128_pow10(m_scaled.dw0(), m_scaled.dw1(), 33) != 0 {
+            // not 10^33
+            let raw = if shift_s34 > s_digit_len {
+                RESIDUE_LT_HALF
+            } else {
+                residueFromDecadeWithDigitLen_128(s_coeff.dw0(), s_coeff.dw1(), s_digit_len)
+            };
+            let z = sub_128_128x128(m_scaled.dw0(), m_scaled.dw1(), 1, 0);
+            return finalizeSwampedFnz_128_ctx(
+                zSign,
+                q_align34,
+                z,
+                residueSubtractionInverse(raw),
+                rounding,
+                ctxnull,
+            );
+        }
+        // m_scaled == 10^33: fall through to the guard path.
+    }
+
+    // Power-of-ten swamped (the 10^33 exception) and partial overlap: keep the
+    // guard digit. Partial can cancel leading digits; the 10^33 case needs the
+    // finer exponent the guard provides.
+    let headroom_with_guard = 1 + headroom;
     let shift_m_left = gap.min(headroom_with_guard);
 
     let q_align = m_q - shift_m_left;
