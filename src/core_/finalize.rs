@@ -54,6 +54,38 @@ pub(crate) fn finalize_128_quiet(
     finalize_128_nonTrivial_ctx(sign, qExpIn, coeffIn, residueIn, Round::TIES_TO_EVEN, None)
 }
 
+pub(crate) fn finalizeAddSubFnz_128_ctx(
+    sign: bool,
+    qExpIn: i64,
+    coeffIn: U128,
+    residueIn: Residue,
+    rounding: Round,
+    ctxnull: Option<&Context>,
+) -> D128 {
+    // Contract: qExp >= -6176 and coeff < 10^35. The coefficient may be zero
+    // (cancellation in the subtract path). Unaligned add/sub call here with a
+    // narrowed, provable contract, so a single 10^34 compare replaces the
+    // general digit-length scan and the trim is exactly divide-by-10.
+    verify!("", qExpIn >= -6176);
+    verify!("", cmp_int_128x128_pow10(coeffIn.dw0(), coeffIn.dw1(), 35) < 0);
+    if isZero_bool_128(coeffIn.dw0(), coeffIn.dw1()) {
+        return finalizeZero_ctx(sign, qExpIn, residueIn, rounding, ctxnull);
+    }
+    let mut coeff0 = coeffIn.dw0();
+    let mut coeff1 = coeffIn.dw1();
+    let mut residue = residueIn;
+    let mut q_exp = qExpIn;
+    // At most one decade over precision.
+    if cmp_int_128x128_pow10(coeff0, coeff1, 34) >= 0 {
+        let qr = div_128_pow10_q128res(fromLoHi_128_64x64(coeff0, coeff1), 1);
+        coeff0 = qr.quotDw0;
+        coeff1 = qr.quotDw1;
+        residue = residueMerge(qr.residue, residue);
+        q_exp += 1;
+    }
+    roundAndPack_128_ctx(sign, q_exp, coeff0, coeff1, residue, rounding, ctxnull)
+}
+
 fn finalize_128_nonTrivial_ctx(
     sign: bool,
     qExpIn: i64,

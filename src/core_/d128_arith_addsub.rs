@@ -164,11 +164,26 @@ fn addFnzFnzUnalignedLikeSign_rnd_ctx(
     let mut z_coeff = mulPow10_128_128(m.ubdLo64, d128_hi49(m), shift_left);
     let q_align = m_q - shift_left;
     let shift_right = q_align - n_q;
+    // Swamped fast path: n lies strictly below the result's least-significant
+    // digit (shift_right > digitLen(n)), so its whole value is a strictly-less-
+    // than-half sticky residue and adds nothing to the coefficient. This is the
+    // dominant (~95%) far case; skip the wide divide and the add. Output is
+    // identical to the divide path, which returns quot=0 / RESIDUE_LT_HALF here.
+    if shift_right > d128_digitLen(n) {
+        return finalizeAddSubFnz_128_ctx(
+            d128_signFlag(m),
+            q_align,
+            z_coeff,
+            RESIDUE_LT_HALF,
+            rounding,
+            ctxnull,
+        );
+    }
     let qr = div_128_pow10_checked_q128res(d128_u128(n), shift_right);
     let q = fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
     let residue = qr.residue;
     z_coeff = add_128_128x128(z_coeff.dw0(), z_coeff.dw1(), q.dw0(), q.dw1());
-    finalize_128_ctx(
+    finalizeAddSubFnz_128_ctx(
         d128_signFlag(m),
         q_align,
         z_coeff,
@@ -251,7 +266,7 @@ pub(crate) fn subMagUnalignedFnzFnz_rnd_ctx(
     let m_digit_len = digitLen_int_128(m_coeff.dw0(), m_coeff.dw1());
     let s_q = d128_qExp(s);
     let s_coeff = d128_u128(s);
-    let _s_digit_len = digitLen_int_128(s_coeff.dw0(), s_coeff.dw1());
+    let s_digit_len = digitLen_int_128(s_coeff.dw0(), s_coeff.dw1());
     let gap = m_q - s_q;
     if gap < 0 {
         // |m| > |s| but qExp(m) < qExp(s): scale s up and subtract.
@@ -260,7 +275,7 @@ pub(crate) fn subMagUnalignedFnzFnz_rnd_ctx(
         return finalize_128_ctx(zSign, m_q, diff, RESIDUE_EXACT, rounding, ctxnull);
     }
     verify!("", m_digit_len <= 34);
-    verify!("", _s_digit_len <= 34);
+    verify!("", s_digit_len <= 34);
     let headroom_with_guard = 1 + 34 - m_digit_len;
     let shift_m_left = gap.min(headroom_with_guard);
 
@@ -269,6 +284,21 @@ pub(crate) fn subMagUnalignedFnzFnz_rnd_ctx(
     verify!("", shift_s_right >= 0);
 
     let mut z_coeff = mulPow10_128_128(m_coeff.dw0(), m_coeff.dw1(), shift_m_left);
+    // Swamped fast path: s lies strictly below the result's least-significant
+    // digit, so its whole value is a strictly-less-than-half sticky residue.
+    // The subtraction borrow inverts that to strictly-greater-than-half with a
+    // -1 on the coefficient. Identical to the divide path's quot=0 outcome.
+    if shift_s_right > s_digit_len {
+        let z = sub_128_128x128(z_coeff.dw0(), z_coeff.dw1(), 1, 0);
+        return finalizeAddSubFnz_128_ctx(
+            zSign,
+            q_align,
+            z,
+            residueSubtractionInverse(RESIDUE_LT_HALF),
+            rounding,
+            ctxnull,
+        );
+    }
     let qr = div_128_pow10_checked_q128res(s_coeff, shift_s_right);
     let t = fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
     let raw_residue = qr.residue;
@@ -280,5 +310,5 @@ pub(crate) fn subMagUnalignedFnzFnz_rnd_ctx(
         residue = residueSubtractionInverse(raw_residue);
         z_coeff = sub_128_128x128(z_coeff.dw0(), z_coeff.dw1(), 1, 0);
     }
-    finalize_128_ctx(zSign, q_align, z_coeff, residue, rounding, ctxnull)
+    finalizeAddSubFnz_128_ctx(zSign, q_align, z_coeff, residue, rounding, ctxnull)
 }
