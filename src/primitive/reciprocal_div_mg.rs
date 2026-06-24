@@ -68,8 +68,8 @@ pub(crate) fn divRem_q64r64_128x64x64_v_mg(u1: i64, u0: i64, d: i64, v: i64) -> 
     let prod = (u1 as u128).wrapping_mul(v as u128);
     let p_hi = (prod >> 64) as u64;
     let p_lo = prod as u64;
-    let qfull = (((p_hi as u128) << 64) | (p_lo as u128))
-        .wrapping_add(((u1 as u128) << 64) | (u0 as u128));
+    let qfull =
+        (((p_hi as u128) << 64) | (p_lo as u128)).wrapping_add(((u1 as u128) << 64) | (u0 as u128));
     let mut q = (qfull >> 64) as u64;
     let q0 = qfull as u64;
     q = q.wrapping_add(1);
@@ -111,8 +111,8 @@ pub(crate) fn divRem_q64r128_192x128x64_v_mg(
     let prod = (n2 as u128).wrapping_mul(v as u128);
     let p_hi = (prod >> 64) as u64;
     let p_lo = prod as u64;
-    let qfull = (((p_hi as u128) << 64) | (p_lo as u128))
-        .wrapping_add(((n2 as u128) << 64) | (n1 as u128));
+    let qfull =
+        (((p_hi as u128) << 64) | (p_lo as u128)).wrapping_add(((n2 as u128) << 64) | (n1 as u128));
     let mut q = (qfull >> 64) as u64;
     let q0 = qfull as u64;
 

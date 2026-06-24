@@ -9,7 +9,7 @@
 // 1-based (index 0 unused).
 
 use super::quot128_residue::Quot128Residue;
-use super::residue::{Residue, RESIDUE_EXACT, RESIDUE_GT_HALF, RESIDUE_HALF, RESIDUE_LT_HALF};
+use super::residue::{RESIDUE_EXACT, RESIDUE_GT_HALF, RESIDUE_HALF, RESIDUE_LT_HALF, Residue};
 use super::u128::U128;
 use super::u256_mul::mul_256_128x128;
 use crate::verify::impossible;

@@ -247,7 +247,12 @@ fn u256_div_rem_randomized_roundtrip() {
             continue; // need x > 2^128
         }
         let x_lo = ((xorshift(&mut s) as u128) << 64) | (xorshift(&mut s) as u128);
-        let x = U256::new(x_lo as i64, (x_lo >> 64) as i64, x_hi as i64, (x_hi >> 64) as i64);
+        let x = U256::new(
+            x_lo as i64,
+            (x_lo >> 64) as i64,
+            x_hi as i64,
+            (x_hi >> 64) as i64,
+        );
 
         let qr = div_256_128_q128r128_mg(x, y);
         let q = U256::new(qr.quotDw0, qr.quotDw1, 0, 0);
@@ -258,5 +263,8 @@ fn u256_div_rem_randomized_roundtrip() {
         assert!(recon == x, "2-step round-trip q*y + r != x");
         checked += 1;
     }
-    assert!(checked > 50_000, "too few in-contract 2-step cases: {checked}");
+    assert!(
+        checked > 50_000,
+        "too few in-contract 2-step cases: {checked}"
+    );
 }

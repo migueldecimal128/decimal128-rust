@@ -11,7 +11,7 @@
 
 use super::div_pow10_recipmul256_tables::{RMP10_256_MHI, RMP10_256_MLO, RMP10_256_S256};
 use super::quot128_residue::Quot128Residue;
-use super::residue::{Residue, RESIDUE_EXACT, RESIDUE_GT_HALF, RESIDUE_HALF, RESIDUE_LT_HALF};
+use super::residue::{RESIDUE_EXACT, RESIDUE_GT_HALF, RESIDUE_HALF, RESIDUE_LT_HALF, Residue};
 use super::u128::U128;
 use crate::verify::impossible;
 
@@ -101,8 +101,18 @@ pub(crate) fn divPow10_q128res_256_recipmul(
 
         // P = A * M  (512-bit), A = a_hi:a_lo, M = m_hi:m_lo.
         let r = mul512_256x256(
-            [a_lo as u64, (a_lo >> 64) as u64, a_hi as u64, (a_hi >> 64) as u64],
-            [m_lo as u64, (m_lo >> 64) as u64, m_hi as u64, (m_hi >> 64) as u64],
+            [
+                a_lo as u64,
+                (a_lo >> 64) as u64,
+                a_hi as u64,
+                (a_hi >> 64) as u64,
+            ],
+            [
+                m_lo as u64,
+                (m_lo >> 64) as u64,
+                m_hi as u64,
+                (m_hi >> 64) as u64,
+            ],
         );
         let p_lo_lo = (r[0] as u128) | ((r[1] as u128) << 64);
         let p_lo_hi = (r[2] as u128) | ((r[3] as u128) << 64);
@@ -113,7 +123,10 @@ pub(crate) fn divPow10_q128res_256_recipmul(
         let (qpr_lo, qpr_hi) = if s256 == 0 {
             (p_hi_lo, p_hi_hi)
         } else {
-            ((p_hi_lo >> s256) | (p_hi_hi << (128 - s256)), p_hi_hi >> s256)
+            (
+                (p_hi_lo >> s256) | (p_hi_hi << (128 - s256)),
+                p_hi_hi >> s256,
+            )
         };
         // q = quotPlusRound >> 1; q fits 128 bits (the q128res contract).
         let q = (qpr_lo >> 1) | (qpr_hi << 127);

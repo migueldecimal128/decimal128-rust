@@ -67,7 +67,10 @@ pub(crate) fn finalizeAddSubFnz_128_ctx(
     // narrowed, provable contract, so a single 10^34 compare replaces the
     // general digit-length scan and the trim is exactly divide-by-10.
     verify!("", qExpIn >= -6176);
-    verify!("", cmp_int_128x128_pow10(coeffIn.dw0(), coeffIn.dw1(), 35) < 0);
+    verify!(
+        "",
+        cmp_int_128x128_pow10(coeffIn.dw0(), coeffIn.dw1(), 35) < 0
+    );
     if isZero_bool_128(coeffIn.dw0(), coeffIn.dw1()) {
         return finalizeZero_ctx(sign, qExpIn, residueIn, rounding, ctxnull);
     }
@@ -103,7 +106,10 @@ pub(crate) fn finalizeSwampedFnz_128_ctx(
     // a round-up that rolls 10^34-1 over the decade at the max exponent.
     verify!("", qExpIn >= -6176 && qExpIn <= 6111);
     verify!("", !isZero_bool_128(coeffIn.dw0(), coeffIn.dw1()));
-    verify!("", cmp_int_128x128_pow10(coeffIn.dw0(), coeffIn.dw1(), 34) < 0);
+    verify!(
+        "",
+        cmp_int_128x128_pow10(coeffIn.dw0(), coeffIn.dw1(), 34) < 0
+    );
     verify!("", residue != RESIDUE_EXACT);
     let mut coeff0 = coeffIn.dw0();
     let mut coeff1 = coeffIn.dw1();

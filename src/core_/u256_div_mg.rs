@@ -7,8 +7,7 @@
 // Transliterated from decimal128-swift Sources/Core/U256DivMG.swift; native u128.
 
 use crate::primitive::{
-    Quot128Rem128, Quot256Rem128, U128, U256, divRem_q64r128_192x128x64_v_mg,
-    vReciprocal_64_128_mg,
+    Quot128Rem128, Quot256Rem128, U128, U256, divRem_q64r128_192x128x64_v_mg, vReciprocal_64_128_mg,
 };
 
 /// 256/128 -> <=128-bit quotient (the D128 divide hot path): x > 2^128, y > 2^64,

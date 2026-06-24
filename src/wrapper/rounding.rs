@@ -113,7 +113,9 @@ impl Rounding {
     pub fn to_int64_signaling_inexact(self, x: Decimal128) -> i64 {
         match self {
             Rounding::ToNearestOrEven => d128_toInt64TiesToEvenSignalInexact(x.core(), None),
-            Rounding::ToNearestOrAwayFromZero => d128_toInt64TiesToAwaySignalInexact(x.core(), None),
+            Rounding::ToNearestOrAwayFromZero => {
+                d128_toInt64TiesToAwaySignalInexact(x.core(), None)
+            }
             Rounding::TowardZero => d128_toInt64TowardZeroSignalInexact(x.core(), None),
             Rounding::TowardPositive => d128_toInt64TowardPositiveSignalInexact(x.core(), None),
             Rounding::TowardNegative => d128_toInt64TowardNegativeSignalInexact(x.core(), None),
