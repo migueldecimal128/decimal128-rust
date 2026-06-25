@@ -20,3 +20,14 @@ std = []
 verify = []
 
 [dependencies]
+
+[dev-dependencies]
+# Idiomatic Rust financial decimal (the alternative baseline; NOT decimal128 —
+# 96-bit mantissa ~28 digits, scale 0-28, no Inf/NaN). See
+# decimal128-www/BenchmarkMatrix.md §5.
+rust_decimal = { version = "1", default-features = false, features = ["std"] }
+
+# Self-contained comparison bench (manual std::time timing, no Criterion).
+[[bench]]
+name = "compare"
+harness = false
