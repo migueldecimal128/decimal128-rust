@@ -95,7 +95,22 @@ fn main() {
     println!();
     println!("== decimal128-rust vs rust_decimal (P-fin, ns/op; ratio = rd/d128) ==");
     println!("op    d128    rust_decimal   ratio");
-    println!("add  {:6.2}      {:7.2}      {:.2}x", d_add, r_add, r_add / d_add);
-    println!("mul  {:6.2}      {:7.2}      {:.2}x", d_mul, r_mul, r_mul / d_mul);
-    println!("div  {:6.2}      {:7.2}      {:.2}x", d_div, r_div, r_div / d_div);
+    println!(
+        "add  {:6.2}      {:7.2}      {:.2}x",
+        d_add,
+        r_add,
+        r_add / d_add
+    );
+    println!(
+        "mul  {:6.2}      {:7.2}      {:.2}x",
+        d_mul,
+        r_mul,
+        r_mul / d_mul
+    );
+    println!(
+        "div  {:6.2}      {:7.2}      {:.2}x",
+        d_div,
+        r_div,
+        r_div / d_div
+    );
 }
