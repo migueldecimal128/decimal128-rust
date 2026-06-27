@@ -78,7 +78,7 @@ fn main() {
     println!("sub FQ   {:6.2}", nsop!(fqa, fqb, -));
     println!("mul (34) {:6.2}", nsop!(a34, b34, *));
     println!("div (34) {:6.2}", nsop!(a34, b34, /));
-    // PROTOTYPE PT measurement: non-PT small divisor vs power-of-ten divisor (two encodings).
+    // PT measurement: non-PT small divisor vs power-of-ten divisor (two encodings).
     println!("div CD   {:6.2}", nsop!(a34, d("98.76"), /)); // non-PT general small divisor
     println!("div PT   {:6.2}", nsop!(a34, d("1000"), /));  // power of ten, Cy=1000 (m=3 + strip)
     println!("div PT1  {:6.2}", nsop!(a34, d("1E3"), /));   // power of ten, Cy=1 (m=0, trivial)

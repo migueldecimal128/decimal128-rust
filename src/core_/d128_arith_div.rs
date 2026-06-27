@@ -54,7 +54,7 @@ fn divFnzFnz_rnd_ctx(
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> D128 {
-    // PROTOTYPE -- power-of-ten divisor fast path (PT). When y is a power of ten,
+    // Power-of-ten divisor fast path (PT). When y is a power of ten,
     // x / y = Cx * 10^(qExp(x) - qExp(y) - m) is exact and coefficient-preserving
     // (m = digitLen(y) - 1), so skip the dividend scale + 256/128 divide and reuse
     // the exact trailing-zero strip + finalize. "Divisor coefficient is a power of ten"
@@ -87,7 +87,7 @@ fn divFnzFnz_rnd_ctx(
     finalize_128_ctx(resultSign, q_z, coefficient, residue, rounding, ctxnull)
 }
 
-// PROTOTYPE -- PT fast path: divide by a power of ten (value 10^(m + qExp(y))).
+// PT fast path: divide by a power of ten (value 10^(m + qExp(y))).
 // The result is exact and keeps the dividend's coefficient: Cx * 10^(q_preferred - m),
 // where q_preferred = qExp(x) - qExp(y). As in the general exact case the natural
 // exponent sits m below the preferred exponent, so strip up to m trailing zeros from
