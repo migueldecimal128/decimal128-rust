@@ -62,7 +62,14 @@ fn divFnzFnz_rnd_ctx(
     let m = d128_digitLen(y) - 1;
     let y_coeff = d128_u128(y);
     if y_coeff.dw0() == pow10_128_dw0(m) && y_coeff.dw1() == pow10_128_dw1(m) {
-        return divPow10Divisor_rnd_ctx(x, resultSign, d128_qExp(x) - d128_qExp(y), m, rounding, ctxnull);
+        return divPow10Divisor_rnd_ctx(
+            x,
+            resultSign,
+            d128_qExp(x) - d128_qExp(y),
+            m,
+            rounding,
+            ctxnull,
+        );
     }
 
     let digit_len_delta = d128_digitLen(x) - d128_digitLen(y);
@@ -108,7 +115,14 @@ fn divPow10Divisor_rnd_ctx(
         coefficient = ss.stripped128();
         q_z += ss.stripCount;
     }
-    finalize_128_ctx(resultSign, q_z, coefficient, RESIDUE_EXACT, rounding, ctxnull)
+    finalize_128_ctx(
+        resultSign,
+        q_z,
+        coefficient,
+        RESIDUE_EXACT,
+        rounding,
+        ctxnull,
+    )
 }
 
 // MARK: - divideInteger

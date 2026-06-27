@@ -80,8 +80,8 @@ fn main() {
     println!("div (34) {:6.2}", nsop!(a34, b34, /));
     // PT measurement: non-PT small divisor vs power-of-ten divisor (two encodings).
     println!("div CD   {:6.2}", nsop!(a34, d("98.76"), /)); // non-PT general small divisor
-    println!("div PT   {:6.2}", nsop!(a34, d("1000"), /));  // power of ten, Cy=1000 (m=3 + strip)
-    println!("div PT1  {:6.2}", nsop!(a34, d("1E3"), /));   // power of ten, Cy=1 (m=0, trivial)
+    println!("div PT   {:6.2}", nsop!(a34, d("1000"), /)); // power of ten, Cy=1000 (m=3 + strip)
+    println!("div PT1  {:6.2}", nsop!(a34, d("1E3"), /)); // power of ten, Cy=1 (m=0, trivial)
 
     // ---- Part B: decimal128-rust vs rust_decimal (P-fin, both represent) ----
     // Small operands (<= ~9 digits, small scale): inside rust_decimal's range.
