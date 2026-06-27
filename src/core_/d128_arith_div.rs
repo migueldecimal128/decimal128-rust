@@ -54,6 +54,17 @@ fn divFnzFnz_rnd_ctx(
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> D128 {
+    // PROTOTYPE -- power-of-ten divisor fast path (PT). When y is a power of ten,
+    // x / y = Cx * 10^(qExp(x) - qExp(y) - m) is exact and coefficient-preserving
+    // (m = digitLen(y) - 1), so skip the dividend scale + 256/128 divide and reuse
+    // the exact trailing-zero strip + finalize. "Divisor coefficient is a power of ten"
+    // is cohort-invariant, so one dword compare detects every representation of y.
+    let m = d128_digitLen(y) - 1;
+    let y_coeff = d128_u128(y);
+    if y_coeff.dw0() == pow10_128_dw0(m) && y_coeff.dw1() == pow10_128_dw1(m) {
+        return divPow10Divisor_rnd_ctx(x, resultSign, d128_qExp(x) - d128_qExp(y), m, rounding, ctxnull);
+    }
+
     let digit_len_delta = d128_digitLen(x) - d128_digitLen(y);
     let numerator_scale = 34 - digit_len_delta;
     verify!("", numerator_scale > 0);
@@ -74,6 +85,30 @@ fn divFnzFnz_rnd_ctx(
     }
 
     finalize_128_ctx(resultSign, q_z, coefficient, residue, rounding, ctxnull)
+}
+
+// PROTOTYPE -- PT fast path: divide by a power of ten (value 10^(m + qExp(y))).
+// The result is exact and keeps the dividend's coefficient: Cx * 10^(q_preferred - m),
+// where q_preferred = qExp(x) - qExp(y). As in the general exact case the natural
+// exponent sits m below the preferred exponent, so strip up to m trailing zeros from
+// Cx back toward it (no-op when Cx has none), then let finalize apply the usual
+// range/clamp/subnormal handling. Never rounds.
+fn divPow10Divisor_rnd_ctx(
+    x: D128,
+    resultSign: bool,
+    q_preferred: i64,
+    m: i64,
+    rounding: Round,
+    ctxnull: Option<&Context>,
+) -> D128 {
+    let mut q_z = q_preferred - m;
+    let mut coefficient = d128_u128(x);
+    if m > 0 {
+        let ss = strip_s128sc_128(coefficient.dw0(), coefficient.dw1(), m);
+        coefficient = ss.stripped128();
+        q_z += ss.stripCount;
+    }
+    finalize_128_ctx(resultSign, q_z, coefficient, RESIDUE_EXACT, rounding, ctxnull)
 }
 
 // MARK: - divideInteger
