@@ -196,7 +196,9 @@ fn parseNanText(sign: bool, chFirst: u8, txt: &mut Txt) -> D128ParseResult {
     if ch != ascii_n || txt.nextCharLowercase() != ascii_a || txt.nextCharLowercase() != ascii_n {
         return D128ParseResult::failure(ParseStatus::FAILURE_PARSING_NAN);
     }
-    let mut payload = U128(0);
+    let mut accumulator: i64 = 0;
+    let mut first19accumulator: i64 = 0;
+    let mut remaining_digit_count = 0;
     ch = txt.nextChar();
     let mut payload_digit_count = 0;
     while ch != 0 {
@@ -205,14 +207,30 @@ fn parseNanText(sign: bool, chFirst: u8, txt: &mut Txt) -> D128ParseResult {
         }
         if payload_digit_count < 33 {
             let d = ch.wrapping_sub(ascii_0);
-            let p10 = mul_128_128x128(payload.dw0(), payload.dw1(), 10, 0);
-            payload = add_128_128x128(p10.dw0(), p10.dw1(), d as i64, 0);
+            if payload_digit_count < 19 {
+                accumulator = accumulator.wrapping_mul(10).wrapping_add(d as i64);
+            } else if payload_digit_count == 19 {
+                first19accumulator = accumulator;
+                accumulator = d as i64;
+                remaining_digit_count = 1;
+            } else {
+                accumulator = accumulator.wrapping_mul(10).wrapping_add(d as i64);
+                remaining_digit_count += 1;
+            }
         } else {
-            payload = U128(0);
+            accumulator = 0;
+            first19accumulator = 0;
+            remaining_digit_count = 0;
         }
         payload_digit_count += 1;
         ch = txt.nextChar();
     }
+    let payload = if first19accumulator == 0 {
+        U128(accumulator as u64 as u128)
+    } else {
+        let c = mulPow10_128_128(first19accumulator, 0, remaining_digit_count);
+        add_128_128x128(c.dw0(), c.dw1(), accumulator, 0)
+    };
     D128ParseResult::success(d128_nan_64x64(sign, has_s, payload.dw0(), payload.dw1()))
 }
 
@@ -234,7 +252,9 @@ fn parseFiniteValueText(
     let mut ch_prev: u8 = 0;
     let mut fractional_digit_count: i64 = 0;
     let mut exp: i64 = 0;
-    let mut coeff = U128(0);
+    let mut accumulator: i64 = 0;
+    let mut first19accumulator: i64 = 0;
+    let mut remaining_digit_count: i64 = 0;
 
     while (ch >= ascii_0 && ch <= ascii_9) || ch == ascii_dot || ch == ascii_underbar {
         if ch >= ascii_0 && ch <= ascii_9 {
@@ -243,8 +263,16 @@ fn parseFiniteValueText(
             // count after flushing leading zeros
             significant_digit_count += ((significant_digit_count + d as i64) != 0) as i64;
             if significant_digit_count < maxDigitLen + 1 {
-                let c10 = mul_128_128x128(coeff.dw0(), coeff.dw1(), 10, 0);
-                coeff = add_128_128x128(c10.dw0(), c10.dw1(), d as i64, 0);
+                if significant_digit_count < 20 {
+                    accumulator = accumulator.wrapping_mul(10).wrapping_add(d as i64);
+                } else if significant_digit_count == 20 {
+                    first19accumulator = accumulator;
+                    accumulator = d as i64;
+                    remaining_digit_count = 1;
+                } else {
+                    accumulator = accumulator.wrapping_mul(10).wrapping_add(d as i64);
+                    remaining_digit_count += 1;
+                }
             } else if significant_digit_count == maxDigitLen + 1 {
                 residue = residueFromDecimalDigit(d as i64);
             } else {
@@ -313,6 +341,13 @@ fn parseFiniteValueText(
     let signed_exp = if exp_sign { -exp } else { exp };
     let q_exp =
         signed_exp - fractional_digit_count + (significant_digit_count - maxDigitLen).max(0);
+
+    let coeff = if first19accumulator == 0 {
+        U128(accumulator as u64 as u128)
+    } else {
+        let c = mulPow10_128_128(first19accumulator, 0, remaining_digit_count);
+        add_128_128x128(c.dw0(), c.dw1(), accumulator, 0)
+    };
 
     FiniteParseResult {
         status: ParseStatus::SUCCESS,
