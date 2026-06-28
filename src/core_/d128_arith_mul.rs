@@ -13,8 +13,10 @@ pub(crate) fn d128_multiply_rnd_ctxnull(
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> D128 {
-    let prod = mul_256_128x128(x.ubdLo64, d128_hi49(x), y.ubdLo64, d128_hi49(y));
-    let hi49_sum = d128_hi49(x).wrapping_add(d128_hi49(y));
+    let x_hi49 = d128_hi49(x);
+    let y_hi49 = d128_hi49(y);
+    let prod = mul_256_128x128(x.ubdLo64, x_hi49, y.ubdLo64, y_hi49);
+    let hi49_sum = x_hi49.wrapping_add(y_hi49);
     let prod_q_exp = d128_qExp(x).wrapping_add(d128_qExp(y));
     let prod_sign_flag = d128_signFlag(x) != d128_signFlag(y);
     if ushr_64_64(hi49_sum, 48) == 0
@@ -68,7 +70,8 @@ pub(crate) fn d128_square_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<
 
 pub(crate) fn d128_square_tte(x: D128) -> D128 {
     let x128 = d128_u128(x);
-    let prod_q_exp = d128_qExp(x).wrapping_add(d128_qExp(x));
+    let x_q = d128_qExp(x);
+    let prod_q_exp = x_q.wrapping_add(x_q);
     if x128.dw1() == 0 && prod_q_exp >= -6176 && prod_q_exp <= 6111 {
         let prod = mul_128_64x64(x128.dw0(), x128.dw0());
         if ushr_64_64(prod.dw1(), 48) == 0 {
