@@ -61,15 +61,9 @@ fn divFnzFnz_rnd_ctx(
     // is cohort-invariant, so one dword compare detects every representation of y.
     let m = d128_digitLen(y) - 1;
     let y_coeff = d128_u128(y);
+    let q_preferred = d128_qExp(x) - d128_qExp(y);
     if y_coeff.dw0() == pow10_128_dw0(m) && y_coeff.dw1() == pow10_128_dw1(m) {
-        return divPow10Divisor_rnd_ctx(
-            x,
-            resultSign,
-            d128_qExp(x) - d128_qExp(y),
-            m,
-            rounding,
-            ctxnull,
-        );
+        return divPow10Divisor_rnd_ctx(x, resultSign, q_preferred, m, rounding, ctxnull);
     }
 
     // Quotient-first path for a CD-width divisor (digitLen(y) <= 4, so m <= 3; ET is
@@ -87,23 +81,22 @@ fn divFnzFnz_rnd_ctx(
                 qr,
                 y_coeff.dw0(),
                 resultSign,
-                d128_qExp(x) - d128_qExp(y),
+                q_preferred,
                 rounding,
                 ctxnull,
             );
         }
     }
 
-    let digit_len_delta = d128_digitLen(x) - d128_digitLen(y);
+    let digit_len_delta = d128_digitLen(x) - (m + 1);
     let numerator_scale = 34 - digit_len_delta;
     verify!("", numerator_scale > 0);
 
     let scaled_numerator = mulPow10_256_128(x.ubdLo64, d128_hi49(x), numerator_scale);
-    let qr = u256DivResidue_128(scaled_numerator, d128_u128(y));
+    let qr = u256DivResidue_128(scaled_numerator, y_coeff);
     let quot = fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
     let residue = qr.residue;
 
-    let q_preferred = d128_qExp(x) - d128_qExp(y);
     let mut q_z = q_preferred - numerator_scale;
     let mut coefficient = quot;
 
@@ -272,16 +265,17 @@ fn divIntFnzFnz_rnd_ctx(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
     // Round to integral toward zero: drop the fractional part, qExp >= 0.
     let q2 = d128_roundToIntegralTowardZeroSignalInexact_ctxnull(q1, None);
     verify!("", d128_isFIN(q2));
-    verify!("", d128_qExp(q2) >= 0);
+    let q2_q = d128_qExp(q2);
+    verify!("", q2_q >= 0);
 
     // Normalize toward qExp = 0 using precision headroom.
-    if d128_qExp(q2) == 0 {
+    if q2_q == 0 {
         return q2;
     }
     if d128_isZER(q2) {
         return d128_zero(d128_signFlag(q2), 0);
     }
-    let z_q = d128_qExp(q2);
+    let z_q = q2_q;
     let digit_len = d128_digitLen(q2);
     let headroom = 34 - digit_len;
     if headroom < z_q {
