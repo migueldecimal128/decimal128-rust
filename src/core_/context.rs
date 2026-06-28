@@ -101,27 +101,27 @@ pub(crate) fn isRoundTowardNegative_quiet() -> bool {
 }
 
 #[inline(always)]
-pub(crate) fn ctxSignalInexact(ctx: &Context, d: D128) -> D128 {
+pub(crate) fn ctxSignalInexact_ctxnull(ctx: &Context, d: D128) -> D128 {
     ctx.set_exception(Exception754::INEXACT);
     d
 }
 
 #[inline(always)]
-pub(crate) fn ctxSignalInexactOverflow(ctx: &Context, d: D128) -> D128 {
+pub(crate) fn ctxSignalInexactOverflow_ctxnull(ctx: &Context, d: D128) -> D128 {
     ctx.set_exception(Exception754::OVERFLOW);
     ctx.set_exception(Exception754::INEXACT);
     d
 }
 
 #[inline(always)]
-pub(crate) fn ctxSignalInexactUnderflow(ctx: &Context, d: D128) -> D128 {
+pub(crate) fn ctxSignalInexactUnderflow_ctxnull(ctx: &Context, d: D128) -> D128 {
     ctx.set_exception(Exception754::UNDERFLOW);
     ctx.set_exception(Exception754::INEXACT);
     d
 }
 
 #[inline(always)]
-pub(crate) fn ctxSignalDivByZero(ctxnull: Option<&Context>, sign: bool) -> D128 {
+pub(crate) fn ctxSignalDivByZero_ctxnull(ctxnull: Option<&Context>, sign: bool) -> D128 {
     if let Some(c) = ctxnull {
         c.set_exception(Exception754::DIVISION_BY_ZERO);
     }
@@ -132,7 +132,10 @@ pub(crate) fn ctxSignalDivByZero(ctxnull: Option<&Context>, sign: bool) -> D128 
     }
 }
 
-pub(crate) fn ctxSignalInvalidOperation(ctxnull: Option<&Context>, cause: InvalidCause) -> D128 {
+pub(crate) fn ctxSignalInvalidOperation_ctxnull(
+    ctxnull: Option<&Context>,
+    cause: InvalidCause,
+) -> D128 {
     ctxSignalInvalidOperationWithResult(ctxnull, cause, D128_QNAN0)
 }
 
@@ -148,7 +151,7 @@ pub(crate) fn ctxSignalInvalidOperationWithResult(
 }
 
 #[inline(always)]
-pub(crate) fn ctxSignalSNanOperandFound(ctxnull: Option<&Context>, nan: D128) -> D128 {
+pub(crate) fn ctxSignalSNanOperandFound_ctxnull(ctxnull: Option<&Context>, nan: D128) -> D128 {
     verify!("", d128_isNAN(nan));
     let quieted = if d128_isSNAN(nan) {
         d128_quieted(nan)
@@ -162,7 +165,7 @@ pub(crate) fn ctxSignalSNanOperandFound(ctxnull: Option<&Context>, nan: D128) ->
 }
 
 #[inline(never)]
-pub(crate) fn ctxNanOperand2(ctxnull: Option<&Context>, x: D128, y: D128) -> D128 {
+pub(crate) fn ctxNanOperand2_ctxnull(ctxnull: Option<&Context>, x: D128, y: D128) -> D128 {
     verify!("", d128_isNAN(x) || d128_isNAN(y));
     let take_y = !d128_isNAN(x) || (d128_isSNAN(y) && !d128_isSNAN(x));
     let the_nan = if take_y { y } else { x };
@@ -171,15 +174,15 @@ pub(crate) fn ctxNanOperand2(ctxnull: Option<&Context>, x: D128, y: D128) -> D12
     if !is_signaling {
         return the_nan;
     }
-    ctxSignalSNanOperandFound(ctxnull, the_nan)
+    ctxSignalSNanOperandFound_ctxnull(ctxnull, the_nan)
 }
 
-pub(crate) fn ctxNanOperand1(ctxnull: Option<&Context>, x: D128) -> D128 {
+pub(crate) fn ctxNanOperand1_ctxnull(ctxnull: Option<&Context>, x: D128) -> D128 {
     verify!("", d128_isNAN(x));
     if d128_isQNAN(x) {
         return x;
     }
-    ctxSignalSNanOperandFound(ctxnull, x)
+    ctxSignalSNanOperandFound_ctxnull(ctxnull, x)
 }
 
 // MARK: - Quiet (no-context) signal variants

@@ -30,7 +30,7 @@ pub(crate) fn d128_pow_rnd_ctxnull(
     // Integer exponent → pown. Covers y = 0 (→ 1 for any x), every integer power,
     // and zero/inf/nan bases with integer y (pown owns those classes).
     if d128_isExactIntegral(y) {
-        let n = d128_toInt64TowardZero(y, None);
+        let n = d128_toInt64TowardZero_ctxnull(y, None);
         if n > i32::MIN as i64 && n <= i32::MAX as i64 {
             return d128_pown_rnd_ctxnull(x, n, rounding, ctxnull);
         }
@@ -56,7 +56,7 @@ pub(crate) fn d128_pow_rnd_ctxnull(
         {
             return d128_fromInt(1);
         }
-        return ctxNanOperand2(ctxnull, x, y);
+        return ctxNanOperand2_ctxnull(ctxnull, x, y);
     }
 
     // x, y finite or infinite; y is non-integer (y may be ∞).
@@ -89,7 +89,7 @@ pub(crate) fn d128_pow_rnd_ctxnull(
 // pow(±0, y), y finite non-integer. Sign is always positive (y can't be odd).
 fn powZerFnz(y: D128, ctxnull: Option<&Context>) -> D128 {
     if d128_signFlag(y) {
-        return ctxSignalDivByZero(ctxnull, false); // y < 0 → +∞, divideByZero
+        return ctxSignalDivByZero_ctxnull(ctxnull, false); // y < 0 → +∞, divideByZero
     }
     d128_zero(false, 0) // y > 0 → +0
 }
@@ -121,7 +121,7 @@ fn powFnzInf(x: D128, y: D128) -> D128 {
 fn powFnzFnz(x: D128, y: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     // Negative base with non-integer exponent → invalid.
     if d128_signFlag(x) {
-        return ctxSignalInvalidOperation(
+        return ctxSignalInvalidOperation_ctxnull(
             ctxnull,
             InvalidCause::POWER_OF_NEG_BASE_NON_INTEGER_EXPONENT,
         );

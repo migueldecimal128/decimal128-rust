@@ -61,7 +61,7 @@ fn finalize_fast_path_and_rounding() {
 fn finalize_256_reduction() {
     // 10^40 (41 digits) reduces to 34 digits: /10^7 = 10^33 e7.
     let x = u256_of_pow10(40);
-    let d = finalize_256_ctx(false, 0, x, 0, Round::TIES_TO_EVEN, None);
+    let d = finalize_256_ctxnull(false, 0, x, 0, Round::TIES_TO_EVEN, None);
     assert_fnz(d, false, 7, pow10U128(33).0);
 }
 
@@ -70,12 +70,12 @@ fn finalize_ctx_sets_inexact() {
     let ctx = Context::new();
     let p34 = pow10U128(34).0;
     // 10^34 + 15 rounds (HALF, odd) -> inexact.
-    let _ = finalize_128_ctx(false, 0, U128(p34 + 15), 0, Round::TIES_TO_EVEN, Some(&ctx));
+    let _ = finalize_128_ctxnull(false, 0, U128(p34 + 15), 0, Round::TIES_TO_EVEN, Some(&ctx));
     assert!(ctx.isSet(Exception754::INEXACT));
 
     // An exact result raises nothing.
     let ctx2 = Context::new();
-    let _ = finalize_128_ctx(false, 5, U128(12345), 0, Round::TIES_TO_EVEN, Some(&ctx2));
+    let _ = finalize_128_ctxnull(false, 5, U128(12345), 0, Round::TIES_TO_EVEN, Some(&ctx2));
     assert!(ctx2.raw() == 0);
 }
 
@@ -97,13 +97,13 @@ fn finalize_clamping_and_overflow() {
 
 #[test]
 fn finalize_overflow_underflow_helpers() {
-    assert!(d128_isINF(finalizeOverflow_ctx(
+    assert!(d128_isINF(finalizeOverflow_ctxnull(
         false,
         Round::TIES_TO_EVEN,
         None
     )));
     // toward zero: largest finite instead of infinity.
-    let mf = finalizeOverflow_ctx(false, Round::TOWARD_ZERO, None);
+    let mf = finalizeOverflow_ctxnull(false, Round::TOWARD_ZERO, None);
     assert_fnz(mf, false, 6111, pow10U128(34).0 - 1);
 
     // fully-swamped underflow: TTE -> zero; toward +inf (positive) -> min finite.
@@ -121,7 +121,7 @@ fn finalize_subnormal() {
     // qExp below -6176 diverts to the subnormal region. coeff 12345 at qExp
     // -6180 -> truncate 4 digits: 12345/10^4 = 1 rem 2345 -> 1 e-6176, inexact.
     let ctx = Context::new();
-    let d = finalize_128_ctx(
+    let d = finalize_128_ctxnull(
         false,
         -6180,
         U128(12345),

@@ -193,8 +193,8 @@ fn intel_number(op1: D128, op2: D128, expected: D128, is_max: bool) -> D128 {
     {
         let negative = d128_compare(op1, zero) == CMP754_LT;
         let want_larger_exponent = if is_max { !negative } else { negative };
-        let e1 = d128_quantumInt(op1, None);
-        let e2 = d128_quantumInt(op2, None);
+        let e1 = d128_quantumInt_ctxnull(op1, None);
+        let e2 = d128_quantumInt_ctxnull(op2, None);
         let keep_first = if want_larger_exponent {
             e1 >= e2
         } else {
@@ -428,21 +428,29 @@ fn dispatch(case: &Case, ctx: &Context) -> Option<(Val, Val, bool)> {
         // D128-returning unary, ctx, value-only (flag column not checked).
         "logb" => {
             let x = decode_operand(&case.operands[0], case.source, ctx);
-            Some((Val::Dec(d128_logB(x, Some(ctx))), exp_dec(), true))
+            Some((Val::Dec(d128_logB_ctxnull(x, Some(ctx))), exp_dec(), true))
         }
         "nextplus" => {
             let x = decode_operand(&case.operands[0], case.source, ctx);
-            Some((Val::Dec(d128_nextUp(x, Some(ctx))), exp_dec(), true))
+            Some((Val::Dec(d128_nextUp_ctxnull(x, Some(ctx))), exp_dec(), true))
         }
         "nextminus" => {
             let x = decode_operand(&case.operands[0], case.source, ctx);
-            Some((Val::Dec(d128_nextDown(x, Some(ctx))), exp_dec(), true))
+            Some((
+                Val::Dec(d128_nextDown_ctxnull(x, Some(ctx))),
+                exp_dec(),
+                true,
+            ))
         }
         // scaleB: operand 1 is an Int shift count, not a D128. Value-only.
         "scaleb" => {
             let x = decode_operand(&case.operands[0], case.source, ctx);
             let n = case.operands[1].parse::<i64>().unwrap_or(0);
-            Some((Val::Dec(d128_scaleB(x, n, Some(ctx))), exp_dec(), true))
+            Some((
+                Val::Dec(d128_scaleB_ctxnull(x, n, Some(ctx))),
+                exp_dec(),
+                true,
+            ))
         }
 
         // Round-to-integral (exact form) -> D128, flags checked.
@@ -459,7 +467,11 @@ fn dispatch(case: &Case, ctx: &Context) -> Option<(Val, Val, bool)> {
         "quantize" => {
             let x = decode_operand(&case.operands[0], case.source, ctx);
             let y = decode_operand(&case.operands[1], case.source, ctx);
-            Some((Val::Dec(d128_quantize(x, y, Some(ctx))), exp_dec(), false))
+            Some((
+                Val::Dec(d128_quantize_ctxnull(x, y, Some(ctx))),
+                exp_dec(),
+                false,
+            ))
         }
         "divideint" => {
             let x = decode_operand(&case.operands[0], case.source, ctx);
@@ -659,7 +671,7 @@ fn dispatch(case: &Case, ctx: &Context) -> Option<(Val, Val, bool)> {
         "quantexp" => {
             let x = decode_operand(&case.operands[0], case.source, ctx);
             Some((
-                Val::Int(d128_quantumInt(x, Some(ctx))),
+                Val::Int(d128_quantumInt_ctxnull(x, Some(ctx))),
                 int_expected(case),
                 false,
             ))
@@ -668,16 +680,16 @@ fn dispatch(case: &Case, ctx: &Context) -> Option<(Val, Val, bool)> {
             let x = decode_operand(&case.operands[0], case.source, ctx);
             Some((Val::Int(d128_ieeeClass(x)), int_expected(case), false))
         }
-        "to_int64_rnint" => int_conv(case, ctx, d128_toInt64TiesToEven),
-        "to_int64_rninta" => int_conv(case, ctx, d128_toInt64TiesToAway),
-        "to_int64_ceil" => int_conv(case, ctx, d128_toInt64TowardPositive),
-        "to_int64_floor" => int_conv(case, ctx, d128_toInt64TowardNegative),
-        "to_int64_int" => int_conv(case, ctx, d128_toInt64TowardZero),
-        "to_int64_xrnint" => int_conv(case, ctx, d128_toInt64TiesToEvenSignalInexact),
-        "to_int64_xrninta" => int_conv(case, ctx, d128_toInt64TiesToAwaySignalInexact),
-        "to_int64_xceil" => int_conv(case, ctx, d128_toInt64TowardPositiveSignalInexact),
-        "to_int64_xfloor" => int_conv(case, ctx, d128_toInt64TowardNegativeSignalInexact),
-        "to_int64_xint" => int_conv(case, ctx, d128_toInt64TowardZeroSignalInexact),
+        "to_int64_rnint" => int_conv(case, ctx, d128_toInt64TiesToEven_ctxnull),
+        "to_int64_rninta" => int_conv(case, ctx, d128_toInt64TiesToAway_ctxnull),
+        "to_int64_ceil" => int_conv(case, ctx, d128_toInt64TowardPositive_ctxnull),
+        "to_int64_floor" => int_conv(case, ctx, d128_toInt64TowardNegative_ctxnull),
+        "to_int64_int" => int_conv(case, ctx, d128_toInt64TowardZero_ctxnull),
+        "to_int64_xrnint" => int_conv(case, ctx, d128_toInt64TiesToEvenSignalInexact_ctxnull),
+        "to_int64_xrninta" => int_conv(case, ctx, d128_toInt64TiesToAwaySignalInexact_ctxnull),
+        "to_int64_xceil" => int_conv(case, ctx, d128_toInt64TowardPositiveSignalInexact_ctxnull),
+        "to_int64_xfloor" => int_conv(case, ctx, d128_toInt64TowardNegativeSignalInexact_ctxnull),
+        "to_int64_xint" => int_conv(case, ctx, d128_toInt64TowardZeroSignalInexact_ctxnull),
 
         // sameQuantum -> Bool, value-only.
         "samequantum" => {
@@ -993,7 +1005,8 @@ fn reconcile_fptest(
         // Trap-enabled overflow/underflow vector: un-wrap the 1985 trapped result
         // (scaleB by ∓bias) to recover our default value, assert it, skip flags.
         if let Some(delta) = trap_wrap_delta(case, obs, ctx) {
-            let unwrapped = d128_scaleB(exp, delta, Some(&Context::with_rounding(case.rounding)));
+            let unwrapped =
+                d128_scaleB_ctxnull(exp, delta, Some(&Context::with_rounding(case.rounding)));
             if d128_bitwiseEQ(unwrapped, obs) {
                 return (true, String::new());
             }

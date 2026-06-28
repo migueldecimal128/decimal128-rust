@@ -35,7 +35,7 @@ pub(crate) fn d128_pown_rnd_ctxnull(
         if n == 0 && d128_isQNAN(x) {
             return d128_fromInt(1);
         }
-        return ctxNanOperand1(ctxnull, x);
+        return ctxNanOperand1_ctxnull(ctxnull, x);
     }
     verify!("", d128_isINF(x));
     pownINF(x, n)
@@ -63,7 +63,7 @@ fn pownZER(x: D128, n: i64, ctxnull: Option<&Context>) -> D128 {
         return d128_zero(result_sign, d128_qExp(x) * p_clamp);
     }
     if n < 0 {
-        return ctxSignalDivByZero(ctxnull, result_sign);
+        return ctxSignalDivByZero_ctxnull(ctxnull, result_sign);
     }
     d128_fromInt(1)
 }
@@ -92,7 +92,7 @@ fn pownFNZ(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D128 
     // |x| == 10: an exact power of ten, carrying the preferred cohort exponent.
     if cmpMagFnzFnz(x, d128_fromInt(10)) == 0 {
         if n > 6144 {
-            return finalizeOverflow_ctx(negative, rounding, ctxnull);
+            return finalizeOverflow_ctxnull(negative, rounding, ctxnull);
         }
         if n < -6176 {
             return finalizeUnderflowFullySwamped(negative, rounding, ctxnull);
@@ -125,7 +125,7 @@ fn pownFNZ_powGE3(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -
     let result_sign = d128_signFlag(x) && (n & 1) != 0;
     let estimated_result_exp = d128_sciExp(x) * n;
     if estimated_result_exp > 6200 {
-        return finalizeOverflow_ctx(result_sign, rounding, ctxnull);
+        return finalizeOverflow_ctxnull(result_sign, rounding, ctxnull);
     }
     if estimated_result_exp < -6250 {
         return finalizeUnderflowFullySwamped(result_sign, rounding, ctxnull);
@@ -166,8 +166,8 @@ fn tenPowN(
     let coeff_exp = n - preferredQExp;
     if coeff_exp <= 0 || coeff_exp > 33 {
         // coefficient 1, qExp = n
-        return finalize_128_ctx(sign, n, U128(1), RESIDUE_EXACT, rounding, ctxnull);
+        return finalize_128_ctxnull(sign, n, U128(1), RESIDUE_EXACT, rounding, ctxnull);
     }
     let coeff = fromLoHi_128_64x64(pow10_128_dw0(coeff_exp), pow10_128_dw1(coeff_exp));
-    finalize_128_ctx(sign, preferredQExp, coeff, RESIDUE_EXACT, rounding, ctxnull)
+    finalize_128_ctxnull(sign, preferredQExp, coeff, RESIDUE_EXACT, rounding, ctxnull)
 }

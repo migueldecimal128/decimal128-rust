@@ -32,12 +32,12 @@ pub(crate) fn d128_compound_rnd_ctxnull(
         if n == 0 && d128_isQNAN(x) {
             return d128_fromInt(1);
         }
-        return ctxNanOperand1(ctxnull, x);
+        return ctxNanOperand1_ctxnull(ctxnull, x);
     }
     verify!("", d128_isINF(x));
     if d128_signFlag(x) {
         // -∞ is below -1 → invalid (even for n == 0).
-        return ctxSignalInvalidOperation(ctxnull, InvalidCause::COMPOUND_X_LT_NEG_ONE);
+        return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::COMPOUND_X_LT_NEG_ONE);
     }
     if n > 0 {
         return D128_POS_INFINITY; // (1 + ∞)^(n>0) = +∞
@@ -52,7 +52,7 @@ fn compoundFNZ(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D
     // t = 1 + x.
     let t = d128_add_rnd_ctxnull(d128_fromInt(1), x, rounding, ctxnull);
     if d128_signFlag(t) && !d128_isZER(t) {
-        return ctxSignalInvalidOperation(ctxnull, InvalidCause::COMPOUND_X_LT_NEG_ONE); // x < -1
+        return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::COMPOUND_X_LT_NEG_ONE); // x < -1
     }
     if n == 0 {
         return d128_fromInt(1);
@@ -60,7 +60,7 @@ fn compoundFNZ(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D
     if d128_isZER(t) {
         // x = -1 exactly.
         if n < 0 {
-            return ctxSignalDivByZero(ctxnull, false); // +∞
+            return ctxSignalDivByZero_ctxnull(ctxnull, false); // +∞
         }
         // n > 0 → +0 with the preferred exponent ⌊n·min(0, Q(x))⌋.
         let n_capped = n.min(10_000); // keep the product inside range

@@ -15,38 +15,47 @@ fn p(s: &str) -> D128 {
 #[test]
 fn convert_to_int64() {
     // towardZero truncates toward zero.
-    assert_eq!(d128_toInt64TowardZero(p("3.9"), None), 3);
-    assert_eq!(d128_toInt64TowardZero(p("-3.9"), None), -3);
-    assert_eq!(d128_toInt64TowardZero(p("100"), None), 100);
-    assert_eq!(d128_toInt64TowardZero(p("0"), None), 0);
-    assert_eq!(d128_toInt64TowardZero(p("12E2"), None), 1200);
+    assert_eq!(d128_toInt64TowardZero_ctxnull(p("3.9"), None), 3);
+    assert_eq!(d128_toInt64TowardZero_ctxnull(p("-3.9"), None), -3);
+    assert_eq!(d128_toInt64TowardZero_ctxnull(p("100"), None), 100);
+    assert_eq!(d128_toInt64TowardZero_ctxnull(p("0"), None), 0);
+    assert_eq!(d128_toInt64TowardZero_ctxnull(p("12E2"), None), 1200);
 
     // tiesToEven rounds halves to the even neighbour.
-    assert_eq!(d128_toInt64TiesToEven(p("2.5"), None), 2);
-    assert_eq!(d128_toInt64TiesToEven(p("3.5"), None), 4);
-    assert_eq!(d128_toInt64TiesToEven(p("-2.5"), None), -2);
+    assert_eq!(d128_toInt64TiesToEven_ctxnull(p("2.5"), None), 2);
+    assert_eq!(d128_toInt64TiesToEven_ctxnull(p("3.5"), None), 4);
+    assert_eq!(d128_toInt64TiesToEven_ctxnull(p("-2.5"), None), -2);
 
     // directed roundings.
-    assert_eq!(d128_toInt64TowardPositive(p("1.1"), None), 2);
-    assert_eq!(d128_toInt64TowardNegative(p("1.9"), None), 1);
-    assert_eq!(d128_toInt64TiesToAway(p("2.5"), None), 3);
+    assert_eq!(d128_toInt64TowardPositive_ctxnull(p("1.1"), None), 2);
+    assert_eq!(d128_toInt64TowardNegative_ctxnull(p("1.9"), None), 1);
+    assert_eq!(d128_toInt64TiesToAway_ctxnull(p("2.5"), None), 3);
 
     // Out-of-range / non-finite -> i64::MIN sentinel + invalid flag.
     let ctx = Context::new();
-    assert_eq!(d128_toInt64TowardZero(p("1E40"), Some(&ctx)), i64::MIN);
+    assert_eq!(
+        d128_toInt64TowardZero_ctxnull(p("1E40"), Some(&ctx)),
+        i64::MIN
+    );
     assert!(ctx.isSet(Exception754::INVALID_OPERATION));
-    assert_eq!(d128_toInt64TowardZero(p("NaN"), None), i64::MIN);
-    assert_eq!(d128_toInt64TowardZero(p("Infinity"), None), i64::MIN);
+    assert_eq!(d128_toInt64TowardZero_ctxnull(p("NaN"), None), i64::MIN);
+    assert_eq!(
+        d128_toInt64TowardZero_ctxnull(p("Infinity"), None),
+        i64::MIN
+    );
 
     // SignalInexact form raises inexact when digits are discarded.
     let ctx2 = Context::new();
     assert_eq!(
-        d128_toInt64TowardZeroSignalInexact(p("3.9"), Some(&ctx2)),
+        d128_toInt64TowardZeroSignalInexact_ctxnull(p("3.9"), Some(&ctx2)),
         3
     );
     assert!(ctx2.isSet(Exception754::INEXACT));
     let ctx3 = Context::new();
-    assert_eq!(d128_toInt64TowardZeroSignalInexact(p("4"), Some(&ctx3)), 4);
+    assert_eq!(
+        d128_toInt64TowardZeroSignalInexact_ctxnull(p("4"), Some(&ctx3)),
+        4
+    );
     assert!(!ctx3.isSet(Exception754::INEXACT));
 }
 
@@ -126,30 +135,33 @@ fn total_order_mag() {
 
 #[test]
 fn quantum_int() {
-    assert_eq!(d128_quantumInt(p("1.00"), None), -2);
-    assert_eq!(d128_quantumInt(p("1E5"), None), 5);
+    assert_eq!(d128_quantumInt_ctxnull(p("1.00"), None), -2);
+    assert_eq!(d128_quantumInt_ctxnull(p("1E5"), None), 5);
     let ctx = Context::new();
-    assert_eq!(d128_quantumInt(p("Infinity"), Some(&ctx)), i64::MIN);
+    assert_eq!(d128_quantumInt_ctxnull(p("Infinity"), Some(&ctx)), i64::MIN);
     assert!(ctx.isSet(Exception754::INVALID_OPERATION));
 }
 
 #[test]
 fn next_up_down_edges() {
     // Across signed zero and infinities.
-    assert!(d128_isNAN(d128_nextUp(p("NaN"), None)));
+    assert!(d128_isNAN(d128_nextUp_ctxnull(p("NaN"), None)));
     assert!(d128_bitwiseEQ(
-        d128_nextUp(p("Infinity"), None),
+        d128_nextUp_ctxnull(p("Infinity"), None),
         p("Infinity")
     ));
     assert!(d128_bitwiseEQ(
-        d128_nextDown(p("-Infinity"), None),
+        d128_nextDown_ctxnull(p("-Infinity"), None),
         p("-Infinity")
     ));
     // nextUp then nextDown returns to the original value (in a possibly
     // different cohort, since nextUp promotes to full precision) — numeric, not
     // bitwise, equality.
     let x = p("1");
-    assert!(d128_isEqual(d128_nextDown(d128_nextUp(x, None), None), x));
+    assert!(d128_isEqual(
+        d128_nextDown_ctxnull(d128_nextUp_ctxnull(x, None), None),
+        x
+    ));
 }
 
 #[test]

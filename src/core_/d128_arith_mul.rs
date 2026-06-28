@@ -29,11 +29,11 @@ pub(crate) fn d128_multiply_rnd_ctxnull(
         return mulFnzFnz_rnd_ctxnull(x, y, rounding, ctxnull);
     }
     if d128_isNAN(x) || d128_isNAN(y) {
-        return ctxNanOperand2(ctxnull, x, y);
+        return ctxNanOperand2_ctxnull(ctxnull, x, y);
     }
     verify!("", d128_isINF(x) || d128_isINF(y));
     if (d128_isINF(x) && d128_isZER(y)) || (d128_isINF(y) && d128_isZER(x)) {
-        return ctxSignalInvalidOperation(ctxnull, InvalidCause::MUL_ZERO_BY_INFINITY);
+        return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::MUL_ZERO_BY_INFINITY);
     }
     d128_infinity(prod_sign_flag)
 }
@@ -89,7 +89,7 @@ fn mulFnzFnz_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: Option<&Con
     let prod = mul_256_128x128(x.ubdLo64, d128_hi49(x), y.ubdLo64, d128_hi49(y));
     let prod_sign = d128_signFlag(x) != d128_signFlag(y);
     let prod_q_exp = d128_qExp(x).wrapping_add(d128_qExp(y));
-    finalize_256_ctx(
+    finalize_256_ctxnull(
         prod_sign,
         prod_q_exp,
         prod,

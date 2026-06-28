@@ -7,15 +7,15 @@
 use super::*;
 use crate::primitive::*;
 
-pub(crate) fn d128_nextUp(x: D128, ctxnull: Option<&Context>) -> D128 {
-    nextUpOrDown(x, true, ctxnull)
+pub(crate) fn d128_nextUp_ctxnull(x: D128, ctxnull: Option<&Context>) -> D128 {
+    nextUpOrDown_ctxnull(x, true, ctxnull)
 }
 
-pub(crate) fn d128_nextDown(x: D128, ctxnull: Option<&Context>) -> D128 {
-    nextUpOrDown(x, false, ctxnull)
+pub(crate) fn d128_nextDown_ctxnull(x: D128, ctxnull: Option<&Context>) -> D128 {
+    nextUpOrDown_ctxnull(x, false, ctxnull)
 }
 
-fn nextUpOrDown(x: D128, isUp: bool, ctxnull: Option<&Context>) -> D128 {
+fn nextUpOrDown_ctxnull(x: D128, isUp: bool, ctxnull: Option<&Context>) -> D128 {
     let sign_x = d128_signFlag(x);
     if d128_isFIN(x) {
         if d128_isZER(x) {
@@ -40,7 +40,7 @@ fn nextUpOrDown(x: D128, isUp: bool, ctxnull: Option<&Context>) -> D128 {
     if d128_isQNAN(x) {
         return x;
     }
-    ctxSignalSNanOperandFound(ctxnull, x)
+    ctxSignalSNanOperandFound_ctxnull(ctxnull, x)
 }
 
 /// Walk one ulp away from zero (increase magnitude).

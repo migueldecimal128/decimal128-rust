@@ -43,10 +43,10 @@ fn logDispatch(x: D128, isLog10: bool, rounding: Round, ctxnull: Option<&Context
     if d128_isFIN(x) {
         if d128_isZER(x) {
             // log(±0) = −∞, signalling division-by-zero.
-            return ctxSignalDivByZero(ctxnull, true);
+            return ctxSignalDivByZero_ctxnull(ctxnull, true);
         }
         if d128_signFlag(x) {
-            return ctxSignalInvalidOperation(ctxnull, InvalidCause::LOG_OF_NEG_NUMBER);
+            return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::LOG_OF_NEG_NUMBER);
         }
         if isLog10 && isExactPowerOf10(x) {
             // log10(10^n) = n exactly — no rounding, no inexact flag.
@@ -55,11 +55,11 @@ fn logDispatch(x: D128, isLog10: bool, rounding: Round, ctxnull: Option<&Context
         return logImplFNZ(x, isLog10, rounding, ctxnull);
     }
     if d128_isNAN(x) {
-        return ctxNanOperand1(ctxnull, x);
+        return ctxNanOperand1_ctxnull(ctxnull, x);
     }
     verify!("", d128_isINF(x));
     if d128_signFlag(x) {
-        return ctxSignalInvalidOperation(ctxnull, InvalidCause::LOG_OF_NEG_NUMBER);
+        return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::LOG_OF_NEG_NUMBER);
     }
     D128_POS_INFINITY // log(+∞) = +∞
 }
@@ -70,7 +70,7 @@ fn logImplFNZ(x: D128, isLog10: bool, rounding: Round, ctxnull: Option<&Context>
     let xd = D38::from_sign_qexp(false, d128_qExp(x), x.ubdLo64, d128_hi49(x));
     let r = logMagnitudeD38(xd, isLog10);
 
-    let result = finalize_128_ctx(
+    let result = finalize_128_ctxnull(
         d38_signFlag(r),
         d38_qExp(r),
         d38_u128(r),
@@ -87,7 +87,7 @@ fn logImplFNZ(x: D128, isLog10: bool, rounding: Round, ctxnull: Option<&Context>
         return result;
     }
     if let Some(ctx) = ctxnull {
-        return ctxSignalInexact(ctx, result);
+        return ctxSignalInexact_ctxnull(ctx, result);
     }
     result
 }

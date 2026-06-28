@@ -2,7 +2,7 @@
 // finite coefficient, raising qExp correspondingly. The numeric value is
 // unchanged; only the cohort representation differs.
 
-use super::context::{Context, ctxNanOperand1};
+use super::context::{Context, ctxNanOperand1_ctxnull};
 use super::d128::{
     D128, d128_hi49, d128_isINF, d128_isNAN, d128_isZER, d128_qExp, d128_signFlag, d128_zero,
     decimalFNZ_64x64,
@@ -19,7 +19,7 @@ pub(crate) fn d128_stripTrailingZeros_ctx(x: D128, maxToStrip: i64, ctx: &Contex
 
 fn stripTrailingZerosImpl(x: D128, maxToStrip: i64, _ctxnull: Option<&Context>) -> D128 {
     if d128_isNAN(x) {
-        return ctxNanOperand1(None, x);
+        return ctxNanOperand1_ctxnull(None, x);
     }
     if d128_isINF(x) {
         return x;

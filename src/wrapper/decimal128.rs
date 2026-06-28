@@ -13,16 +13,17 @@ use super::{DecimalContext, IeeeClass, Rounding};
 use crate::core_::{
     CMP754_EQ, CMP754_GT, CMP754_LT, D128, D128_POS_INFINITY, D128_QNAN0, D128_SNAN0, D128_ZERO,
     d128_add_tte, d128_compare, d128_copySign, d128_divide_tte, d128_divideInteger, d128_fma_tte,
-    d128_fromInt, d128_fromUInt, d128_isEqual, d128_logB, d128_multiply_tte, d128_negate,
-    d128_nextDown, d128_nextUp, d128_quantize, d128_remainderNear, d128_remainderTrunc,
-    d128_roundToIntegralTiesToEven, d128_scaleB, d128_stripTrailingZeros, d128_subtract_tte,
+    d128_fromInt, d128_fromUInt, d128_isEqual, d128_logB_ctxnull, d128_multiply_tte, d128_negate,
+    d128_nextDown_ctxnull, d128_nextUp_ctxnull, d128_quantize_ctxnull, d128_remainderNear,
+    d128_remainderTrunc, d128_roundToIntegralTiesToEven, d128_scaleB_ctxnull,
+    d128_stripTrailingZeros, d128_subtract_tte,
 };
 use crate::core_::{
     d128_abs, d128_ieeeClass, d128_isCanonical, d128_isFinite, d128_isINF, d128_isNAN,
     d128_isNormal, d128_isSNAN, d128_isSameQuantum, d128_isSubnormal, d128_isZER, d128_maximum,
     d128_maximumMagnitude, d128_maximumMagnitudeNumber, d128_maximumNumber, d128_minimum,
-    d128_minimumMagnitude, d128_minimumMagnitudeNumber, d128_minimumNumber, d128_quantumInt,
-    d128_signFlag, d128_toInt64TowardZero,
+    d128_minimumMagnitude, d128_minimumMagnitudeNumber, d128_minimumNumber,
+    d128_quantumInt_ctxnull, d128_signFlag, d128_toInt64TowardZero_ctxnull,
 };
 use crate::core_::{d128_parse, d128_parseOrNaN, decimalFNZ_128};
 use crate::primitive::{U128, isLt_pow10_34_bool_128};
@@ -247,26 +248,26 @@ impl Decimal128 {
 
     /// The adjusted (scientific) exponent, as a `Decimal128`.
     pub fn log_b(self) -> Decimal128 {
-        Decimal128::from_core(d128_logB(self.core, None))
+        Decimal128::from_core(d128_logB_ctxnull(self.core, None))
     }
 
     /// `self × 10^n`.
     pub fn scaled_by_power_of_10(self, n: i64) -> Decimal128 {
-        Decimal128::from_core(d128_scaleB(self.core, n, None))
+        Decimal128::from_core(d128_scaleB_ctxnull(self.core, n, None))
     }
 
     /// `self` rescaled to the quantum (exponent) of `other`.
     pub fn quantized_to(self, other: Decimal128) -> Decimal128 {
-        Decimal128::from_core(d128_quantize(self.core, other.core, None))
+        Decimal128::from_core(d128_quantize_ctxnull(self.core, other.core, None))
     }
 
     /// The smallest representable value greater than `self` (IEEE `nextUp`).
     pub fn next_up(self) -> Decimal128 {
-        Decimal128::from_core(d128_nextUp(self.core, None))
+        Decimal128::from_core(d128_nextUp_ctxnull(self.core, None))
     }
     /// The largest representable value smaller than `self` (IEEE `nextDown`).
     pub fn next_down(self) -> Decimal128 {
-        Decimal128::from_core(d128_nextDown(self.core, None))
+        Decimal128::from_core(d128_nextDown_ctxnull(self.core, None))
     }
 
     /// `self` with trailing zeros removed (value-preserving; exact).
@@ -344,7 +345,7 @@ impl Decimal128 {
     /// tracking. NaN/∞ return `i64::MIN`; use
     /// [`DecimalContext::quantum_exponent`] to capture `invalidOperation`.
     pub fn quantum_exponent(self) -> i64 {
-        d128_quantumInt(self.core, None)
+        d128_quantumInt_ctxnull(self.core, None)
     }
 }
 
@@ -357,7 +358,7 @@ impl Decimal128 {
     /// tracking. For a different direction use [`Rounding::to_int64`]; for flag
     /// tracking use [`DecimalContext::to_int64`].
     pub fn to_int64(self) -> i64 {
-        d128_toInt64TowardZero(self.core, None)
+        d128_toInt64TowardZero_ctxnull(self.core, None)
     }
 }
 

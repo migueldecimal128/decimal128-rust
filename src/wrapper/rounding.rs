@@ -8,11 +8,11 @@ use crate::core_::{
     d128_add_rnd, d128_divide_rnd, d128_multiply_rnd, d128_roundToIntegralTiesToAway,
     d128_roundToIntegralTiesToEven, d128_roundToIntegralTowardNegative,
     d128_roundToIntegralTowardPositive, d128_roundToIntegralTowardZero, d128_subtract_rnd,
-    d128_toInt64TiesToAway, d128_toInt64TiesToAwaySignalInexact, d128_toInt64TiesToEven,
-    d128_toInt64TiesToEvenSignalInexact, d128_toInt64TowardNegative,
-    d128_toInt64TowardNegativeSignalInexact, d128_toInt64TowardPositive,
-    d128_toInt64TowardPositiveSignalInexact, d128_toInt64TowardZero,
-    d128_toInt64TowardZeroSignalInexact,
+    d128_toInt64TiesToAway_ctxnull, d128_toInt64TiesToAwaySignalInexact_ctxnull,
+    d128_toInt64TiesToEven_ctxnull, d128_toInt64TiesToEvenSignalInexact_ctxnull,
+    d128_toInt64TowardNegative_ctxnull, d128_toInt64TowardNegativeSignalInexact_ctxnull,
+    d128_toInt64TowardPositive_ctxnull, d128_toInt64TowardPositiveSignalInexact_ctxnull,
+    d128_toInt64TowardZero_ctxnull, d128_toInt64TowardZeroSignalInexact_ctxnull,
 };
 
 /// IEEE 754-2019 rounding direction. The discriminants mirror the engine's
@@ -98,11 +98,11 @@ impl Rounding {
     /// sentinel.
     pub fn to_int64(self, x: Decimal128) -> i64 {
         match self {
-            Rounding::ToNearestOrEven => d128_toInt64TiesToEven(x.core(), None),
-            Rounding::ToNearestOrAwayFromZero => d128_toInt64TiesToAway(x.core(), None),
-            Rounding::TowardZero => d128_toInt64TowardZero(x.core(), None),
-            Rounding::TowardPositive => d128_toInt64TowardPositive(x.core(), None),
-            Rounding::TowardNegative => d128_toInt64TowardNegative(x.core(), None),
+            Rounding::ToNearestOrEven => d128_toInt64TiesToEven_ctxnull(x.core(), None),
+            Rounding::ToNearestOrAwayFromZero => d128_toInt64TiesToAway_ctxnull(x.core(), None),
+            Rounding::TowardZero => d128_toInt64TowardZero_ctxnull(x.core(), None),
+            Rounding::TowardPositive => d128_toInt64TowardPositive_ctxnull(x.core(), None),
+            Rounding::TowardNegative => d128_toInt64TowardNegative_ctxnull(x.core(), None),
         }
     }
 
@@ -112,13 +112,19 @@ impl Rounding {
     /// [`DecimalContext::to_int64_signaling_inexact`] to capture it.
     pub fn to_int64_signaling_inexact(self, x: Decimal128) -> i64 {
         match self {
-            Rounding::ToNearestOrEven => d128_toInt64TiesToEvenSignalInexact(x.core(), None),
-            Rounding::ToNearestOrAwayFromZero => {
-                d128_toInt64TiesToAwaySignalInexact(x.core(), None)
+            Rounding::ToNearestOrEven => {
+                d128_toInt64TiesToEvenSignalInexact_ctxnull(x.core(), None)
             }
-            Rounding::TowardZero => d128_toInt64TowardZeroSignalInexact(x.core(), None),
-            Rounding::TowardPositive => d128_toInt64TowardPositiveSignalInexact(x.core(), None),
-            Rounding::TowardNegative => d128_toInt64TowardNegativeSignalInexact(x.core(), None),
+            Rounding::ToNearestOrAwayFromZero => {
+                d128_toInt64TiesToAwaySignalInexact_ctxnull(x.core(), None)
+            }
+            Rounding::TowardZero => d128_toInt64TowardZeroSignalInexact_ctxnull(x.core(), None),
+            Rounding::TowardPositive => {
+                d128_toInt64TowardPositiveSignalInexact_ctxnull(x.core(), None)
+            }
+            Rounding::TowardNegative => {
+                d128_toInt64TowardNegativeSignalInexact_ctxnull(x.core(), None)
+            }
         }
     }
 }

@@ -25,7 +25,7 @@ pub(crate) fn d128_fma_rnd_ctxnull(
         let product = D128::from_sign_qexp_coeff(prod_sign_flag, prod_q_exp, U128(prod.lo()));
         return d128_add_rnd_ctxnull(product, a, rounding, ctxnull);
     }
-    fmaSlow_rnd_ctx(x, y, a, U128(prod.hi()), U128(prod.lo()), rounding, ctxnull)
+    fmaSlow_rnd_ctxnull(x, y, a, U128(prod.hi()), U128(prod.lo()), rounding, ctxnull)
 }
 
 pub(crate) fn d128_fma_tte(x: D128, y: D128, a: D128) -> D128 {
@@ -39,7 +39,7 @@ pub(crate) fn d128_fma_ctx(x: D128, y: D128, a: D128, ctx: &Context) -> D128 {
 }
 
 #[inline(never)]
-fn fmaSlow_rnd_ctx(
+fn fmaSlow_rnd_ctxnull(
     x: D128,
     y: D128,
     a: D128,
@@ -49,17 +49,17 @@ fn fmaSlow_rnd_ctx(
     ctxnull: Option<&Context>,
 ) -> D128 {
     if d128_isNAN(x) || d128_isNAN(y) || d128_isNAN(a) {
-        return fmaNanOperand_ctx(x, y, a, ctxnull);
+        return fmaNanOperand_ctxnull(x, y, a, ctxnull);
     }
 
     if d128_isINF(a) {
         if (d128_isZER(x) && d128_isINF(y)) || (d128_isINF(x) && d128_isZER(y)) {
-            return ctxSignalInvalidOperation(ctxnull, InvalidCause::MUL_ZERO_BY_INFINITY);
+            return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::MUL_ZERO_BY_INFINITY);
         }
         if d128_isINF(x) || d128_isINF(y) {
             let prod_sign = d128_signFlag(x) != d128_signFlag(y);
             if prod_sign != d128_signFlag(a) {
-                return ctxSignalInvalidOperation(
+                return ctxSignalInvalidOperation_ctxnull(
                     ctxnull,
                     InvalidCause::MAGNITUDE_SUBTRACTION_OF_INFINITIES,
                 );
@@ -70,10 +70,10 @@ fn fmaSlow_rnd_ctx(
 
     // a is FIN past this point.
     if (d128_isZER(x) && d128_isINF(y)) || (d128_isINF(x) && d128_isZER(y)) {
-        return ctxSignalInvalidOperation(ctxnull, InvalidCause::MUL_ZERO_BY_INFINITY);
+        return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::MUL_ZERO_BY_INFINITY);
     }
     if d128_isZER(x) || d128_isZER(y) {
-        return fmaZeroProd_ctx(x, y, a, rounding, ctxnull);
+        return fmaZeroProd_ctxnull(x, y, a, rounding, ctxnull);
     }
     if d128_isINF(x) || d128_isINF(y) {
         let prod_sign = d128_signFlag(x) != d128_signFlag(y);
@@ -85,12 +85,12 @@ fn fmaSlow_rnd_ctx(
     let prod_q = d128_qExp(x).wrapping_add(d128_qExp(y));
 
     if d128_isZER(a) {
-        return fmaFnzFnzZer_ctx(prod_sign, prod_q, prodHi, prodLo, a, rounding, ctxnull);
+        return fmaFnzFnzZer_ctxnull(prod_sign, prod_q, prodHi, prodLo, a, rounding, ctxnull);
     }
 
     let prod_u256 = U256::from_hi_lo(prodHi.0, prodLo.0);
     let zero_sign = rounding == Round::TOWARD_NEGATIVE;
-    addWideAndFinalize_rnd_ctx(
+    addWideAndFinalize_rnd_ctxnull(
         prod_sign,
         prod_q,
         prod_u256,
@@ -104,7 +104,7 @@ fn fmaSlow_rnd_ctx(
 }
 
 #[inline(never)]
-fn fmaNanOperand_ctx(x: D128, y: D128, a: D128, ctxnull: Option<&Context>) -> D128 {
+fn fmaNanOperand_ctxnull(x: D128, y: D128, a: D128, ctxnull: Option<&Context>) -> D128 {
     let has_snan = d128_isSNAN(x) || d128_isSNAN(y) || d128_isSNAN(a);
 
     let picked_nan: D128 = if has_snan {
@@ -141,7 +141,13 @@ fn fmaNanOperand_ctx(x: D128, y: D128, a: D128, ctxnull: Option<&Context>) -> D1
 }
 
 #[inline(never)]
-fn fmaZeroProd_ctx(x: D128, y: D128, a: D128, rounding: Round, _ctxnull: Option<&Context>) -> D128 {
+fn fmaZeroProd_ctxnull(
+    x: D128,
+    y: D128,
+    a: D128,
+    rounding: Round,
+    _ctxnull: Option<&Context>,
+) -> D128 {
     let prod_sign = d128_signFlag(x) != d128_signFlag(y);
     let prod_q = d128_qExp(x).wrapping_add(d128_qExp(y));
 
@@ -166,7 +172,7 @@ fn fmaInfProdCtx(infSign: bool, _a: D128) -> D128 {
 }
 
 #[inline(never)]
-fn fmaFnzFnzZer_ctx(
+fn fmaFnzFnzZer_ctxnull(
     prodSign: bool,
     prodQ: i64,
     prodHi: U128,
@@ -177,14 +183,14 @@ fn fmaFnzFnzZer_ctx(
 ) -> D128 {
     let prod_u256 = U256::from_hi_lo(prodHi.0, prodLo.0);
     let product_d128 =
-        finalize_256_ctx(prodSign, prodQ, prod_u256, RESIDUE_EXACT, rounding, ctxnull);
+        finalize_256_ctxnull(prodSign, prodQ, prod_u256, RESIDUE_EXACT, rounding, ctxnull);
     if d128_isFIN(product_d128) && !d128_isZER(product_d128) {
         return preferMinimumQExp_exact(product_d128, d128_qExp(a));
     }
     product_d128
 }
 
-fn addWideAndFinalize_rnd_ctx(
+fn addWideAndFinalize_rnd_ctxnull(
     prodSign: bool,
     prodQ: i64,
     prodCoeff: U256,
@@ -218,16 +224,18 @@ fn addWideAndFinalize_rnd_ctx(
     }
 
     if m_sign == n_sign {
-        addWideAndFinalizeLikeSign_rnd_ctx(m_sign, m_q, m_coeff, n_q, n_coeff, rounding, ctxnull)
+        addWideAndFinalizeLikeSign_rnd_ctxnull(
+            m_sign, m_q, m_coeff, n_q, n_coeff, rounding, ctxnull,
+        )
     } else {
-        addWideAndFinalizeUnlikeSign_rnd_ctx(
+        addWideAndFinalizeUnlikeSign_rnd_ctxnull(
             m_sign, m_q, m_coeff, n_sign, n_q, n_coeff, zeroSign, rounding, ctxnull,
         )
     }
 }
 
 #[inline(always)]
-fn addWideAndFinalizeLikeSign_rnd_ctx(
+fn addWideAndFinalizeLikeSign_rnd_ctxnull(
     sign: bool,
     mQ: i64,
     mCoeff: U256,
@@ -264,11 +272,11 @@ fn addWideAndFinalizeLikeSign_rnd_ctx(
         n_aligned.dw2,
         n_aligned.dw3,
     );
-    finalize_256_ctx(sign, q_align, coeff_sum, qr.residue, rounding, ctxnull)
+    finalize_256_ctxnull(sign, q_align, coeff_sum, qr.residue, rounding, ctxnull)
 }
 
 #[inline(always)]
-fn addWideAndFinalizeUnlikeSign_rnd_ctx(
+fn addWideAndFinalizeUnlikeSign_rnd_ctxnull(
     mSign: bool,
     mQ: i64,
     mCoeff: U256,
@@ -319,16 +327,16 @@ fn addWideAndFinalizeUnlikeSign_rnd_ctx(
     }
     if swap {
         // |n| > |m|. Result takes n's sign; m exact, no inversion.
-        return finalize_256_ctx(nSign, q_align, diff, residue, rounding, ctxnull);
+        return finalize_256_ctxnull(nSign, q_align, diff, residue, rounding, ctxnull);
     }
     if residue == RESIDUE_EXACT {
-        return finalize_256_ctx(mSign, q_align, diff, RESIDUE_EXACT, rounding, ctxnull);
+        return finalize_256_ctxnull(mSign, q_align, diff, RESIDUE_EXACT, rounding, ctxnull);
     }
     let one = U256::one();
     let dec = sub_256_256x256(
         diff.dw0, diff.dw1, diff.dw2, diff.dw3, one.dw0, one.dw1, one.dw2, one.dw3,
     );
-    finalize_256_ctx(
+    finalize_256_ctxnull(
         mSign,
         q_align,
         dec,

@@ -22,7 +22,7 @@ pub(crate) fn d128_rootn_rnd_ctxnull(
     ctxnull: Option<&Context>,
 ) -> D128 {
     if n == 0 {
-        return ctxSignalInvalidOperation(ctxnull, InvalidCause::ROOTN_BAD_ARGS);
+        return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::ROOTN_BAD_ARGS);
     }
     let x_sign = d128_signFlag(x);
     let n_is_odd = (n & 1) != 0;
@@ -33,18 +33,18 @@ pub(crate) fn d128_rootn_rnd_ctxnull(
             // only for odd n.
             let result_sign = n_is_odd && x_sign;
             if n < 0 {
-                return ctxSignalDivByZero(ctxnull, result_sign);
+                return ctxSignalDivByZero_ctxnull(ctxnull, result_sign);
             }
             return d128_zero(result_sign, 0);
         }
         // Finite non-zero.
         if x_sign && !n_is_odd {
-            return ctxSignalInvalidOperation(ctxnull, InvalidCause::ROOTN_BAD_ARGS); // even root of a negative
+            return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::ROOTN_BAD_ARGS); // even root of a negative
         }
         return rootnFNZ(x, n, rounding, ctxnull);
     }
     if d128_isNAN(x) {
-        return ctxNanOperand1(ctxnull, x);
+        return ctxNanOperand1_ctxnull(ctxnull, x);
     }
     verify!("", d128_isINF(x));
     // x = ±∞.
@@ -56,7 +56,7 @@ pub(crate) fn d128_rootn_rnd_ctxnull(
         }; // -∞, odd n
     }
     if x_sign {
-        return ctxSignalInvalidOperation(ctxnull, InvalidCause::ROOTN_BAD_ARGS); // -∞, even n
+        return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::ROOTN_BAD_ARGS); // -∞, even n
     }
     if n < 0 {
         d128_zero(false, 0)

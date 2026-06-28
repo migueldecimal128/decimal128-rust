@@ -27,19 +27,19 @@ pub(crate) fn d128_divide_rnd_ctxnull(
             return divFnzFnz_rnd_ctx(x, y, result_sign, rounding, ctxnull);
         }
         if d128_isZER(x) && d128_isZER(y) {
-            return ctxSignalInvalidOperation(ctxnull, InvalidCause::DIV_ZERO_BY_ZERO);
+            return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::DIV_ZERO_BY_ZERO);
         }
         if d128_isZER(x) {
             return d128_zero(result_sign, d128_qExp(x) - d128_qExp(y));
         }
-        return ctxSignalDivByZero(ctxnull, result_sign);
+        return ctxSignalDivByZero_ctxnull(ctxnull, result_sign);
     }
     if d128_isNAN(x) || d128_isNAN(y) {
-        return ctxNanOperand2(ctxnull, x, y);
+        return ctxNanOperand2_ctxnull(ctxnull, x, y);
     }
     verify!("", d128_isINF(x) || d128_isINF(y));
     if d128_isINF(x) && d128_isINF(y) {
-        return ctxSignalInvalidOperation(ctxnull, InvalidCause::DIV_INF_BY_INF);
+        return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::DIV_INF_BY_INF);
     }
     if d128_isINF(y) {
         return d128_zero(result_sign, -6176);
@@ -113,7 +113,7 @@ fn divFnzFnz_rnd_ctx(
         q_z += ss.stripCount;
     }
 
-    finalize_128_ctx(resultSign, q_z, coefficient, residue, rounding, ctxnull)
+    finalize_128_ctxnull(resultSign, q_z, coefficient, residue, rounding, ctxnull)
 }
 
 // PT fast path: divide by a power of ten (value 10^(m + qExp(y))).
@@ -137,7 +137,7 @@ fn divPow10Divisor_rnd_ctx(
         coefficient = ss.stripped128();
         q_z += ss.stripCount;
     }
-    finalize_128_ctx(
+    finalize_128_ctxnull(
         resultSign,
         q_z,
         coefficient,
@@ -171,7 +171,7 @@ fn divQuotientFirstFinish_rnd_ctx(
 ) -> D128 {
     // Exact: qI is already at the preferred exponent -- no strip, no fraction.
     if qr.remDw0 == 0 {
-        return finalize_128_ctx(
+        return finalize_128_ctxnull(
             resultSign,
             q_preferred,
             fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1),
@@ -187,7 +187,7 @@ fn divQuotientFirstFinish_rnd_ctx(
         // qI fills all 34 digits (cy is a single digit), so R0 < cy <= 9 -- within the
         // 64-bit residue classifier's range. The integer remainder is the whole residue.
         let residue = residueFromRemainderDivisor_64(qr.remDw0, cy);
-        return finalize_128_ctx(
+        return finalize_128_ctxnull(
             resultSign,
             q_preferred,
             fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1),
@@ -212,7 +212,7 @@ fn divQuotientFirstFinish_rnd_ctx(
         coefficient = ss.stripped128();
         q_z += ss.stripCount;
     }
-    finalize_128_ctx(
+    finalize_128_ctxnull(
         resultSign,
         q_z,
         coefficient,
@@ -241,22 +241,22 @@ pub(crate) fn d128_divideInteger_ctxnull(x: D128, y: D128, ctxnull: Option<&Cont
         }
         let result_sign = d128_signFlag(x) != d128_signFlag(y);
         if d128_isZER(x) && d128_isZER(y) {
-            return ctxSignalInvalidOperation(ctxnull, InvalidCause::DIV_ZERO_BY_ZERO);
+            return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::DIV_ZERO_BY_ZERO);
         }
         if d128_isZER(x) {
             // 0 / y -> 0 (qExp = 0, the canonical integer form).
             return d128_zero(result_sign, 0);
         }
         // x is FNZ, y is ZER -> signed infinity.
-        return ctxSignalDivByZero(ctxnull, result_sign);
+        return ctxSignalDivByZero_ctxnull(ctxnull, result_sign);
     }
     if d128_isNAN(x) || d128_isNAN(y) {
-        return ctxNanOperand2(ctxnull, x, y);
+        return ctxNanOperand2_ctxnull(ctxnull, x, y);
     }
     let result_sign = d128_signFlag(x) != d128_signFlag(y);
     verify!("", d128_isINF(x) || d128_isINF(y));
     if d128_isINF(x) && d128_isINF(y) {
-        return ctxSignalInvalidOperation(ctxnull, InvalidCause::DIV_INF_BY_INF);
+        return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::DIV_INF_BY_INF);
     }
     if d128_isINF(x) {
         return d128_infinity(result_sign);
@@ -270,7 +270,7 @@ fn divIntFnzFnz_rnd_ctx(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
     verify!("", d128_isFIN(q1)); // FNZ/FNZ towardZero is never non-finite
 
     // Round to integral toward zero: drop the fractional part, qExp >= 0.
-    let q2 = d128_roundToIntegralTowardZeroSignalInexact(q1, None);
+    let q2 = d128_roundToIntegralTowardZeroSignalInexact_ctxnull(q1, None);
     verify!("", d128_isFIN(q2));
     verify!("", d128_qExp(q2) >= 0);
 
@@ -285,7 +285,10 @@ fn divIntFnzFnz_rnd_ctx(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
     let digit_len = d128_digitLen(q2);
     let headroom = 34 - digit_len;
     if headroom < z_q {
-        return ctxSignalInvalidOperation(ctxnull, InvalidCause::DIV_INT_OVERFLOWS_COEFFICIENT);
+        return ctxSignalInvalidOperation_ctxnull(
+            ctxnull,
+            InvalidCause::DIV_INT_OVERFLOWS_COEFFICIENT,
+        );
     }
     decimalFNZ_128(
         d128_signFlag(q2),
@@ -317,13 +320,19 @@ pub(crate) fn d128_remainderTrunc_ctxnull(x: D128, y: D128, ctxnull: Option<&Con
         if d128_isZER(x) && d128_isNotZER(y) {
             return d128_zero(d128_signFlag(x), d128_qExp(x).min(d128_qExp(y)));
         }
-        return ctxSignalInvalidOperation(ctxnull, InvalidCause::DIV_BY_ZERO_IN_REMAINDER_OP);
+        return ctxSignalInvalidOperation_ctxnull(
+            ctxnull,
+            InvalidCause::DIV_BY_ZERO_IN_REMAINDER_OP,
+        );
     }
     if d128_isNAN(x) || d128_isNAN(y) {
-        return ctxNanOperand2(ctxnull, x, y);
+        return ctxNanOperand2_ctxnull(ctxnull, x, y);
     }
     if d128_isINF(x) {
-        return ctxSignalInvalidOperation(ctxnull, InvalidCause::INF_NUMERATOR_IN_REMAINDER_OP);
+        return ctxSignalInvalidOperation_ctxnull(
+            ctxnull,
+            InvalidCause::INF_NUMERATOR_IN_REMAINDER_OP,
+        );
     }
     // x is FIN, y is INF: remainder is x.
     x
@@ -344,13 +353,19 @@ pub(crate) fn d128_remainderNear_ctxnull(x: D128, y: D128, ctxnull: Option<&Cont
         if d128_isZER(x) && d128_isNotZER(y) {
             return d128_zero(d128_signFlag(x), d128_qExp(x).min(d128_qExp(y)));
         }
-        return ctxSignalInvalidOperation(ctxnull, InvalidCause::DIV_BY_ZERO_IN_REMAINDER_OP);
+        return ctxSignalInvalidOperation_ctxnull(
+            ctxnull,
+            InvalidCause::DIV_BY_ZERO_IN_REMAINDER_OP,
+        );
     }
     if d128_isNAN(x) || d128_isNAN(y) {
-        return ctxNanOperand2(ctxnull, x, y);
+        return ctxNanOperand2_ctxnull(ctxnull, x, y);
     }
     if d128_isINF(x) {
-        return ctxSignalInvalidOperation(ctxnull, InvalidCause::INF_NUMERATOR_IN_REMAINDER_OP);
+        return ctxSignalInvalidOperation_ctxnull(
+            ctxnull,
+            InvalidCause::INF_NUMERATOR_IN_REMAINDER_OP,
+        );
     }
     x
 }
@@ -367,14 +382,15 @@ fn remTruncFnzFnz(x: D128, y: D128, ctxnull: Option<&Context>) -> (D128, bool) {
 
     // Overflow detection: a saturated quotient yields a wrong remainder.
     if trunc_ctx.isOverflow() {
-        let nan = ctxSignalInvalidOperation(ctxnull, InvalidCause::DIV_INT_OVERFLOWS_COEFFICIENT);
+        let nan =
+            ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::DIV_INT_OVERFLOWS_COEFFICIENT);
         return (nan, false);
     }
     verify!("", d128_isFIN(n1));
 
     // Step 2: round n to integral toward zero (n1 may be fractional).
     let n = if d128_qExp(n1) < 0 {
-        d128_roundToIntegralTowardZeroSignalInexact(n1, Some(&trunc_ctx))
+        d128_roundToIntegralTowardZeroSignalInexact_ctxnull(n1, Some(&trunc_ctx))
     } else {
         n1
     };

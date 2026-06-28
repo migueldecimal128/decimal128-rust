@@ -51,7 +51,7 @@ fn expDispatch(x: D128, isExp10: bool, rounding: Round, ctxnull: Option<&Context
         };
     }
     if d128_isNAN(x) {
-        return ctxNanOperand1(ctxnull, x);
+        return ctxNanOperand1_ctxnull(ctxnull, x);
     }
     verify!("", d128_isINF(x));
     if d128_signFlag(x) {
@@ -109,7 +109,7 @@ fn expImplFNZ(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     e = d38_square(e);
 
     // exp(x) = exp(r) · 10^n — shift the exponent by n; finalize handles range.
-    let result = finalize_128_ctx(
+    let result = finalize_128_ctxnull(
         false,
         d38_qExp(e) + n,
         d38_u128(e),
@@ -140,7 +140,7 @@ pub(crate) fn exp10FromD38(xd: D38, rounding: Round, ctxnull: Option<&Context>) 
         if l < -6176 {
             return transcendentalUnderflow(rounding, ctxnull);
         }
-        return finalize_128_ctx(false, l, U128(1), RESIDUE_EXACT, rounding, ctxnull);
+        return finalize_128_ctxnull(false, l, U128(1), RESIDUE_EXACT, rounding, ctxnull);
     }
 
     // Range reduction: n = round(x), r = x − n ∈ [−0.5, 0.5] (exact, no ln10).
@@ -169,7 +169,7 @@ pub(crate) fn exp10FromD38(xd: D38, rounding: Round, ctxnull: Option<&Context>) 
     z = d38_square(z);
     z = d38_square(z);
 
-    let result = finalize_128_ctx(
+    let result = finalize_128_ctxnull(
         false,
         d38_qExp(z) + n,
         d38_u128(z),
@@ -186,13 +186,13 @@ pub(crate) fn exp10FromD38(xd: D38, rounding: Round, ctxnull: Option<&Context>) 
 /// for the rare exact-looking 38-digit landing (same rationale as ln/log10).
 fn forceInexact(d: D128, ctxnull: Option<&Context>) -> D128 {
     if let Some(ctx) = ctxnull {
-        return ctxSignalInexact(ctx, d);
+        return ctxSignalInexact_ctxnull(ctx, d);
     }
     d
 }
 
 fn transcendentalOverflow(rounding: Round, ctxnull: Option<&Context>) -> D128 {
-    finalizeOverflow_ctx(false, rounding, ctxnull)
+    finalizeOverflow_ctxnull(false, rounding, ctxnull)
 }
 
 fn transcendentalUnderflow(rounding: Round, ctxnull: Option<&Context>) -> D128 {

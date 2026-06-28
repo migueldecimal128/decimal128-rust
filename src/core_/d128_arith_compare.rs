@@ -252,7 +252,7 @@ fn compareQuiet754_ctx(x: D128, y: D128, ctx: &Context) -> Comparison754 {
     }
     if d128_isNAN(x) || d128_isNAN(y) {
         if d128_isSNAN(x) || d128_isSNAN(y) {
-            let _ = ctxSignalInvalidOperation(Some(ctx), InvalidCause::SNAN_OPERAND);
+            let _ = ctxSignalInvalidOperation_ctxnull(Some(ctx), InvalidCause::SNAN_OPERAND);
         }
         return Comparison754::UNORDERED;
     }
@@ -269,7 +269,7 @@ fn compareSignaling754_ctx(x: D128, y: D128, ctx: &Context) -> Comparison754 {
         } else {
             InvalidCause::NAN_OPERAND
         };
-        let _ = ctxSignalInvalidOperation(Some(ctx), cause);
+        let _ = ctxSignalInvalidOperation_ctxnull(Some(ctx), cause);
         return Comparison754::UNORDERED;
     }
     compareNonFinite(x, y)

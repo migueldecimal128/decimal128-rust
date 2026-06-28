@@ -87,12 +87,12 @@ impl<'a> Txt<'a> {
 
 pub(crate) fn d128_parse_ctxnull(s: &str, ctxnull: Option<&Context>) -> Option<D128> {
     let mut txt = Txt::new(s);
-    let r = parseDec34(&mut txt, ctxnull);
+    let r = parseDec34_ctxnull(&mut txt, ctxnull);
     if r.status == ParseStatus::SUCCESS {
         return Some(r.value);
     }
     verify!("", d128_isNAN(r.value));
-    let _ = ctxSignalInvalidOperation(ctxnull, InvalidCause::PARSE_MALFORMED);
+    let _ = ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::PARSE_MALFORMED);
     None
 }
 
@@ -125,7 +125,7 @@ pub(crate) fn d38_parse(s: &str) -> D38 {
 
 // MARK: - Layers
 
-fn parseDec34(txt: &mut Txt, ctxnull: Option<&Context>) -> D128ParseResult {
+fn parseDec34_ctxnull(txt: &mut Txt, ctxnull: Option<&Context>) -> D128ParseResult {
     let ch_first = txt.nextChar();
     let mut ch = ch_first;
     let sign = ch == ascii_minus;
@@ -136,7 +136,7 @@ fn parseDec34(txt: &mut Txt, ctxnull: Option<&Context>) -> D128ParseResult {
         let r = parseFiniteValueText(sign, ch, txt, 34);
         if r.status == ParseStatus::SUCCESS {
             let rounding = ctxnull.map(|c| c.round).unwrap_or(Round::TIES_TO_EVEN);
-            let value = finalize_128_ctx(r.sign, r.qExp, r.coeff, r.residue, rounding, ctxnull);
+            let value = finalize_128_ctxnull(r.sign, r.qExp, r.coeff, r.residue, rounding, ctxnull);
             return D128ParseResult::success(value);
         }
         return D128ParseResult::failure(r.status);

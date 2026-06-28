@@ -3,13 +3,13 @@
 // finalized at 34 digits, then reduced toward the GDAS ideal exponent for exact
 // (perfect-square) results.
 
-use super::context::{Context, ctxNanOperand1, ctxSignalInvalidOperation};
+use super::context::{Context, ctxNanOperand1_ctxnull, ctxSignalInvalidOperation_ctxnull};
 use super::d128::{
     D128, D128_POS_INFINITY, d128_digitLen, d128_isFIN, d128_isINF, d128_isNAN, d128_isZER,
     d128_qExp, d128_signFlag, d128_u128, d128_zero,
 };
 use super::d128_strip_trailing_zeros::d128_stripTrailingZeros;
-use super::finalize::finalize_256_ctx;
+use super::finalize::finalize_256_ctxnull;
 use super::invalid_cause::InvalidCause;
 use super::round::Round;
 use super::u256_div::u256DivRem128;
@@ -33,26 +33,29 @@ pub(crate) fn d128_sqrt_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&C
             return d128_zero(d128_signFlag(x), d128_qExp(x) >> 1);
         }
         if d128_signFlag(x) {
-            return ctxSignalInvalidOperation(
+            return ctxSignalInvalidOperation_ctxnull(
                 ctxnull,
                 InvalidCause::SQUARE_ROOT_OF_NEG_FINITE_NON_ZERO,
             );
         }
-        return sqrtMagnitudeFnz(x, rounding, ctxnull);
+        return sqrtMagnitudeFnz_ctxnull(x, rounding, ctxnull);
     }
     if d128_isNAN(x) {
-        return ctxNanOperand1(ctxnull, x);
+        return ctxNanOperand1_ctxnull(ctxnull, x);
     }
     verify!("", d128_isINF(x));
     if d128_signFlag(x) {
-        return ctxSignalInvalidOperation(ctxnull, InvalidCause::SQUARE_ROOT_OF_NEG_INFINITY);
+        return ctxSignalInvalidOperation_ctxnull(
+            ctxnull,
+            InvalidCause::SQUARE_ROOT_OF_NEG_INFINITY,
+        );
     }
     D128_POS_INFINITY
 }
 
-fn sqrtMagnitudeFnz(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
+fn sqrtMagnitudeFnz_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     let f = sqrtFloorScaled(d128_u128(x), d128_qExp(x), d128_digitLen(x));
-    let result = finalize_256_ctx(false, f.resultQExp, f.s, f.residue, rounding, ctxnull);
+    let result = finalize_256_ctxnull(false, f.resultQExp, f.s, f.residue, rounding, ctxnull);
 
     // GDAS ideal exponent floor(Q/2): reduce toward it ONLY for exact results
     // (perfect square whose root fits in <=34 digits). Inexact results keep full
