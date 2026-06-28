@@ -42,6 +42,13 @@ pub(crate) fn d128_compareSignaling(x: D128, y: D128) -> i64 {
 
 pub(crate) fn cmpMagFnzFnz(x: D128, y: D128) -> i64 {
     verify!("", d128_isFNZ(x) && d128_isFNZ(y));
+    let q_delta = d128_qExp(x) - d128_qExp(y);
+    if q_delta >= 34 {
+        return 1;
+    }
+    if q_delta <= -34 {
+        return -1;
+    }
     let x_coeff = d128_u128(x);
     let y_coeff = d128_u128(y);
     let x_bit_len = bitLen_int_128(x_coeff.dw0(), x_coeff.dw1());

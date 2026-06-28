@@ -171,7 +171,7 @@ fn addFnzFnzUnalignedLikeSign_rnd_ctx(
     // Output is identical to the divide path, which returns quot=0 / RESIDUE_LT_HALF.
     // (Borderline Swamped — shift_right == digitLen(n) — is NOT taken here: its
     // residue is leading-digit-derived, so it falls through to the divide path.)
-    if shift_right > d128_digitLen(n) {
+    if shift_right >= 35 || shift_right > d128_digitLen(n) {
         // z_coeff is m filled to <= 34 digits (< 10^34, nonzero); take the
         // specialized no-trim Fully Swamped entry. The discarded n is strictly
         // less than half a ULP, so the residue is LT_HALF.
@@ -271,7 +271,7 @@ pub(crate) fn subMagUnalignedFnzFnz_rnd_ctx(
     let m_digit_len = digitLen_int_128(m_coeff.dw0(), m_coeff.dw1());
     let s_q = d128_qExp(s);
     let s_coeff = d128_u128(s);
-    let s_digit_len = digitLen_int_128(s_coeff.dw0(), s_coeff.dw1());
+    let mut s_digit_len = -1;
     let gap = m_q - s_q;
     if gap < 0 {
         // |m| > |s| but qExp(m) < qExp(s): scale s up and subtract.
@@ -280,7 +280,6 @@ pub(crate) fn subMagUnalignedFnzFnz_rnd_ctx(
         return finalize_128_ctx(zSign, m_q, diff, RESIDUE_EXACT, rounding, ctxnull);
     }
     verify!("", m_digit_len <= 34);
-    verify!("", s_digit_len <= 34);
 
     // Fully + Borderline Swamped fast path, at 34-digit (headroom) scale. s lies at
     // or below the result's least-significant digit, contributing only a sub-ULP
@@ -296,11 +295,16 @@ pub(crate) fn subMagUnalignedFnzFnz_rnd_ctx(
     let shift_m34 = gap.min(headroom);
     let q_align34 = m_q - shift_m34;
     let shift_s34 = q_align34 - s_q;
-    if shift_s34 >= s_digit_len {
+    let mut is_swamped = shift_s34 >= 35;
+    if !is_swamped {
+        s_digit_len = digitLen_int_128(s_coeff.dw0(), s_coeff.dw1());
+        is_swamped = shift_s34 >= s_digit_len;
+    }
+    if is_swamped {
         let m_scaled = mulPow10_128_128(m_coeff.dw0(), m_coeff.dw1(), shift_m34);
         if cmp_int_128x128_pow10(m_scaled.dw0(), m_scaled.dw1(), 33) != 0 {
             // not 10^33
-            let raw = if shift_s34 > s_digit_len {
+            let raw = if shift_s34 >= 35 || shift_s34 > s_digit_len {
                 RESIDUE_LT_HALF
             } else {
                 residueFromDecadeWithDigitLen_128(s_coeff.dw0(), s_coeff.dw1(), s_digit_len)
@@ -333,6 +337,9 @@ pub(crate) fn subMagUnalignedFnzFnz_rnd_ctx(
     // digit, so its whole value is a strictly-less-than-half sticky residue.
     // The subtraction borrow inverts that to strictly-greater-than-half with a
     // -1 on the coefficient. Identical to the divide path's quot=0 outcome.
+    if s_digit_len == -1 {
+        s_digit_len = digitLen_int_128(s_coeff.dw0(), s_coeff.dw1());
+    }
     if shift_s_right > s_digit_len {
         let z = sub_128_128x128(z_coeff.dw0(), z_coeff.dw1(), 1, 0);
         return finalizeAddSubFnz_128_ctx(
