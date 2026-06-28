@@ -12,10 +12,12 @@ pub(crate) fn d128_add_rnd_ctxnull(
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> D128 {
-    let hi49_sum = d128_hi49(x).wrapping_add(d128_hi49(y));
+    let x_hi49 = d128_hi49(x);
+    let y_hi49 = d128_hi49(y);
+    let hi49_sum = x_hi49.wrapping_add(y_hi49);
     if ushr_64_64(hi49_sum, 48) == 0 && d128_qExpAndSignBit(x) == d128_qExpAndSignBit(y) {
         // Same sign and exponent; sum fits in 112 bits (+ carry). No rounding.
-        let coeff_sum = add_128_128x128(x.ubdLo64, d128_hi49(x), y.ubdLo64, d128_hi49(y));
+        let coeff_sum = add_128_128x128(x.ubdLo64, x_hi49, y.ubdLo64, y_hi49);
         return D128::from_qexpsign_coeff(d128_qExpAndSignBit(x), coeff_sum);
     }
     if d128_isNonFinite(x) || d128_isNonFinite(y) {
@@ -115,13 +117,15 @@ pub(crate) fn d128_subtract_rnd_ctxnull(
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> D128 {
-    let hi49_sum = d128_hi49(x).wrapping_add(d128_hi49(y));
+    let x_hi49 = d128_hi49(x);
+    let y_hi49 = d128_hi49(y);
+    let hi49_sum = x_hi49.wrapping_add(y_hi49);
     if ushr_64_64(hi49_sum, 48) == 0 && d128_qExp(x) == d128_qExp(y) {
         if d128_qExpAndSignBit(x) != d128_qExpAndSignBit(y) {
-            let coeff_sum = add_128_128x128(x.ubdLo64, d128_hi49(x), y.ubdLo64, d128_hi49(y));
+            let coeff_sum = add_128_128x128(x.ubdLo64, x_hi49, y.ubdLo64, y_hi49);
             return D128::from_qexpsign_coeff(d128_qExpAndSignBit(x), coeff_sum);
         }
-        let ds = subAbs_d128swap_128x128(x.ubdLo64, d128_hi49(x), y.ubdLo64, d128_hi49(y));
+        let ds = subAbs_d128swap_128x128(x.ubdLo64, x_hi49, y.ubdLo64, y_hi49);
         if !isZero_bool_128(ds.diff128().dw0(), ds.diff128().dw1()) {
             let result_qexp_and_sign = d128_qExpAndSignBit(x) ^ (ds.swap as i64);
             return D128::from_qexpsign_coeff(result_qexp_and_sign, ds.diff128());
@@ -150,20 +154,26 @@ fn addFnzFnzUnalignedLikeSign_rnd_ctxnull(
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> D128 {
-    verify!("", d128_qExp(x) != d128_qExp(y));
+    let x_q = d128_qExp(x);
+    let y_q = d128_qExp(y);
+    verify!("", x_q != y_q);
     verify!("", d128_signFlag(x) == d128_signFlag(y));
 
     let m: D128;
     let n: D128;
-    if d128_qExp(x) > d128_qExp(y) {
+    let m_q: i64;
+    let n_q: i64;
+    if x_q > y_q {
         m = x;
         n = y;
+        m_q = x_q;
+        n_q = y_q;
     } else {
         m = y;
         n = x;
+        m_q = y_q;
+        n_q = x_q;
     }
-    let m_q = d128_qExp(m);
-    let n_q = d128_qExp(n);
     let m_digit_len = d128_digitLen(m);
     let q_delta = m_q - n_q;
     verify!("", q_delta > 0);
