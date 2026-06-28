@@ -52,8 +52,16 @@ fn addFnzFnz_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: Option<&Con
     let abs_y_shift = d128_qExp(y) - q_aligned; // one is zero
     if abs_x_shift + abs_y_shift <= 4 {
         // nearly aligned — align without overflowing the 128-bit coefficient.
-        let x_coeff_aligned = mulPow10_128_128(x.ubdLo64, d128_hi49(x), abs_x_shift);
-        let y_coeff_aligned = mulPow10_128_128(y.ubdLo64, d128_hi49(y), abs_y_shift);
+        let x_coeff_aligned = if abs_x_shift == 0 {
+            d128_u128(x)
+        } else {
+            mulPow10_128_128(x.ubdLo64, d128_hi49(x), abs_x_shift)
+        };
+        let y_coeff_aligned = if abs_y_shift == 0 {
+            d128_u128(y)
+        } else {
+            mulPow10_128_128(y.ubdLo64, d128_hi49(y), abs_y_shift)
+        };
 
         let result_sign: bool;
         let result_coeff: U128;
@@ -161,7 +169,11 @@ fn addFnzFnzUnalignedLikeSign_rnd_ctxnull(
     verify!("", q_delta > 0);
     let headroom = 34 - m_digit_len;
     let shift_left = headroom.max(0).min(q_delta);
-    let mut z_coeff = mulPow10_128_128(m.ubdLo64, d128_hi49(m), shift_left);
+    let mut z_coeff = if shift_left == 0 {
+        d128_u128(m)
+    } else {
+        mulPow10_128_128(m.ubdLo64, d128_hi49(m), shift_left)
+    };
     let q_align = m_q - shift_left;
     let shift_right = q_align - n_q;
     // Fully Swamped fast path: n lies strictly below the result's least-
@@ -244,13 +256,20 @@ pub(crate) fn preferMinimumQExp_exact(x: D128, otherExp: i64) -> D128 {
     let x_q = d128_qExp(x);
     let x_coeff = d128_u128(x);
     let delta = x_q - otherExp;
+    if delta <= 0 {
+        return x;
+    }
     let headroom = (34 - d128_digitLen(x)).max(0);
-    if delta <= 0 || headroom == 0 {
+    if headroom == 0 {
         return x;
     }
     let exp_room = x_q + 6176;
     let shift_left = headroom.min(delta).min(exp_room);
-    let z_coeff = mulPow10_128_128(x_coeff.dw0(), x_coeff.dw1(), shift_left);
+    let z_coeff = if shift_left == 0 {
+        x_coeff
+    } else {
+        mulPow10_128_128(x_coeff.dw0(), x_coeff.dw1(), shift_left)
+    };
     let z_q = x_q - shift_left;
     verify!("", isCanonical34_128(z_q, z_coeff));
     D128::from_sign_qexp_coeff(x_sign, z_q, z_coeff)
@@ -301,7 +320,11 @@ pub(crate) fn subMagUnalignedFnzFnz_rnd_ctxnull(
         is_swamped = shift_s34 >= s_digit_len;
     }
     if is_swamped {
-        let m_scaled = mulPow10_128_128(m_coeff.dw0(), m_coeff.dw1(), shift_m34);
+        let m_scaled = if shift_m34 == 0 {
+            m_coeff
+        } else {
+            mulPow10_128_128(m_coeff.dw0(), m_coeff.dw1(), shift_m34)
+        };
         if cmp_int_128x128_pow10(m_scaled.dw0(), m_scaled.dw1(), 33) != 0 {
             // not 10^33
             let raw = if shift_s34 >= 35 || shift_s34 > s_digit_len {
