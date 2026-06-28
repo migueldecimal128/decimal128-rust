@@ -5,11 +5,8 @@
 //
 // `Int` is i64 on this port (D-R10); Swift `Int.bitWidth` is therefore 64.
 
-use super::primitive_tables::{
-    pow10_128_dw0, pow10_128_dw1, pow10_256_dw0, pow10_256_dw1, pow10_256_dw2, pow10_256_dw3,
-};
+use super::primitive_tables::{POW10, POW10_BCE, POW10_QUAD_BASE, pow10U128};
 use super::u128_arith::fromLoHi_128_64x64;
-use super::u256::U256;
 
 #[inline(always)]
 fn calcBitLenInt(x: i64) -> i64 {
@@ -29,7 +26,7 @@ pub(crate) fn digitLen_int_32(x: i64) -> i64 {
 fn calcDigitLen64(bit_len: i64, x: u64) -> i64 {
     let lo_digit_count = (bit_len * 1233) >> 12;
     let hi_digit_count = lo_digit_count + 1;
-    if x < pow10_128_dw0(lo_digit_count) as u64 {
+    if x < POW10[(lo_digit_count & POW10_BCE) as usize] as u64 {
         lo_digit_count
     } else {
         hi_digit_count
@@ -51,7 +48,7 @@ pub(crate) fn digitLen_int_128_withBitLen(xDw0: i64, xDw1: i64, bitLen: i64) -> 
     let lo_digit_count = (bitLen * 1233) >> 12;
     let hi_digit_count = lo_digit_count + 1;
     let x = fromLoHi_128_64x64(xDw0, xDw1).0;
-    let p = fromLoHi_128_64x64(pow10_128_dw0(lo_digit_count), pow10_128_dw1(lo_digit_count)).0;
+    let p = pow10U128(lo_digit_count).0;
     if x < p {
         lo_digit_count
     } else {
@@ -96,14 +93,18 @@ pub(crate) fn digitLen_int_256_withBitLen(
     // bitLen > 128: needs POW10_256 lookup. POW10_256[0] = 10^39 has bit len 130.
     let lo_digit_count = ((bitLen * 1233) >> 12).max(39);
     let b = lo_digit_count - 39;
-    let pow = U256::new(
-        pow10_256_dw0(b),
-        pow10_256_dw1(b),
-        pow10_256_dw2(b),
-        pow10_256_dw3(b),
-    );
-    let x = U256::new(xDw0, xDw1, xDw2, xDw3);
-    if x < pow {
+    let idx = (POW10_QUAD_BASE + (b << 1)) as usize;
+    let pow_hi = POW10[(idx + 1) & POW10_BCE as usize];
+    let pow_lo = POW10[idx & POW10_BCE as usize];
+
+    let x_hi = fromLoHi_128_64x64(xDw2, xDw3).0;
+    let x_lo = fromLoHi_128_64x64(xDw0, xDw1).0;
+    let less = if x_hi != pow_hi {
+        x_hi < pow_hi
+    } else {
+        x_lo < pow_lo
+    };
+    if less {
         lo_digit_count
     } else {
         lo_digit_count + 1
