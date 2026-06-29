@@ -67,7 +67,7 @@ fn main() {
     let a34 = d("12345.67890123456789012345678901234");
     let b34 = d("98765.43210987654321098765432109876");
 
-    println!("== decimal128-rust standalone (arm64, ns/op, _tte path) ==");
+    println!("== decimal128-rust standalone (ns/op, _tte path) ==");
     println!("add SQ   {:6.2}", nsop!(sqa, sqb, +));
     println!("add NQ   {:6.2}", nsop!(nqa, nqb, +));
     println!("add OQ   {:6.2}", nsop!(oqa, oqb, +));
@@ -83,38 +83,32 @@ fn main() {
     println!("div PT   {:6.2}", nsop!(a34, d("1000"), /)); // power of ten, Cy=1000 (m=3 + strip)
     println!("div PT1  {:6.2}", nsop!(a34, d("1E3"), /)); // power of ten, Cy=1 (m=0, trivial)
 
-    // ---- Part B: decimal128-rust vs rust_decimal (P-fin, both represent) ----
-    // Small operands (<= ~9 digits, small scale): inside rust_decimal's range.
-    let (px, py) = ("123456.789", "987654.321"); // add: SQ-like
-    let (mx, my) = ("12345.678", "9876.54321"); //  mul: product ~16 digits
-    let (dx, dy) = ("12345.678", "9876.54321"); //  div
+    // ---- Part B: decimal128-rust vs rust_decimal (P-fin compact, both represent) ----
+    // rust_decimal (96-bit / ~28 digits / scale 0-28, no Inf/NaN) can only hold the
+    // COMPACT financial regime, so this head-to-head covers SQ/NQ add+sub, CP multiply,
+    // and compact divide (CD non-terminating + PT power-of-ten). OQ/FQ/WP/XP/WD/XD use
+    // 34-digit or |exp|>28 operands rust_decimal cannot represent — decimal128-only (Part A).
+    let sx = "123456.789"; // SQ-like (9 digits, scale 3)
+    let sy = "987654.321";
+    let nx = "12345.678"; // NQ-like (8 digits, scale 3); mul product ~16 digits
+    let ny = "9876.54321";
 
-    let d_add = nsop!(d(px), d(py), +);
-    let r_add = nsop!(rd(px), rd(py), +);
-    let d_mul = nsop!(d(mx), d(my), *);
-    let r_mul = nsop!(rd(mx), rd(my), *);
-    let d_div = nsop!(d(dx), d(dy), /);
-    let r_div = nsop!(rd(dx), rd(dy), /);
+    macro_rules! h2h {
+        ($lbl:expr, $dv:expr, $rv:expr) => {{
+            let dv = $dv;
+            let rv = $rv;
+            println!("{:8} {:7.2}      {:7.2}      {:.2}x", $lbl, dv, rv, rv / dv);
+        }};
+    }
 
     println!();
-    println!("== decimal128-rust vs rust_decimal (P-fin, ns/op; ratio = rd/d128) ==");
-    println!("op    d128    rust_decimal   ratio");
-    println!(
-        "add  {:6.2}      {:7.2}      {:.2}x",
-        d_add,
-        r_add,
-        r_add / d_add
-    );
-    println!(
-        "mul  {:6.2}      {:7.2}      {:.2}x",
-        d_mul,
-        r_mul,
-        r_mul / d_mul
-    );
-    println!(
-        "div  {:6.2}      {:7.2}      {:.2}x",
-        d_div,
-        r_div,
-        r_div / d_div
-    );
+    println!("== decimal128-rust vs rust_decimal (P-fin compact, ns/op; ratio = rd/d128) ==");
+    println!("op band   d128    rust_decimal   ratio");
+    h2h!("add SQ", nsop!(d(sx), d(sy), +), nsop!(rd(sx), rd(sy), +));
+    h2h!("sub SQ", nsop!(d(sx), d(sy), -), nsop!(rd(sx), rd(sy), -));
+    h2h!("add NQ", nsop!(d(nx), d(ny), +), nsop!(rd(nx), rd(ny), +));
+    h2h!("sub NQ", nsop!(d(nx), d(ny), -), nsop!(rd(nx), rd(ny), -));
+    h2h!("mul CP", nsop!(d(nx), d(ny), *), nsop!(rd(nx), rd(ny), *));
+    h2h!("div CD", nsop!(d(nx), d(ny), /), nsop!(rd(nx), rd(ny), /));
+    h2h!("div PT", nsop!(d(nx), d("1000"), /), nsop!(rd(nx), rd("1000"), /));
 }
