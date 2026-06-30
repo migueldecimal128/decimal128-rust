@@ -18,7 +18,7 @@ use super::quot64_rem128::Quot64Rem128;
 #[inline(always)]
 pub(crate) fn vReciprocal_64_64_mg(d: i64) -> i64 {
     let d = d as u64;
-    let x = (0 as u64).wrapping_sub(d).wrapping_sub(1);
+    let x = 0_u64.wrapping_sub(d).wrapping_sub(1);
     ((((x as u128) << 64) | (u64::MAX as u128)) / (d as u128)) as u64 as i64
 }
 
@@ -31,7 +31,7 @@ pub(crate) fn vReciprocal_64_64_mg(d: i64) -> i64 {
 pub(crate) fn vReciprocal_64_128_mg(d1: i64, d0: i64) -> i64 {
     let d1 = d1 as u64;
     let d0 = d0 as u64;
-    let x = (0 as u64).wrapping_sub(d1).wrapping_sub(1);
+    let x = 0_u64.wrapping_sub(d1).wrapping_sub(1);
     let mut v = ((((x as u128) << 64) | (u64::MAX as u128)) / (d1 as u128)) as u64;
     let mut p = d1.wrapping_mul(v).wrapping_add(d0);
     if p < d0 {
