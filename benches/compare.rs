@@ -110,5 +110,9 @@ fn main() {
     h2h!("sub NQ", nsop!(d(nx), d(ny), -), nsop!(rd(nx), rd(ny), -));
     h2h!("mul CP", nsop!(d(nx), d(ny), *), nsop!(rd(nx), rd(ny), *));
     h2h!("div CD", nsop!(d(nx), d(ny), /), nsop!(rd(nx), rd(ny), /));
-    h2h!("div PT", nsop!(d(nx), d("1000"), /), nsop!(rd(nx), rd("1000"), /));
+    h2h!(
+        "div PT",
+        nsop!(d(nx), d("1000"), /),
+        nsop!(rd(nx), rd("1000"), /)
+    );
 }
