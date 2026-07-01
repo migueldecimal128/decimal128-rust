@@ -9,13 +9,13 @@ use crate::primitive::*;
 // MARK: - ladder
 
 pub(crate) fn d128_pown_tte(x: D128, n: i64) -> D128 {
-    d128_pown_rnd_ctxnull(x, n, Round::TIES_TO_EVEN, None)
+    return d128_pown_rnd_ctxnull(x, n, Round::TIES_TO_EVEN, None);
 }
 pub(crate) fn d128_pown_rnd(x: D128, n: i64, rnd: Round) -> D128 {
-    d128_pown_rnd_ctxnull(x, n, rnd, None)
+    return d128_pown_rnd_ctxnull(x, n, rnd, None);
 }
 pub(crate) fn d128_pown_ctx(x: D128, n: i64, ctx: &Context) -> D128 {
-    d128_pown_rnd_ctxnull(x, n, ctx.round, Some(ctx))
+    return d128_pown_rnd_ctxnull(x, n, ctx.round, Some(ctx));
 }
 
 pub(crate) fn d128_pown_rnd_ctxnull(
@@ -38,7 +38,7 @@ pub(crate) fn d128_pown_rnd_ctxnull(
         return ctxNanOperand1_ctxnull(ctxnull, x);
     }
     verify!("", d128_isINF(x));
-    pownINF(x, n)
+    return pownINF(x, n);
 }
 
 // MARK: - special classes
@@ -51,7 +51,7 @@ fn pownINF(x: D128, n: i64) -> D128 {
     if n < 0 {
         return d128_zero(result_sign, 0);
     }
-    d128_fromInt(1)
+    return d128_fromInt(1);
 }
 
 fn pownZER(x: D128, n: i64, ctxnull: Option<&Context>) -> D128 {
@@ -65,7 +65,7 @@ fn pownZER(x: D128, n: i64, ctxnull: Option<&Context>) -> D128 {
     if n < 0 {
         return ctxSignalDivByZero_ctxnull(ctxnull, result_sign);
     }
-    d128_fromInt(1)
+    return d128_fromInt(1);
 }
 
 // MARK: - finite non-zero magnitude
@@ -117,7 +117,7 @@ fn pownFNZ(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D128 
         return pownFNZ(reciprocal, abs_pow, rounding, ctxnull);
     }
 
-    pownFNZ_powGE3(x, n, rounding, ctxnull)
+    return pownFNZ_powGE3(x, n, rounding, ctxnull);
 }
 
 fn pownFNZ_powGE3(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D128 {
@@ -142,7 +142,7 @@ fn pownFNZ_powGE3(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -
         }
         bit >>= 1;
     }
-    z
+    return z;
 }
 
 // MARK: - exact builders
@@ -151,7 +151,7 @@ fn pownFNZ_powGE3(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -
 fn d128_oneWithQExp(sign: bool, qExp: i64) -> D128 {
     let p = -qExp;
     let coeff = fromLoHi_128_64x64(pow10_128_dw0(p), pow10_128_dw1(p));
-    decimalFNZ_128(sign, qExp, coeff)
+    return decimalFNZ_128(sign, qExp, coeff);
 }
 
 /// ±10^n with the preferred cohort exponent; `finalize` clamps / overflows in
@@ -169,5 +169,5 @@ fn tenPowN(
         return finalize_128_ctxnull(sign, n, U128(1), RESIDUE_EXACT, rounding, ctxnull);
     }
     let coeff = fromLoHi_128_64x64(pow10_128_dw0(coeff_exp), pow10_128_dw1(coeff_exp));
-    finalize_128_ctxnull(sign, preferredQExp, coeff, RESIDUE_EXACT, rounding, ctxnull)
+    return finalize_128_ctxnull(sign, preferredQExp, coeff, RESIDUE_EXACT, rounding, ctxnull);
 }

@@ -16,14 +16,14 @@ pub(crate) fn d38_fma(x: D38, y: D38, c: D38) -> D38 {
     if d38_isZero(c) {
         return finalize38_256(prod_sign, prod_q, prod, RESIDUE_EXACT);
     }
-    addWide38(
+    return addWide38(
         prod_sign,
         prod_q,
         prod,
         d38_signFlag(c),
         d38_qExp(c),
         U256::from_lo(d38_u128(c).0),
-    )
+    );
 }
 
 /// Adds two wide signed values (sign, qExp, <=77-digit U256) and rounds the sum
@@ -61,7 +61,7 @@ pub(crate) fn addWide38(
     if m_sign == n_sign {
         return addWide38LikeSign(m_sign, m_q, m_coeff, n_q, n_coeff);
     }
-    addWide38UnlikeSign(m_sign, m_q, m_coeff, n_sign, n_q, n_coeff)
+    return addWide38UnlikeSign(m_sign, m_q, m_coeff, n_sign, n_q, n_coeff);
 }
 
 // |m| + |n| >= |m|; no cancellation. Keep m's digits, align n down (its tail
@@ -94,7 +94,7 @@ fn addWide38LikeSign(sign: bool, mQ: i64, mCoeff: U256, nQ: i64, nCoeff: U256) -
         n_aligned.dw2,
         n_aligned.dw3,
     );
-    finalize38_256(sign, q_align, coeff_sum, qr.residue)
+    return finalize38_256(sign, q_align, coeff_sum, qr.residue);
 }
 
 // Opposite signs: magnitude subtraction with possible cancellation. Extra
@@ -155,5 +155,5 @@ fn addWide38UnlikeSign(
     let dec = sub_256_256x256(
         diff.dw0, diff.dw1, diff.dw2, diff.dw3, one.dw0, one.dw1, one.dw2, one.dw3,
     );
-    finalize38_256(mSign, q_align, dec, residueSubtractionInverse(residue))
+    return finalize38_256(mSign, q_align, dec, residueSubtractionInverse(residue));
 }

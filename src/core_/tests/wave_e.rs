@@ -4,7 +4,7 @@ use crate::core_::*;
 use crate::primitive::*;
 
 fn u256_of_pow10(k: i64) -> U256 {
-    if k <= 38 {
+    return if k <= 38 {
         U256::from_lo(pow10U128(k).0)
     } else {
         let i = k - 39;
@@ -14,13 +14,13 @@ fn u256_of_pow10(k: i64) -> U256 {
             pow10_256_dw2(i),
             pow10_256_dw3(i),
         )
-    }
+    };
 }
 
 /// Build an integer-valued D38 (coeff at qExp 0).
 fn d38_int(sign: bool, v: u128) -> D38 {
     let u = U128(v);
-    D38::from_sign_qexp(sign, 0, u.dw0(), u.dw1())
+    return D38::from_sign_qexp(sign, 0, u.dw0(), u.dw1());
 }
 
 /// Assert a D38 equals (sign, qExp, coeff).
@@ -207,7 +207,7 @@ fn xorshift(state: &mut u64) -> u64 {
     x ^= x >> 7;
     x ^= x << 17;
     *state = x;
-    x
+    return x;
 }
 
 /// Randomized round-trip sweep of the Möller–Granlund divides (q*y + r == x,

@@ -10,31 +10,31 @@ use crate::primitive::*;
 // MARK: - exp ladder
 
 pub(crate) fn d128_exp_tte(x: D128) -> D128 {
-    d128_exp_rnd_ctxnull(x, Round::TIES_TO_EVEN, None)
+    return d128_exp_rnd_ctxnull(x, Round::TIES_TO_EVEN, None);
 }
 pub(crate) fn d128_exp_rnd(x: D128, rnd: Round) -> D128 {
-    d128_exp_rnd_ctxnull(x, rnd, None)
+    return d128_exp_rnd_ctxnull(x, rnd, None);
 }
 pub(crate) fn d128_exp_ctx(x: D128, ctx: &Context) -> D128 {
-    d128_exp_rnd_ctxnull(x, ctx.round, Some(ctx))
+    return d128_exp_rnd_ctxnull(x, ctx.round, Some(ctx));
 }
 pub(crate) fn d128_exp_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
-    expDispatch(x, false, rounding, ctxnull)
+    return expDispatch(x, false, rounding, ctxnull);
 }
 
 // MARK: - exp10 ladder
 
 pub(crate) fn d128_exp10_tte(x: D128) -> D128 {
-    d128_exp10_rnd_ctxnull(x, Round::TIES_TO_EVEN, None)
+    return d128_exp10_rnd_ctxnull(x, Round::TIES_TO_EVEN, None);
 }
 pub(crate) fn d128_exp10_rnd(x: D128, rnd: Round) -> D128 {
-    d128_exp10_rnd_ctxnull(x, rnd, None)
+    return d128_exp10_rnd_ctxnull(x, rnd, None);
 }
 pub(crate) fn d128_exp10_ctx(x: D128, ctx: &Context) -> D128 {
-    d128_exp10_rnd_ctxnull(x, ctx.round, Some(ctx))
+    return d128_exp10_rnd_ctxnull(x, ctx.round, Some(ctx));
 }
 pub(crate) fn d128_exp10_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
-    expDispatch(x, true, rounding, ctxnull)
+    return expDispatch(x, true, rounding, ctxnull);
 }
 
 // MARK: - Dispatch
@@ -57,7 +57,7 @@ fn expDispatch(x: D128, isExp10: bool, rounding: Round, ctxnull: Option<&Context
     if d128_signFlag(x) {
         return d128_zero(false, 0); // exp(−∞) = +0
     }
-    D128_POS_INFINITY // exp(+∞) = +∞
+    return D128_POS_INFINITY; // exp(+∞) = +∞
 }
 
 // MARK: - exp magnitude
@@ -117,14 +117,14 @@ fn expImplFNZ(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
         rounding,
         ctxnull,
     );
-    forceInexact(result, ctxnull)
+    return forceInexact(result, ctxnull);
 }
 
 // MARK: - exp10 magnitude
 
 fn exp10ImplFNZ(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     let xd = D38::from_sign_qexp(d128_signFlag(x), d128_qExp(x), x.ubdLo64, d128_hi49(x));
-    exp10FromD38(xd, rounding, ctxnull)
+    return exp10FromD38(xd, rounding, ctxnull);
 }
 
 /// 10^xd for a 38-digit argument, lowered to D128 with the caller's rounding.
@@ -177,7 +177,7 @@ pub(crate) fn exp10FromD38(xd: D38, rounding: Round, ctxnull: Option<&Context>) 
         rounding,
         ctxnull,
     );
-    forceInexact(result, ctxnull)
+    return forceInexact(result, ctxnull);
 }
 
 // MARK: - Shared helpers
@@ -188,13 +188,13 @@ fn forceInexact(d: D128, ctxnull: Option<&Context>) -> D128 {
     if let Some(ctx) = ctxnull {
         return ctxSignalInexact_ctxnull(ctx, d);
     }
-    d
+    return d;
 }
 
 fn transcendentalOverflow(rounding: Round, ctxnull: Option<&Context>) -> D128 {
-    finalizeOverflow_ctxnull(false, rounding, ctxnull)
+    return finalizeOverflow_ctxnull(false, rounding, ctxnull);
 }
 
 fn transcendentalUnderflow(rounding: Round, ctxnull: Option<&Context>) -> D128 {
-    finalizeUnderflowFullySwamped(false, rounding, ctxnull)
+    return finalizeUnderflowFullySwamped(false, rounding, ctxnull);
 }

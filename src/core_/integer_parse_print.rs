@@ -21,7 +21,7 @@ const DIVISOR_1E8: i64 = 100_000_000;
 
 #[inline(always)]
 fn at(i: i64) -> usize {
-    (i & ASCII_BCE) as usize
+    return (i & ASCII_BCE) as usize;
 }
 
 pub(crate) fn uIntToASCII(digitPrintCount: i64, u: i64, ascii: &mut AsciiBuffer, off: i64) {

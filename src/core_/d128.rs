@@ -22,7 +22,7 @@ pub(crate) struct D128 {
 impl D128 {
     #[inline(always)]
     pub(crate) fn new(ubdLo64: i64, ubdHi64: i64) -> D128 {
-        D128 { ubdLo64, ubdHi64 }
+        return D128 { ubdLo64, ubdHi64 };
     }
 
     /// From a packed (qExp<<1 | sign) word and a coefficient < 10^34.
@@ -30,10 +30,10 @@ impl D128 {
     pub(crate) fn from_qexpsign_coeff(qExpAndSignBit: i64, coeff: U128) -> D128 {
         verify!("", ushr_64_64(qExpAndSignBit, 15) == 0);
         verify!("", isLt_pow10_34_bool_128(coeff.dw0(), coeff.dw1()));
-        D128 {
+        return D128 {
             ubdLo64: coeff.dw0(),
             ubdHi64: (qExpAndSignBit << 49) | coeff.dw1(),
-        }
+        };
     }
 
     /// From sign, quantum exponent, and a coefficient < 10^34.
@@ -42,16 +42,16 @@ impl D128 {
         verify!("", qExp >= -6176 && qExp <= 6111);
         verify!("", isLt_pow10_34_bool_128(coeff.dw0(), coeff.dw1()));
         let qexp_and_sign = (qExp << 50) | ((sign as i64) << 49);
-        D128 {
+        return D128 {
             ubdLo64: coeff.dw0(),
             ubdHi64: qexp_and_sign | coeff.dw1(),
-        }
+        };
     }
 
     /// From a signed integer value (qExp 0).
     #[inline(always)]
     pub(crate) fn from_value(value: i64) -> D128 {
-        if value >= 0 {
+        return if value >= 0 {
             D128 {
                 ubdLo64: value,
                 ubdHi64: 0,
@@ -61,7 +61,7 @@ impl D128 {
                 ubdLo64: -value,
                 ubdHi64: 1i64 << 49,
             }
-        }
+        };
     }
 }
 
@@ -69,130 +69,130 @@ impl D128 {
 
 #[inline(always)]
 pub(crate) fn d128_hi49(x: D128) -> i64 {
-    x.ubdHi64 & ((1i64 << 49) - 1)
+    return x.ubdHi64 & ((1i64 << 49) - 1);
 }
 
 #[inline(always)]
 pub(crate) fn d128_signBit(x: D128) -> i64 {
-    ushr_64_64(x.ubdHi64, 49) & 1
+    return ushr_64_64(x.ubdHi64, 49) & 1;
 }
 
 pub(crate) fn d128_signFlag(x: D128) -> bool {
-    d128_signBit(x) != 0
+    return d128_signBit(x) != 0;
 }
 
 pub(crate) fn d128_signMask(x: D128) -> i64 {
-    (x.ubdHi64 << 14) >> 63
+    return (x.ubdHi64 << 14) >> 63;
 }
 
 pub(crate) fn d128_qExp(x: D128) -> i64 {
-    x.ubdHi64 >> 50
+    return x.ubdHi64 >> 50;
 }
 
 pub(crate) fn d128_qExpAndSignBit(x: D128) -> i64 {
-    ushr_64_64(x.ubdHi64, 49)
+    return ushr_64_64(x.ubdHi64, 49);
 }
 
 #[inline(always)]
 pub(crate) fn d128_u128(x: D128) -> U128 {
     // The coefficient: ubdLo64 plus the masked coeffHi49 (UBD.md §3.5).
-    fromLoHi_128_64x64(x.ubdLo64, d128_hi49(x))
+    return fromLoHi_128_64x64(x.ubdLo64, d128_hi49(x));
 }
 
 // MARK: - Lengths and scientific exponent
 
 pub(crate) fn d128_bitLen(x: D128) -> i64 {
-    bitLen_int_128(x.ubdLo64, d128_hi49(x))
+    return bitLen_int_128(x.ubdLo64, d128_hi49(x));
 }
 
 pub(crate) fn d128_digitLen(x: D128) -> i64 {
-    digitLen_int_128(x.ubdLo64, d128_hi49(x))
+    return digitLen_int_128(x.ubdLo64, d128_hi49(x));
 }
 
 // The passed digitLen is recomputed internally (mirrors the Swift overload).
 pub(crate) fn d128_sciExp_withDigitLen(x: D128, _digitLen: i64) -> i64 {
     let bit_len = bitLen_int_128(x.ubdLo64, d128_hi49(x));
     let digit_len = digitLen_int_128_withBitLen(x.ubdLo64, d128_hi49(x), bit_len);
-    d128_qExp(x) + digit_len + ((-bit_len) >> 63)
+    return d128_qExp(x) + digit_len + ((-bit_len) >> 63);
 }
 
 pub(crate) fn d128_sciExp(x: D128) -> i64 {
     let digit_len = d128_digitLen(x);
-    d128_qExp(x) + digit_len + ((-digit_len) >> 63)
+    return d128_qExp(x) + digit_len + ((-digit_len) >> 63);
 }
 
 // MARK: - Predicates
 
 pub(crate) fn d128_isNegative(x: D128) -> bool {
-    d128_signFlag(x)
+    return d128_signFlag(x);
 }
 
 pub(crate) fn d128_isNonFinite(x: D128) -> bool {
-    ushr_64_64(x.ubdHi64, 60) == 7
+    return ushr_64_64(x.ubdHi64, 60) == 7;
 }
 
 pub(crate) fn d128_isFinite(x: D128) -> bool {
-    ushr_64_64(x.ubdHi64, 60) != 7
+    return ushr_64_64(x.ubdHi64, 60) != 7;
 }
 
 #[inline(always)]
 pub(crate) fn d128_isFIN(x: D128) -> bool {
-    ushr_64_64(x.ubdHi64, 60) != 7
+    return ushr_64_64(x.ubdHi64, 60) != 7;
 }
 
 // All non-finite values have non-zero coefficient, so only zero-cohort
 // members can have a zero significand.
 pub(crate) fn d128_isZER(x: D128) -> bool {
-    ((x.ubdHi64 << 15) | x.ubdLo64) == 0
+    return ((x.ubdHi64 << 15) | x.ubdLo64) == 0;
 }
 
 pub(crate) fn d128_isNotZER(x: D128) -> bool {
-    ((x.ubdHi64 << 15) | x.ubdLo64) != 0
+    return ((x.ubdHi64 << 15) | x.ubdLo64) != 0;
 }
 
 pub(crate) fn d128_isFNZ(x: D128) -> bool {
-    d128_isFinite(x) && !d128_isZER(x)
+    return d128_isFinite(x) && !d128_isZER(x);
 }
 
 pub(crate) fn d128_isINF(x: D128) -> bool {
-    ushr_64_64(x.ubdHi64, 59) == 14
+    return ushr_64_64(x.ubdHi64, 59) == 14;
 }
 
 pub(crate) fn d128_isNAN(x: D128) -> bool {
-    ushr_64_64(x.ubdHi64, 59) == 15
+    return ushr_64_64(x.ubdHi64, 59) == 15;
 }
 
 pub(crate) fn d128_isNotNAN(x: D128) -> bool {
-    ushr_64_64(x.ubdHi64, 59) != 15
+    return ushr_64_64(x.ubdHi64, 59) != 15;
 }
 
 pub(crate) fn d128_isQNAN(x: D128) -> bool {
-    ushr_64_64(x.ubdHi64, 58) == 30
+    return ushr_64_64(x.ubdHi64, 58) == 30;
 }
 
 pub(crate) fn d128_isSNAN(x: D128) -> bool {
-    ushr_64_64(x.ubdHi64, 58) == 31
+    return ushr_64_64(x.ubdHi64, 58) == 31;
 }
 
 pub(crate) fn d128_isNotSNAN(x: D128) -> bool {
-    ushr_64_64(x.ubdHi64, 58) != 31
+    return ushr_64_64(x.ubdHi64, 58) != 31;
 }
 
 pub(crate) fn d128_isSubnormal(x: D128) -> bool {
-    d128_isFNZ(x) && d128_sciExp_withDigitLen(x, d128_digitLen(x)) < -6143
+    return d128_isFNZ(x) && d128_sciExp_withDigitLen(x, d128_digitLen(x)) < -6143;
 }
 
 pub(crate) fn d128_isNormal(x: D128) -> bool {
-    d128_isFNZ(x) && d128_sciExp_withDigitLen(x, d128_digitLen(x)) >= -6143
+    return d128_isFNZ(x) && d128_sciExp_withDigitLen(x, d128_digitLen(x)) >= -6143;
 }
 
 pub(crate) fn d128_isCanonical(_x: D128) -> bool {
-    true
+    return true;
 }
 
 #[inline(always)]
 pub(crate) fn bothFinite(x: D128, y: D128) -> bool {
-    d128_isFIN(x) && d128_isFIN(y)
+    return d128_isFIN(x) && d128_isFIN(y);
 }
 
 // IEEE 754-2019 §5.7.2 class codes (matching Intel bid128_class 0..9).
@@ -235,11 +235,11 @@ pub(crate) fn d128_ieeeClass(x: D128) -> i64 {
             CLASS_POSITIVE_SUBNORMAL
         };
     }
-    if d128_isNegative(x) {
+    return if d128_isNegative(x) {
         CLASS_NEGATIVE_NORMAL
     } else {
         CLASS_POSITIVE_NORMAL
-    }
+    };
 }
 
 // MARK: - Non-finite factories
@@ -250,7 +250,7 @@ const D128_NAN_HI64: i64 = 15i64 << 59;
 
 pub(crate) fn d128_infinity(sign: bool) -> D128 {
     let sign_bit = (sign as i64) << 49;
-    D128::new(0, D128_INF_HI64 | sign_bit | D128_NON_FINITE_BIAS)
+    return D128::new(0, D128_INF_HI64 | sign_bit | D128_NON_FINITE_BIAS);
 }
 
 pub(crate) fn d128_nan_64x64(
@@ -278,7 +278,7 @@ pub(crate) fn d128_nan_64x64(
     let payload_qbits = payload_hi2 << 50;
     let snan_bit = (signaling as i64) << 58;
     let ubd_hi = D128_NAN_HI64 | snan_bit | payload_qbits | sign_bit | payload_mid44_biased;
-    D128::new(payload_lo64, ubd_hi)
+    return D128::new(payload_lo64, ubd_hi);
 }
 
 // Canonical +0 (sign 0, qExp 0, coeff 0): every field zero, by the
@@ -317,25 +317,25 @@ pub(crate) fn d128_nanPayload(x: D128) -> U128 {
     let payload_mid44 = payload_mid44_biased - D128_NON_FINITE_BIAS;
     let payload_hi2 = ushr_64_64(ubd_hi, 50) & 0x03;
     let payload_hi46 = (payload_hi2 << 44) | payload_mid44;
-    fromLoHi_128_64x64(x.ubdLo64, payload_hi46)
+    return fromLoHi_128_64x64(x.ubdLo64, payload_hi46);
 }
 
 pub(crate) fn d128_quieted(x: D128) -> D128 {
     verify!("", d128_isNAN(x));
-    D128::new(x.ubdLo64, x.ubdHi64 & !(1i64 << 58))
+    return D128::new(x.ubdLo64, x.ubdHi64 & !(1i64 << 58));
 }
 
 // MARK: - Finite factories
 
 pub(crate) fn d128_zero(sign: bool, qExp: i64) -> D128 {
     let q_clamped = qExp.clamp(-6176, 6111);
-    D128::from_sign_qexp_coeff(sign, q_clamped, U128(0))
+    return D128::from_sign_qexp_coeff(sign, q_clamped, U128(0));
 }
 
 pub(crate) fn decimalFNZ_128(sign: bool, qExp: i64, coeff: U128) -> D128 {
     verify!("", qExp >= -6176 && qExp <= 6111);
     verify!("", coeff.0 != 0);
-    D128::from_sign_qexp_coeff(sign, qExp, coeff)
+    return D128::from_sign_qexp_coeff(sign, qExp, coeff);
 }
 
 // Limb-native FNZ: pack straight from coefficient dwords, no U128 build.
@@ -344,12 +344,12 @@ pub(crate) fn decimalFNZ_64x64(sign: bool, qExp: i64, dw0: i64, dw1: i64) -> D12
     verify!("", !isZero_bool_128(dw0, dw1));
     verify!("", isLt_pow10_34_bool_128(dw0, dw1));
     let qexp_and_sign = (qExp << 50) | ((sign as i64) << 49);
-    D128::new(dw0, qexp_and_sign | dw1)
+    return D128::new(dw0, qexp_and_sign | dw1);
 }
 
 #[inline(always)]
 pub(crate) fn d128_bitwiseEQ(x: D128, y: D128) -> bool {
-    (x.ubdLo64 == y.ubdLo64) && (x.ubdHi64 == y.ubdHi64)
+    return (x.ubdLo64 == y.ubdLo64) && (x.ubdHi64 == y.ubdHi64);
 }
 
 #[inline(always)]
@@ -357,10 +357,10 @@ pub(crate) fn d128_fromInt(n: i64) -> D128 {
     let mask = n >> 63;
     let abs = (n ^ mask).wrapping_sub(mask);
     let sign_bit = mask & (1i64 << 49);
-    D128::new(abs, sign_bit)
+    return D128::new(abs, sign_bit);
 }
 
 #[inline(always)]
 pub(crate) fn d128_fromUInt(u: u64) -> D128 {
-    D128::new(u as i64, 0)
+    return D128::new(u as i64, 0);
 }

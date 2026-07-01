@@ -14,33 +14,33 @@ fn flagSNan(x: D128, y: D128, ctx: &Context) {
 
 pub(crate) fn d128_minimum_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
     flagSNan(x, y, ctx);
-    d128_minimum(x, y)
+    return d128_minimum(x, y);
 }
 pub(crate) fn d128_maximum_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
     flagSNan(x, y, ctx);
-    d128_maximum(x, y)
+    return d128_maximum(x, y);
 }
 pub(crate) fn d128_minimumNumber_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
     flagSNan(x, y, ctx);
-    d128_minimumNumber(x, y)
+    return d128_minimumNumber(x, y);
 }
 pub(crate) fn d128_maximumNumber_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
     flagSNan(x, y, ctx);
-    d128_maximumNumber(x, y)
+    return d128_maximumNumber(x, y);
 }
 pub(crate) fn d128_minimumMagnitude_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
     flagSNan(x, y, ctx);
-    d128_minimumMagnitude(x, y)
+    return d128_minimumMagnitude(x, y);
 }
 pub(crate) fn d128_maximumMagnitude_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
     flagSNan(x, y, ctx);
-    d128_maximumMagnitude(x, y)
+    return d128_maximumMagnitude(x, y);
 }
 pub(crate) fn d128_minimumMagnitudeNumber_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
     flagSNan(x, y, ctx);
-    d128_minimumMagnitudeNumber(x, y)
+    return d128_minimumMagnitudeNumber(x, y);
 }
 pub(crate) fn d128_maximumMagnitudeNumber_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
     flagSNan(x, y, ctx);
-    d128_maximumMagnitudeNumber(x, y)
+    return d128_maximumMagnitudeNumber(x, y);
 }

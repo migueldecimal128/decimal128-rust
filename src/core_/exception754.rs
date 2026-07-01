@@ -16,6 +16,6 @@ impl Exception754 {
     /// The bit mask for this exception within an i64 flag word.
     #[inline(always)]
     pub(crate) fn mask(self) -> i64 {
-        1i64 << (self as i64)
+        return 1i64 << (self as i64);
     }
 }

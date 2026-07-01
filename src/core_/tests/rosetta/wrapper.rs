@@ -54,12 +54,12 @@ pub(super) fn run_all_wrapper() -> Outcome {
     for case in intel::parse(&text) {
         evaluate(&case, &mut out);
     }
-    out
+    return out;
 }
 
 fn read(path: &std::path::Path) -> String {
-    std::fs::read_to_string(path)
-        .unwrap_or_else(|e| panic!("cannot read corpus file {}: {e}", path.display()))
+    return std::fs::read_to_string(path)
+        .unwrap_or_else(|e| panic!("cannot read corpus file {}: {e}", path.display()));
 }
 
 fn evaluate(case: &Case, out: &mut Outcome) {
@@ -107,15 +107,15 @@ enum Plan {
 /// The operand parse context: only dectest follows GDAS convertFromDecimalCharacter
 /// (round + flag on parse). Intel/fptest decode context-free.
 fn pctx<'a>(case: &Case, ctx: &'a DecimalContext) -> Option<&'a DecimalContext> {
-    if case.source == Source::Dectest {
+    return if case.source == Source::Dectest {
         Some(ctx)
     } else {
         None
-    }
+    };
 }
 
 fn op_at(case: &Case, i: usize) -> &str {
-    case.operands.get(i).map(|s| s.as_str()).unwrap_or("")
+    return case.operands.get(i).map(|s| s.as_str()).unwrap_or("");
 }
 
 fn plan(case: &Case, ctx: &DecimalContext) -> Plan {
@@ -130,7 +130,7 @@ fn plan(case: &Case, ctx: &DecimalContext) -> Plan {
         return pred_cmp(case, ctx, pc, true);
     }
 
-    match op {
+    return match op {
         // Binary arithmetic (flag-tracked) — modifier-as-receiver: the context
         // is the receiver, operands are parameters (WrapperLayer.md §11).
         "add" => bin(case, pc, true, |x, y| ctx.add(x, y)),
@@ -302,7 +302,7 @@ fn plan(case: &Case, ctx: &DecimalContext) -> Plan {
         "toeng" => un(case, pc, true, DecimalStyle::Engineering, |x| x),
 
         _ => Plan::Skip,
-    }
+    };
 }
 
 // MARK: - Dispatch helpers
@@ -317,7 +317,7 @@ fn un(
     let Some(x) = decode(op_at(case, 0), pc) else {
         return Plan::Skip;
     };
-    Plan::Dec(body(x), style, check_flags)
+    return Plan::Dec(body(x), style, check_flags);
 }
 
 fn bin(
@@ -329,14 +329,14 @@ fn bin(
     let (Some(x), Some(y)) = (decode(op_at(case, 0), pc), decode(op_at(case, 1), pc)) else {
         return Plan::Skip;
     };
-    Plan::Dec(body(x, y), DecimalStyle::Automatic, check_flags)
+    return Plan::Dec(body(x, y), DecimalStyle::Automatic, check_flags);
 }
 
 fn pred(case: &Case, pc: Option<&DecimalContext>, body: impl Fn(Decimal128) -> bool) -> Plan {
     let Some(x) = decode(op_at(case, 0), pc) else {
         return Plan::Skip;
     };
-    Plan::Bool(body(x), false)
+    return Plan::Bool(body(x), false);
 }
 
 fn cmp(
@@ -348,14 +348,14 @@ fn cmp(
     let (Some(x), Some(y)) = (decode(op_at(case, 0), pc), decode(op_at(case, 1), pc)) else {
         return Plan::Skip;
     };
-    Plan::Cmp(body(x, y), check_flags)
+    return Plan::Cmp(body(x, y), check_flags);
 }
 
 fn int_op(case: &Case, pc: Option<&DecimalContext>, body: impl Fn(Decimal128) -> i64) -> Plan {
     let Some(x) = decode(op_at(case, 0), pc) else {
         return Plan::Skip;
     };
-    Plan::Int(body(x), true)
+    return Plan::Int(body(x), true);
 }
 
 /// Evaluate an IEEE compare predicate by deriving it from the three-way result.
@@ -373,12 +373,12 @@ fn pred_cmp(
     } else {
         ctx.compare(x, y)
     };
-    Plan::Bool(predicate_bool(c, case.operation.as_str()), true)
+    return Plan::Bool(predicate_bool(c, case.operation.as_str()), true);
 }
 
 fn predicate_bool(c: DecimalComparison, op: &str) -> bool {
     use DecimalComparison::{Ascending, Descending, Equal, Unordered};
-    match op {
+    return match op {
         "isequal" => c == Equal,
         "isnotequal" => c != Equal,
         "isless" | "sig_less" => c == Ascending,
@@ -392,24 +392,24 @@ fn predicate_bool(c: DecimalComparison, op: &str) -> bool {
         "islessunordered" | "sig_less_unordered" => c == Ascending || c == Unordered,
         "isgreaterunordered" | "sig_greater_unordered" => c == Descending || c == Unordered,
         _ => false,
-    }
+    };
 }
 
 /// The fixed rounding direction encoded in a direction-fixed convertToInteger op
 /// name (§11.2.3), or `None` for any other op.
 fn to_int64_direction(op: &str) -> Option<Rounding> {
-    match op {
+    return match op {
         "to_int64_rnint" | "to_int64_xrnint" => Some(Rounding::ToNearestOrEven),
         "to_int64_rninta" | "to_int64_xrninta" => Some(Rounding::ToNearestOrAwayFromZero),
         "to_int64_ceil" | "to_int64_xceil" => Some(Rounding::TowardPositive),
         "to_int64_floor" | "to_int64_xfloor" => Some(Rounding::TowardNegative),
         "to_int64_int" | "to_int64_xint" => Some(Rounding::TowardZero),
         _ => None,
-    }
+    };
 }
 
 fn is_quiet_predicate(op: &str) -> bool {
-    matches!(
+    return matches!(
         op,
         "isequal"
             | "isnotequal"
@@ -423,11 +423,11 @@ fn is_quiet_predicate(op: &str) -> bool {
             | "isnotless"
             | "isordered"
             | "isunordered"
-    )
+    );
 }
 
 fn is_signaling_predicate(op: &str) -> bool {
-    matches!(
+    return matches!(
         op,
         "sig_greater"
             | "sig_greater_equal"
@@ -437,7 +437,7 @@ fn is_signaling_predicate(op: &str) -> bool {
             | "sig_less_unordered"
             | "sig_not_greater"
             | "sig_not_less"
-    )
+    );
 }
 
 // MARK: - Operand decode (public construction only)
@@ -456,34 +456,34 @@ fn decode(s: &str, pctx: Option<&DecimalContext>) -> Option<Decimal128> {
         return bid_hex_to_u128(s).map(Decimal128::from_bid_bits);
     }
     let t = strip_quotes(s);
-    match pctx {
+    return match pctx {
         Some(ctx) => Some(ctx.parse_or_nan(t)),
         None => Some(Decimal128::parse_or_nan(t)),
-    }
+    };
 }
 
 fn hex_to_u128(hex: &str) -> Option<u128> {
-    u128::from_str_radix(hex, 16).ok()
+    return u128::from_str_radix(hex, 16).ok();
 }
 
 /// Intel bracketed BID: `[hi,lo]` (two 16-hex words) or `[hex32]`.
 fn bid_hex_to_u128(s: &str) -> Option<u128> {
     let inner = s.strip_prefix('[')?.strip_suffix(']')?;
-    if let Some((hi, lo)) = inner.split_once(',') {
+    return if let Some((hi, lo)) = inner.split_once(',') {
         let hi = u128::from_str_radix(hi, 16).ok()?;
         let lo = u128::from_str_radix(lo, 16).ok()?;
         Some((hi << 64) | lo)
     } else {
         u128::from_str_radix(inner, 16).ok()
-    }
+    };
 }
 
 fn strip_quotes(s: &str) -> &str {
-    if s.len() >= 2 && s.starts_with('\'') && s.ends_with('\'') {
+    return if s.len() >= 2 && s.starts_with('\'') && s.ends_with('\'') {
         &s[1..s.len() - 1]
     } else {
         s
-    }
+    };
 }
 
 // MARK: - Comparison
@@ -595,7 +595,7 @@ fn fptest_to_coef_exp(s: &str) -> String {
             }
         }
     }
-    t
+    return t;
 }
 
 fn compare_cmp(
@@ -716,7 +716,7 @@ fn flags_match(case: &Case, ctx: &DecimalContext) -> bool {
         expected = expected.subtracting(DecimalFlags::UNDERFLOW);
         got = got.subtracting(DecimalFlags::UNDERFLOW);
     }
-    got == expected
+    return got == expected;
 }
 
 fn flags_from_letters(letters: &str) -> DecimalFlags {
@@ -732,7 +732,7 @@ fn flags_from_letters(letters: &str) -> DecimalFlags {
         };
         f = f.union(bit);
     }
-    f
+    return f;
 }
 
 fn flag_letters(f: DecimalFlags) -> String {
@@ -752,22 +752,22 @@ fn flag_letters(f: DecimalFlags) -> String {
     if f.contains(DecimalFlags::INVALID_OPERATION) {
         s.push('i');
     }
-    s
+    return s;
 }
 
 fn is_format_op(op: &str) -> bool {
-    matches!(op, "tosci" | "toeng" | "toexp" | "toraw")
+    return matches!(op, "tosci" | "toeng" | "toexp" | "toraw");
 }
 
 fn is_min_max_number(op: &str) -> bool {
-    matches!(op, "max" | "min" | "maxmag" | "minmag")
+    return matches!(op, "max" | "min" | "maxmag" | "minmag");
 }
 
 fn source_tag(source: Source) -> &'static str {
-    match source {
+    return match source {
         Source::Dectest => "dectest",
         Source::Fptest => "fptest",
         Source::Intel => "intel",
         Source::Native => "native",
-    }
+    };
 }

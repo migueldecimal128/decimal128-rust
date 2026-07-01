@@ -23,28 +23,28 @@ pub(crate) struct Context {
 
 impl Default for Context {
     fn default() -> Context {
-        Context::new()
+        return Context::new();
     }
 }
 
 impl Context {
     /// IEEE 754 defaults: tiesToEven and an empty flag sink.
     pub(crate) fn new() -> Context {
-        Context {
+        return Context {
             round: Round::TIES_TO_EVEN,
             flags: Cell::new(Flags::new()),
-        }
+        };
     }
 
     pub(crate) fn with_rounding(rounding: Round) -> Context {
-        Context {
+        return Context {
             round: rounding,
             flags: Cell::new(Flags::new()),
-        }
+        };
     }
 
     pub(crate) fn ieee754() -> Context {
-        Context::new()
+        return Context::new();
     }
 
     #[inline(always)]
@@ -55,7 +55,7 @@ impl Context {
     }
 
     pub(crate) fn isSet(&self, exception: Exception754) -> bool {
-        self.flags.get().isSet(exception)
+        return self.flags.get().isSet(exception);
     }
 
     /// Reset the flag sink to empty (the wrapper's `DecimalContext.clear_flags`).
@@ -69,55 +69,55 @@ impl Context {
     }
 
     pub(crate) fn isOverflow(&self) -> bool {
-        self.isSet(Exception754::OVERFLOW)
+        return self.isSet(Exception754::OVERFLOW);
     }
 
     pub(crate) fn isUnderflow(&self) -> bool {
-        self.isSet(Exception754::UNDERFLOW)
+        return self.isSet(Exception754::UNDERFLOW);
     }
 
     /// Raw flag word (low 5 bits), bit positions per Exception754.
     pub(crate) fn exceptionFlagsInt(&self) -> i64 {
-        self.flags.get().raw()
+        return self.flags.get().raw();
     }
 
     pub(crate) fn raw(&self) -> i64 {
-        self.flags.get().raw()
+        return self.flags.get().raw();
     }
 
     #[cfg(feature = "std")]
     pub(crate) fn exceptionLetters(&self) -> String {
-        self.flags.get().exceptionLetters()
+        return self.flags.get().exceptionLetters();
     }
 }
 
 pub(crate) fn isRoundTowardNegative(ctx: &Context) -> bool {
-    ctx.round == Round::TOWARD_NEGATIVE
+    return ctx.round == Round::TOWARD_NEGATIVE;
 }
 
 #[inline(always)]
 pub(crate) fn isRoundTowardNegative_quiet() -> bool {
-    false
+    return false;
 }
 
 #[inline(always)]
 pub(crate) fn ctxSignalInexact_ctxnull(ctx: &Context, d: D128) -> D128 {
     ctx.set_exception(Exception754::INEXACT);
-    d
+    return d;
 }
 
 #[inline(always)]
 pub(crate) fn ctxSignalInexactOverflow_ctxnull(ctx: &Context, d: D128) -> D128 {
     ctx.set_exception(Exception754::OVERFLOW);
     ctx.set_exception(Exception754::INEXACT);
-    d
+    return d;
 }
 
 #[inline(always)]
 pub(crate) fn ctxSignalInexactUnderflow_ctxnull(ctx: &Context, d: D128) -> D128 {
     ctx.set_exception(Exception754::UNDERFLOW);
     ctx.set_exception(Exception754::INEXACT);
-    d
+    return d;
 }
 
 #[inline(always)]
@@ -125,18 +125,18 @@ pub(crate) fn ctxSignalDivByZero_ctxnull(ctxnull: Option<&Context>, sign: bool) 
     if let Some(c) = ctxnull {
         c.set_exception(Exception754::DIVISION_BY_ZERO);
     }
-    if sign {
+    return if sign {
         D128_NEG_INFINITY
     } else {
         D128_POS_INFINITY
-    }
+    };
 }
 
 pub(crate) fn ctxSignalInvalidOperation_ctxnull(
     ctxnull: Option<&Context>,
     cause: InvalidCause,
 ) -> D128 {
-    ctxSignalInvalidOperationWithResult(ctxnull, cause, D128_QNAN0)
+    return ctxSignalInvalidOperationWithResult(ctxnull, cause, D128_QNAN0);
 }
 
 pub(crate) fn ctxSignalInvalidOperationWithResult(
@@ -147,7 +147,7 @@ pub(crate) fn ctxSignalInvalidOperationWithResult(
     if let Some(c) = ctxnull {
         c.set_exception(Exception754::INVALID_OPERATION);
     }
-    result
+    return result;
 }
 
 #[inline(always)]
@@ -161,7 +161,7 @@ pub(crate) fn ctxSignalSNanOperandFound_ctxnull(ctxnull: Option<&Context>, nan: 
     if let Some(c) = ctxnull {
         c.set_exception(Exception754::INVALID_OPERATION);
     }
-    quieted
+    return quieted;
 }
 
 #[inline(never)]
@@ -174,7 +174,7 @@ pub(crate) fn ctxNanOperand2_ctxnull(ctxnull: Option<&Context>, x: D128, y: D128
     if !is_signaling {
         return the_nan;
     }
-    ctxSignalSNanOperandFound_ctxnull(ctxnull, the_nan)
+    return ctxSignalSNanOperandFound_ctxnull(ctxnull, the_nan);
 }
 
 pub(crate) fn ctxNanOperand1_ctxnull(ctxnull: Option<&Context>, x: D128) -> D128 {
@@ -182,33 +182,33 @@ pub(crate) fn ctxNanOperand1_ctxnull(ctxnull: Option<&Context>, x: D128) -> D128
     if d128_isQNAN(x) {
         return x;
     }
-    ctxSignalSNanOperandFound_ctxnull(ctxnull, x)
+    return ctxSignalSNanOperandFound_ctxnull(ctxnull, x);
 }
 
 // MARK: - Quiet (no-context) signal variants
 
 #[inline(always)]
 pub(crate) fn signalInvalidOperation_quiet(_invalidCause: InvalidCause) -> D128 {
-    D128_QNAN0
+    return D128_QNAN0;
 }
 
 #[inline(always)]
 pub(crate) fn signalDivByZero_quiet(resultSign: bool) -> D128 {
-    if resultSign {
+    return if resultSign {
         D128_NEG_INFINITY
     } else {
         D128_POS_INFINITY
-    }
+    };
 }
 
 #[inline(always)]
 pub(crate) fn signalInexactOverflow_quiet(dec: D128) -> D128 {
-    dec
+    return dec;
 }
 
 #[inline(always)]
 pub(crate) fn signalInexactUnderflow_quiet(dec: D128) -> D128 {
-    dec
+    return dec;
 }
 
 #[inline(always)]
@@ -216,7 +216,7 @@ pub(crate) fn signalInvalidOperationWithResult_quiet(
     _invalidCause: InvalidCause,
     theNaN: D128,
 ) -> D128 {
-    theNaN
+    return theNaN;
 }
 
 #[inline(always)]
@@ -225,5 +225,5 @@ pub(crate) fn signalInvalidCompare_quiet() {}
 #[inline(always)]
 pub(crate) fn signalSNanOperandFound_quiet(theNaN: D128) -> D128 {
     verify!("", d128_isNAN(theNaN));
-    d128_quieted(theNaN)
+    return d128_quieted(theNaN);
 }

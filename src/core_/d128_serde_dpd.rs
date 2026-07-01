@@ -73,7 +73,7 @@ pub(crate) fn dpd128Decode(dpdHi: i64, dpdLo: i64) -> D128 {
     if isZero_bool_128(coeff_lo, coeff_hi) {
         return d128_zero(sign, q_exp);
     }
-    decimalFNZ_64x64(sign, q_exp, coeff_lo, coeff_hi)
+    return decimalFNZ_64x64(sign, q_exp, coeff_lo, coeff_hi);
 }
 
 // MARK: - Encode
@@ -118,7 +118,7 @@ pub(crate) fn dpd128Encode(d: D128) -> U128 {
     let sign_combo = encodeSignAndGCombinationFieldDpd128(d, most_sig_bcd4);
     let dpd_lo = (declets5_hi << 60) | declets6_lo;
     let dpd_hi = (sign_combo << 46) | ushr_64_64(declets5_hi, 4);
-    fromLoHi_128_64x64(dpd_lo, dpd_hi)
+    return fromLoHi_128_64x64(dpd_lo, dpd_hi);
 }
 
 fn encodeSignAndGCombinationFieldDpd128(d: D128, mostSigBcd4: i64) -> i64 {
@@ -142,7 +142,7 @@ fn encodeSignAndGCombinationFieldDpd128(d: D128, mostSigBcd4: i64) -> i64 {
         let is_signaling: i64 = if d128_isSNAN(d) { 1 } else { 0 };
         g_field = (0b11111 << 12) | (is_signaling << 11);
     }
-    (s_bit << 17) | g_field
+    return (s_bit << 17) | g_field;
 }
 
 // MARK: - Declet packing
@@ -158,7 +158,7 @@ fn binFromDecletsUpTo7(declets7: i64) -> i64 {
         multiplier = multiplier.wrapping_mul(1000);
         declets_t = ushr_64_64(declets_t, 10);
     }
-    bin
+    return bin;
 }
 
 fn declets6FromBin(bin: i64) -> i64 {
@@ -174,7 +174,7 @@ fn declets6FromBin(bin: i64) -> i64 {
         shift += 10;
         t = q;
     }
-    declets6
+    return declets6;
 }
 
 // MARK: - Declet codec (Cowlishaw, branchless)
@@ -225,7 +225,7 @@ pub(crate) fn dpdDecodeDeclet(declet: i64) -> i64 {
     verify!("", d1 <= 9);
     verify!("", d0 <= 9);
 
-    d2 * 100 + d1 * 10 + d0
+    return d2 * 100 + d1 * 10 + d0;
 }
 
 pub(crate) fn dpdEncodeDeclet(n: i64) -> i64 {
@@ -271,7 +271,7 @@ pub(crate) fn dpdEncodeDeclet(n: i64) -> i64 {
     let x = e | ((a & i) | (na & k));
     let y = m;
 
-    (p << 9)
+    return (p << 9)
         | (q << 8)
         | (r << 7)
         | (s << 6)
@@ -280,17 +280,17 @@ pub(crate) fn dpdEncodeDeclet(n: i64) -> i64 {
         | (v << 3)
         | (w << 2)
         | (x << 1)
-        | y
+        | y;
 }
 
 // MARK: - Convenience surface
 
 pub(crate) fn d128_fromDPD(dpd: U128) -> D128 {
-    dpd128Decode(dpd.dw1(), dpd.dw0())
+    return dpd128Decode(dpd.dw1(), dpd.dw0());
 }
 
 pub(crate) fn d128_toDPD(x: D128) -> U128 {
-    dpd128Encode(x)
+    return dpd128Encode(x);
 }
 
 // MARK: - IBM dectest hex parser
@@ -305,7 +305,7 @@ pub(crate) fn dpd128ParseDecTestHex(s: &str) -> Option<U128> {
     }
     let hi = parseHex16DecTest(chars, 1)?;
     let lo = parseHex16DecTest(chars, 17)?;
-    Some(fromLoHi_128_64x64(lo, hi))
+    return Some(fromLoHi_128_64x64(lo, hi));
 }
 
 fn parseHex16DecTest(chars: &[u8], off: usize) -> Option<i64> {
@@ -325,5 +325,5 @@ fn parseHex16DecTest(chars: &[u8], off: usize) -> Option<i64> {
         dw = (dw << 4) | nib;
         i += 1;
     }
-    Some(dw)
+    return Some(dw);
 }

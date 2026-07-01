@@ -18,5 +18,5 @@ pub(crate) fn cmpMagD38(x: D38, y: D38) -> i64 {
         x_aligned = U256::from_lo(d38_u128(x).0);
         y_aligned = mulPow10_256_128(y.coeffLo64, y.coeffHi64, -q_delta);
     }
-    x_aligned.cmp(&y_aligned) as i64
+    return x_aligned.cmp(&y_aligned) as i64;
 }

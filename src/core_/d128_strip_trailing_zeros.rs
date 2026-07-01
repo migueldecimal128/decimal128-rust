@@ -10,11 +10,11 @@ use super::d128::{
 use crate::primitive::strip_s128sc_128;
 
 pub(crate) fn d128_stripTrailingZeros(x: D128, maxToStrip: i64) -> D128 {
-    stripTrailingZerosImpl(x, maxToStrip, None)
+    return stripTrailingZerosImpl(x, maxToStrip, None);
 }
 
 pub(crate) fn d128_stripTrailingZeros_ctx(x: D128, maxToStrip: i64, ctx: &Context) -> D128 {
-    stripTrailingZerosImpl(x, maxToStrip, Some(ctx))
+    return stripTrailingZerosImpl(x, maxToStrip, Some(ctx));
 }
 
 fn stripTrailingZerosImpl(x: D128, maxToStrip: i64, _ctxnull: Option<&Context>) -> D128 {
@@ -39,10 +39,10 @@ fn stripTrailingZerosImpl(x: D128, maxToStrip: i64, _ctxnull: Option<&Context>) 
     if ss.stripCount == 0 {
         return x;
     }
-    decimalFNZ_64x64(
+    return decimalFNZ_64x64(
         d128_signFlag(x),
         x_q + ss.stripCount,
         ss.stripped128().dw0(),
         ss.stripped128().dw1(),
-    )
+    );
 }

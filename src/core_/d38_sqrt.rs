@@ -14,5 +14,5 @@ pub(crate) fn d38_sqrt(x: D38) -> D38 {
     verify!("", !d38_signFlag(x));
 
     let f = sqrtFloorScaled(d38_u128(x), d38_qExp(x), d38_digitLen(x));
-    finalize38_256(false, f.resultQExp, f.s, f.residue)
+    return finalize38_256(false, f.resultQExp, f.s, f.residue);
 }

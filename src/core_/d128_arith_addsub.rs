@@ -34,17 +34,17 @@ pub(crate) fn d128_add_rnd_ctxnull(
     if d128_isZER(y) {
         return preferMinimumQExp_exact(x, d128_qExp(y));
     }
-    addFnzFnz_rnd_ctxnull(x, y, rounding, ctxnull)
+    return addFnzFnz_rnd_ctxnull(x, y, rounding, ctxnull);
 }
 
 pub(crate) fn d128_add_tte(x: D128, y: D128) -> D128 {
-    d128_add_rnd_ctxnull(x, y, Round::TIES_TO_EVEN, None)
+    return d128_add_rnd_ctxnull(x, y, Round::TIES_TO_EVEN, None);
 }
 pub(crate) fn d128_add_rnd(x: D128, y: D128, rnd: Round) -> D128 {
-    d128_add_rnd_ctxnull(x, y, rnd, None)
+    return d128_add_rnd_ctxnull(x, y, rnd, None);
 }
 pub(crate) fn d128_add_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
-    d128_add_rnd_ctxnull(x, y, ctx.round, Some(ctx))
+    return d128_add_rnd_ctxnull(x, y, ctx.round, Some(ctx));
 }
 
 #[inline(never)]
@@ -101,11 +101,11 @@ fn addFnzFnz_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: Option<&Con
         );
     }
     // unaligned
-    if d128_signFlag(x) == d128_signFlag(y) {
+    return if d128_signFlag(x) == d128_signFlag(y) {
         addFnzFnzUnalignedLikeSign_rnd_ctxnull(x, y, rounding, ctxnull)
     } else {
         addFnzFnzUnalignedUnlikeSign_rnd_ctxnull(x, y, rounding, ctxnull)
-    }
+    };
 }
 
 // MARK: - Subtract
@@ -138,17 +138,17 @@ pub(crate) fn d128_subtract_rnd_ctxnull(
     if d128_isNonFinite(x) || d128_isNonFinite(y_neg) || d128_isZER(x) || d128_isZER(y_neg) {
         return d128_add_rnd_ctxnull(x, y_neg, rounding, ctxnull);
     }
-    addFnzFnz_rnd_ctxnull(x, y_neg, rounding, ctxnull)
+    return addFnzFnz_rnd_ctxnull(x, y_neg, rounding, ctxnull);
 }
 
 pub(crate) fn d128_subtract_tte(x: D128, y: D128) -> D128 {
-    d128_subtract_rnd_ctxnull(x, y, Round::TIES_TO_EVEN, None)
+    return d128_subtract_rnd_ctxnull(x, y, Round::TIES_TO_EVEN, None);
 }
 pub(crate) fn d128_subtract_rnd(x: D128, y: D128, rnd: Round) -> D128 {
-    d128_subtract_rnd_ctxnull(x, y, rnd, None)
+    return d128_subtract_rnd_ctxnull(x, y, rnd, None);
 }
 pub(crate) fn d128_subtract_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
-    d128_subtract_rnd_ctxnull(x, y, ctx.round, Some(ctx))
+    return d128_subtract_rnd_ctxnull(x, y, ctx.round, Some(ctx));
 }
 
 #[inline(never)]
@@ -214,14 +214,14 @@ fn addFnzFnzUnalignedLikeSign_rnd_ctxnull(
     let q = fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
     let residue = qr.residue;
     z_coeff = add_128_128x128(z_coeff.dw0(), z_coeff.dw1(), q.dw0(), q.dw1());
-    finalizeAddSubFnz_128_ctxnull(
+    return finalizeAddSubFnz_128_ctxnull(
         d128_signFlag(m),
         q_align,
         z_coeff,
         residue,
         rounding,
         ctxnull,
-    )
+    );
 }
 
 fn addFnzFnzUnalignedUnlikeSign_rnd_ctxnull(
@@ -233,7 +233,7 @@ fn addFnzFnzUnalignedUnlikeSign_rnd_ctxnull(
     verify!("", d128_qExp(x) != d128_qExp(y));
     verify!("", d128_signFlag(x) != d128_signFlag(y));
     let cmp = cmpMagFnzFnz(x, y);
-    if cmp > 0 {
+    return if cmp > 0 {
         subMagUnalignedFnzFnz_rnd_ctxnull(d128_signFlag(x), x, y, rounding, ctxnull)
     } else if cmp < 0 {
         subMagUnalignedFnzFnz_rnd_ctxnull(d128_signFlag(y), y, x, rounding, ctxnull)
@@ -242,7 +242,7 @@ fn addFnzFnzUnalignedUnlikeSign_rnd_ctxnull(
             rounding == Round::TOWARD_NEGATIVE,
             d128_qExp(x).min(d128_qExp(y)),
         )
-    }
+    };
 }
 
 fn addNonFinite_rnd_ctxnull(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
@@ -260,7 +260,10 @@ fn addNonFinite_rnd_ctxnull(x: D128, y: D128, ctxnull: Option<&Context>) -> D128
     if d128_signFlag(x) == d128_signFlag(y) {
         return x;
     }
-    ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::MAGNITUDE_SUBTRACTION_OF_INFINITIES)
+    return ctxSignalInvalidOperation_ctxnull(
+        ctxnull,
+        InvalidCause::MAGNITUDE_SUBTRACTION_OF_INFINITIES,
+    );
 }
 
 // MARK: - Shared helpers
@@ -286,7 +289,7 @@ pub(crate) fn preferMinimumQExp_exact(x: D128, otherExp: i64) -> D128 {
     };
     let z_q = x_q - shift_left;
     verify!("", isCanonical34_128(z_q, z_coeff));
-    D128::from_sign_qexp_coeff(x_sign, z_q, z_coeff)
+    return D128::from_sign_qexp_coeff(x_sign, z_q, z_coeff);
 }
 
 pub(crate) fn subMagUnalignedFnzFnz_rnd_ctxnull(
@@ -399,5 +402,5 @@ pub(crate) fn subMagUnalignedFnzFnz_rnd_ctxnull(
         residue = residueSubtractionInverse(raw_residue);
         z_coeff = sub_128_128x128(z_coeff.dw0(), z_coeff.dw1(), 1, 0);
     }
-    finalizeAddSubFnz_128_ctxnull(zSign, q_align, z_coeff, residue, rounding, ctxnull)
+    return finalizeAddSubFnz_128_ctxnull(zSign, q_align, z_coeff, residue, rounding, ctxnull);
 }

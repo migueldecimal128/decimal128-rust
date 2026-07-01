@@ -9,11 +9,11 @@ use super::*;
 use crate::primitive::*;
 
 pub(crate) fn d128_isTotallyOrdered(x: D128, other: D128) -> bool {
-    compareTotalOrder(x, other) <= 0
+    return compareTotalOrder(x, other) <= 0;
 }
 
 pub(crate) fn d128_isTotallyOrderedMag(x: D128, other: D128) -> bool {
-    compareTotalOrderMag(x, other) <= 0
+    return compareTotalOrderMag(x, other) <= 0;
 }
 
 /// Negative / 0 / positive, like memcmp.
@@ -25,7 +25,7 @@ pub(crate) fn compareTotalOrder(x: D128, y: D128) -> i64 {
         return (x_sign_mask << 1) + 1;
     }
     let cmp_mag = compareTotalOrderMag(x, y);
-    negateForSign(cmp_mag, x_sign_mask)
+    return negateForSign(cmp_mag, x_sign_mask);
 }
 
 pub(crate) fn compareTotalOrderMag(x: D128, y: D128) -> i64 {
@@ -34,7 +34,7 @@ pub(crate) fn compareTotalOrderMag(x: D128, y: D128) -> i64 {
     if !x_nan && !y_nan {
         return totalOrderCompareMagNonNaN(x, y);
     }
-    compareTotalOrderMagNaN(x, y, x_nan, y_nan)
+    return compareTotalOrderMagNaN(x, y, x_nan, y_nan);
 }
 
 fn totalOrderCompareMagNonNaN(x: D128, y: D128) -> i64 {
@@ -56,7 +56,7 @@ fn totalOrderCompareMagNonNaN(x: D128, y: D128) -> i64 {
         return -1;
     }
     verify!("", d128_isZER(x) && d128_isZER(y));
-    cmp_int(d128_qExp(x), d128_qExp(y))
+    return cmp_int(d128_qExp(x), d128_qExp(y));
 }
 
 fn compareTotalOrderMagFnzFnz(x: D128, y: D128) -> i64 {
@@ -65,7 +65,7 @@ fn compareTotalOrderMagFnzFnz(x: D128, y: D128) -> i64 {
     // Equal magnitudes (same cohort) tie-break on exponent. Branchless:
     // mask = -1 iff cmp_mag == 0, else 0.
     let cmp_mag_is_zero_mask = !(cmp_mag | cmp_mag.wrapping_neg()) >> 63;
-    cmp_mag | (cmp_exp & cmp_mag_is_zero_mask)
+    return cmp_mag | (cmp_exp & cmp_mag_is_zero_mask);
 }
 
 fn compareTotalOrderMagNaN(x: D128, y: D128, xNaN: bool, yNaN: bool) -> i64 {
@@ -85,20 +85,20 @@ fn compareTotalOrderMagNaN(x: D128, y: D128, xNaN: bool, yNaN: bool) -> i64 {
     // Same NaN kind: order by payload.
     let x_payload = d128_nanPayload(x);
     let y_payload = d128_nanPayload(y);
-    cmp_int_128x128(
+    return cmp_int_128x128(
         x_payload.dw0(),
         x_payload.dw1(),
         y_payload.dw0(),
         y_payload.dw1(),
-    )
+    );
 }
 
 #[inline(always)]
 fn cmp_int(a: i64, b: i64) -> i64 {
-    (a > b) as i64 - (a < b) as i64
+    return (a > b) as i64 - (a < b) as i64;
 }
 
 #[inline(always)]
 fn negateForSign(cmp: i64, signMask: i64) -> i64 {
-    (cmp ^ signMask).wrapping_sub(signMask)
+    return (cmp ^ signMask).wrapping_sub(signMask);
 }

@@ -4,7 +4,7 @@ use crate::core_::*;
 use crate::primitive::U128;
 
 fn p(s: &str) -> D128 {
-    d128_parse(s).unwrap()
+    return d128_parse(s).unwrap();
 }
 
 #[cfg(feature = "std")]

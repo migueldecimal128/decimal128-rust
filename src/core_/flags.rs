@@ -13,7 +13,7 @@ pub(crate) struct Flags {
 impl Flags {
     #[inline(always)]
     pub(crate) fn new() -> Flags {
-        Flags { bits: 0 }
+        return Flags { bits: 0 };
     }
 
     #[inline(always)]
@@ -33,14 +33,14 @@ impl Flags {
 
     #[inline(always)]
     pub(crate) fn isSet(self, exception: Exception754) -> bool {
-        (self.bits & exception.mask()) != 0
+        return (self.bits & exception.mask()) != 0;
     }
 
     /// Raw flag word; provided for fast "any flags set?" checks and for
     /// serialization in test harnesses.
     #[inline(always)]
     pub(crate) fn raw(self) -> i64 {
-        self.bits
+        return self.bits;
     }
 
     /// Canonical `xuozi`-ordered letter rendering of the signaled exceptions —
@@ -63,6 +63,6 @@ impl Flags {
         if self.isSet(Exception754::INVALID_OPERATION) {
             s.push('i');
         }
-        s
+        return s;
     }
 }

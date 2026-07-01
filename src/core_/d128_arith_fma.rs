@@ -25,17 +25,17 @@ pub(crate) fn d128_fma_rnd_ctxnull(
         let product = D128::from_sign_qexp_coeff(prod_sign_flag, prod_q_exp, U128(prod.lo()));
         return d128_add_rnd_ctxnull(product, a, rounding, ctxnull);
     }
-    fmaSlow_rnd_ctxnull(x, y, a, U128(prod.hi()), U128(prod.lo()), rounding, ctxnull)
+    return fmaSlow_rnd_ctxnull(x, y, a, U128(prod.hi()), U128(prod.lo()), rounding, ctxnull);
 }
 
 pub(crate) fn d128_fma_tte(x: D128, y: D128, a: D128) -> D128 {
-    d128_fma_rnd_ctxnull(x, y, a, Round::TIES_TO_EVEN, None)
+    return d128_fma_rnd_ctxnull(x, y, a, Round::TIES_TO_EVEN, None);
 }
 pub(crate) fn d128_fma_rnd(x: D128, y: D128, a: D128, rnd: Round) -> D128 {
-    d128_fma_rnd_ctxnull(x, y, a, rnd, None)
+    return d128_fma_rnd_ctxnull(x, y, a, rnd, None);
 }
 pub(crate) fn d128_fma_ctx(x: D128, y: D128, a: D128, ctx: &Context) -> D128 {
-    d128_fma_rnd_ctxnull(x, y, a, ctx.round, Some(ctx))
+    return d128_fma_rnd_ctxnull(x, y, a, ctx.round, Some(ctx));
 }
 
 #[inline(never)]
@@ -90,7 +90,7 @@ fn fmaSlow_rnd_ctxnull(
 
     let prod_u256 = U256::from_hi_lo(prodHi.0, prodLo.0);
     let zero_sign = rounding == Round::TOWARD_NEGATIVE;
-    addWideAndFinalize_rnd_ctxnull(
+    return addWideAndFinalize_rnd_ctxnull(
         prod_sign,
         prod_q,
         prod_u256,
@@ -100,7 +100,7 @@ fn fmaSlow_rnd_ctxnull(
         zero_sign,
         rounding,
         ctxnull,
-    )
+    );
 }
 
 #[inline(never)]
@@ -137,7 +137,7 @@ fn fmaNanOperand_ctxnull(x: D128, y: D128, a: D128, ctxnull: Option<&Context>) -
             quieted,
         );
     }
-    quieted
+    return quieted;
 }
 
 #[inline(never)]
@@ -163,12 +163,12 @@ fn fmaZeroProd_ctxnull(
     if prod_q < d128_qExp(a) {
         return preferMinimumQExp_exact(a, prod_q);
     }
-    a
+    return a;
 }
 
 fn fmaInfProdCtx(infSign: bool, _a: D128) -> D128 {
     verify!("", !d128_isNAN(_a) && d128_isFIN(_a));
-    d128_infinity(infSign)
+    return d128_infinity(infSign);
 }
 
 #[inline(never)]
@@ -187,7 +187,7 @@ fn fmaFnzFnzZer_ctxnull(
     if d128_isFIN(product_d128) && !d128_isZER(product_d128) {
         return preferMinimumQExp_exact(product_d128, d128_qExp(a));
     }
-    product_d128
+    return product_d128;
 }
 
 fn addWideAndFinalize_rnd_ctxnull(
@@ -223,7 +223,7 @@ fn addWideAndFinalize_rnd_ctxnull(
         n_coeff = prodCoeff;
     }
 
-    if m_sign == n_sign {
+    return if m_sign == n_sign {
         addWideAndFinalizeLikeSign_rnd_ctxnull(
             m_sign, m_q, m_coeff, n_q, n_coeff, rounding, ctxnull,
         )
@@ -231,7 +231,7 @@ fn addWideAndFinalize_rnd_ctxnull(
         addWideAndFinalizeUnlikeSign_rnd_ctxnull(
             m_sign, m_q, m_coeff, n_sign, n_q, n_coeff, zeroSign, rounding, ctxnull,
         )
-    }
+    };
 }
 
 #[inline(always)]
@@ -272,7 +272,7 @@ fn addWideAndFinalizeLikeSign_rnd_ctxnull(
         n_aligned.dw2,
         n_aligned.dw3,
     );
-    finalize_256_ctxnull(sign, q_align, coeff_sum, qr.residue, rounding, ctxnull)
+    return finalize_256_ctxnull(sign, q_align, coeff_sum, qr.residue, rounding, ctxnull);
 }
 
 #[inline(always)]
@@ -336,12 +336,12 @@ fn addWideAndFinalizeUnlikeSign_rnd_ctxnull(
     let dec = sub_256_256x256(
         diff.dw0, diff.dw1, diff.dw2, diff.dw3, one.dw0, one.dw1, one.dw2, one.dw3,
     );
-    finalize_256_ctxnull(
+    return finalize_256_ctxnull(
         mSign,
         q_align,
         dec,
         residueSubtractionInverse(residue),
         rounding,
         ctxnull,
-    )
+    );
 }

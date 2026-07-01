@@ -28,29 +28,29 @@ pub(super) const CORPUS_FILES: &[&str] = &[
 /// Map an fptest operator symbol to the canonical op token. `None` for an
 /// out-of-scope operator (none currently — fptest carries only `+ - * /`).
 fn operation_for(symbol: &str) -> Option<&'static str> {
-    match symbol {
+    return match symbol {
         "+" => Some("add"),
         "-" => Some("subtract"),
         "*" => Some("multiply"),
         "/" => Some("divide"),
         _ => None,
-    }
+    };
 }
 
 fn rounding_for(round: &str) -> Round {
-    match round {
+    return match round {
         "=0" => Round::TIES_TO_EVEN,
         "=^" => Round::TIES_TO_AWAY,
         ">" => Round::TOWARD_POSITIVE,
         "<" => Round::TOWARD_NEGATIVE,
         "0" => Round::TOWARD_ZERO,
         _ => panic!("unknown fptest rounding '{round}'"),
-    }
+    };
 }
 
 /// A trap column is a non-empty run of exception letters (xuozi).
 fn is_trapped_exception(s: &str) -> bool {
-    !s.is_empty() && s.chars().all(|c| "xuozi".contains(c))
+    return !s.is_empty() && s.chars().all(|c| "xuozi".contains(c));
 }
 
 /// Parse a whole fptest file's text into in-scope cases.
@@ -61,7 +61,7 @@ pub(super) fn parse(input: &str) -> Vec<Case> {
             out.push(case);
         }
     }
-    out
+    return out;
 }
 
 fn parse_line(line: &str) -> Option<Case> {
@@ -104,7 +104,7 @@ fn parse_line(line: &str) -> Option<Case> {
 
     let exceptions = if i < tokens.len() { tokens[i] } else { "" };
 
-    Some(Case {
+    return Some(Case {
         source: Source::Fptest,
         text: line.to_string(),
         operation: operation.to_string(),
@@ -113,5 +113,5 @@ fn parse_line(line: &str) -> Option<Case> {
         expected_flags: flag_letters_canonical(exceptions),
         rounding: rounding_for(round),
         traps: traps.to_string(),
-    })
+    });
 }

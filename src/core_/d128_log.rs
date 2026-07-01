@@ -10,31 +10,31 @@ use crate::primitive::*;
 // MARK: - ln ladder
 
 pub(crate) fn d128_ln_tte(x: D128) -> D128 {
-    d128_ln_rnd_ctxnull(x, Round::TIES_TO_EVEN, None)
+    return d128_ln_rnd_ctxnull(x, Round::TIES_TO_EVEN, None);
 }
 pub(crate) fn d128_ln_rnd(x: D128, rnd: Round) -> D128 {
-    d128_ln_rnd_ctxnull(x, rnd, None)
+    return d128_ln_rnd_ctxnull(x, rnd, None);
 }
 pub(crate) fn d128_ln_ctx(x: D128, ctx: &Context) -> D128 {
-    d128_ln_rnd_ctxnull(x, ctx.round, Some(ctx))
+    return d128_ln_rnd_ctxnull(x, ctx.round, Some(ctx));
 }
 pub(crate) fn d128_ln_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
-    logDispatch(x, false, rounding, ctxnull)
+    return logDispatch(x, false, rounding, ctxnull);
 }
 
 // MARK: - log10 ladder
 
 pub(crate) fn d128_log10_tte(x: D128) -> D128 {
-    d128_log10_rnd_ctxnull(x, Round::TIES_TO_EVEN, None)
+    return d128_log10_rnd_ctxnull(x, Round::TIES_TO_EVEN, None);
 }
 pub(crate) fn d128_log10_rnd(x: D128, rnd: Round) -> D128 {
-    d128_log10_rnd_ctxnull(x, rnd, None)
+    return d128_log10_rnd_ctxnull(x, rnd, None);
 }
 pub(crate) fn d128_log10_ctx(x: D128, ctx: &Context) -> D128 {
-    d128_log10_rnd_ctxnull(x, ctx.round, Some(ctx))
+    return d128_log10_rnd_ctxnull(x, ctx.round, Some(ctx));
 }
 pub(crate) fn d128_log10_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
-    logDispatch(x, true, rounding, ctxnull)
+    return logDispatch(x, true, rounding, ctxnull);
 }
 
 // MARK: - Dispatch (IEEE 754-2019 §9.2 special cases)
@@ -61,7 +61,7 @@ fn logDispatch(x: D128, isLog10: bool, rounding: Round, ctxnull: Option<&Context
     if d128_signFlag(x) {
         return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::LOG_OF_NEG_NUMBER);
     }
-    D128_POS_INFINITY // log(+∞) = +∞
+    return D128_POS_INFINITY; // log(+∞) = +∞
 }
 
 // MARK: - Magnitude
@@ -89,7 +89,7 @@ fn logImplFNZ(x: D128, isLog10: bool, rounding: Round, ctxnull: Option<&Context>
     if let Some(ctx) = ctxnull {
         return ctxSignalInexact_ctxnull(ctx, result);
     }
-    result
+    return result;
 }
 
 /// The 38-digit ln / log10 of a positive finite-nonzero value, as a D38 *before*
@@ -137,7 +137,7 @@ pub(crate) fn logMagnitudeD38(xd: D38, isLog10: bool) -> D38 {
         r = d38_fma(r, two_pow_n, LN_TABLE[k as usize]);
         r = d38_fma(e_val, LN10, r);
     }
-    r
+    return r;
 }
 
 /// [9,9] Padé: returns P(z)/Q(z) via Horner with fused multiply-adds. Shared by
@@ -157,7 +157,7 @@ pub(crate) fn padeEval(zArg: D38, p: &[D38], q: &[D38]) -> D38 {
         i -= 1;
     }
 
-    d38_divide(p_acc, q_acc)
+    return d38_divide(p_acc, q_acc);
 }
 
 /// The leading decimal digit of x rounded to nearest (ties away), in [1,10];
@@ -172,12 +172,12 @@ fn extractKMostSigDigitRounded(x: D38) -> i64 {
     if qr.residue == RESIDUE_HALF || qr.residue == RESIDUE_GT_HALF {
         d += 1; // ties away from zero
     }
-    d
+    return d;
 }
 
 /// True iff x is exactly an integer power of ten (1·10^n) — the log10 fast path.
 fn isExactPowerOf10(x: D128) -> bool {
     let digit_len = d128_digitLen(x);
     let c = d128_u128(x);
-    cmp_int_128x128_pow10(c.dw0(), c.dw1(), digit_len - 1) == 0
+    return cmp_int_128x128_pow10(c.dw0(), c.dw1(), digit_len - 1) == 0;
 }

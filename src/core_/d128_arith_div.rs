@@ -6,13 +6,13 @@ use super::*;
 use crate::primitive::*;
 
 pub(crate) fn d128_divide_tte(x: D128, y: D128) -> D128 {
-    d128_divide_rnd_ctxnull(x, y, Round::TIES_TO_EVEN, None)
+    return d128_divide_rnd_ctxnull(x, y, Round::TIES_TO_EVEN, None);
 }
 pub(crate) fn d128_divide_rnd(x: D128, y: D128, rnd: Round) -> D128 {
-    d128_divide_rnd_ctxnull(x, y, rnd, None)
+    return d128_divide_rnd_ctxnull(x, y, rnd, None);
 }
 pub(crate) fn d128_divide_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
-    d128_divide_rnd_ctxnull(x, y, ctx.round, Some(ctx))
+    return d128_divide_rnd_ctxnull(x, y, ctx.round, Some(ctx));
 }
 
 pub(crate) fn d128_divide_rnd_ctxnull(
@@ -44,7 +44,7 @@ pub(crate) fn d128_divide_rnd_ctxnull(
     if d128_isINF(y) {
         return d128_zero(result_sign, -6176);
     }
-    d128_infinity(result_sign)
+    return d128_infinity(result_sign);
 }
 
 fn divFnzFnz_rnd_ctx(
@@ -106,7 +106,7 @@ fn divFnzFnz_rnd_ctx(
         q_z += ss.stripCount;
     }
 
-    finalize_128_ctxnull(resultSign, q_z, coefficient, residue, rounding, ctxnull)
+    return finalize_128_ctxnull(resultSign, q_z, coefficient, residue, rounding, ctxnull);
 }
 
 // PT fast path: divide by a power of ten (value 10^(m + qExp(y))).
@@ -130,14 +130,14 @@ fn divPow10Divisor_rnd_ctx(
         coefficient = ss.stripped128();
         q_z += ss.stripCount;
     }
-    finalize_128_ctxnull(
+    return finalize_128_ctxnull(
         resultSign,
         q_z,
         coefficient,
         RESIDUE_EXACT,
         rounding,
         ctxnull,
-    )
+    );
 }
 
 // Quotient-first divide finish for a CD-width divisor (digitLen(y) <= 4; ET is drawn at
@@ -205,14 +205,14 @@ fn divQuotientFirstFinish_rnd_ctx(
         coefficient = ss.stripped128();
         q_z += ss.stripCount;
     }
-    finalize_128_ctxnull(
+    return finalize_128_ctxnull(
         resultSign,
         q_z,
         coefficient,
         frac.residue,
         rounding,
         ctxnull,
-    )
+    );
 }
 
 // MARK: - divideInteger
@@ -221,10 +221,10 @@ fn divQuotientFirstFinish_rnd_ctx(
 // no `_rnd`/`_tte` rung. `_ctxnull` is the general body; `_ctx`/bare forward.
 
 pub(crate) fn d128_divideInteger(x: D128, y: D128) -> D128 {
-    d128_divideInteger_ctxnull(x, y, None)
+    return d128_divideInteger_ctxnull(x, y, None);
 }
 pub(crate) fn d128_divideInteger_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
-    d128_divideInteger_ctxnull(x, y, Some(ctx))
+    return d128_divideInteger_ctxnull(x, y, Some(ctx));
 }
 
 pub(crate) fn d128_divideInteger_ctxnull(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
@@ -255,7 +255,7 @@ pub(crate) fn d128_divideInteger_ctxnull(x: D128, y: D128, ctxnull: Option<&Cont
         return d128_infinity(result_sign);
     }
     // y is INF, x finite -> 0.
-    d128_zero(result_sign, 0)
+    return d128_zero(result_sign, 0);
 }
 
 fn divIntFnzFnz_rnd_ctx(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
@@ -284,11 +284,11 @@ fn divIntFnzFnz_rnd_ctx(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
             InvalidCause::DIV_INT_OVERFLOWS_COEFFICIENT,
         );
     }
-    decimalFNZ_128(
+    return decimalFNZ_128(
         d128_signFlag(q2),
         0,
         mulPow10_128_128(q2.ubdLo64, d128_hi49(q2), z_q),
-    )
+    );
 }
 
 // MARK: - Remainder
@@ -299,10 +299,10 @@ fn divIntFnzFnz_rnd_ctx(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
 // tiesToEven choice in remainderNear.
 
 pub(crate) fn d128_remainderTrunc(x: D128, y: D128) -> D128 {
-    d128_remainderTrunc_ctxnull(x, y, None)
+    return d128_remainderTrunc_ctxnull(x, y, None);
 }
 pub(crate) fn d128_remainderTrunc_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
-    d128_remainderTrunc_ctxnull(x, y, Some(ctx))
+    return d128_remainderTrunc_ctxnull(x, y, Some(ctx));
 }
 
 pub(crate) fn d128_remainderTrunc_ctxnull(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
@@ -329,14 +329,14 @@ pub(crate) fn d128_remainderTrunc_ctxnull(x: D128, y: D128, ctxnull: Option<&Con
         );
     }
     // x is FIN, y is INF: remainder is x.
-    x
+    return x;
 }
 
 pub(crate) fn d128_remainderNear(x: D128, y: D128) -> D128 {
-    d128_remainderNear_ctxnull(x, y, None)
+    return d128_remainderNear_ctxnull(x, y, None);
 }
 pub(crate) fn d128_remainderNear_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
-    d128_remainderNear_ctxnull(x, y, Some(ctx))
+    return d128_remainderNear_ctxnull(x, y, Some(ctx));
 }
 
 pub(crate) fn d128_remainderNear_ctxnull(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
@@ -361,7 +361,7 @@ pub(crate) fn d128_remainderNear_ctxnull(x: D128, y: D128, ctxnull: Option<&Cont
             InvalidCause::INF_NUMERATOR_IN_REMAINDER_OP,
         );
     }
-    x
+    return x;
 }
 
 /// Computes `r = x - trunc(x/y)*y` and reports whether the (positive)
@@ -408,7 +408,7 @@ fn remTruncFnzFnz(x: D128, y: D128, ctxnull: Option<&Context>) -> (D128, bool) {
             trunc_is_odd,
         );
     }
-    (r1, trunc_is_odd)
+    return (r1, trunc_is_odd);
 }
 
 /// Computes `x - round(x/y, tiesToEven) * y`. `|result| <= |y|/2`.
@@ -438,5 +438,5 @@ fn remainderNearFnzFnz(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
     if cmp > 0 || (cmp == 0 && trunc_is_odd) {
         return r2;
     }
-    r1
+    return r1;
 }

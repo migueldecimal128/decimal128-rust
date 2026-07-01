@@ -34,7 +34,7 @@ pub(crate) fn div_128_pow10_checked_q128res(x: U128, pow10: i64) -> Quot128Resid
         // pow10 == digitLen
         residueFromDecadeWithDigitLen_128(x.dw0(), x.dw1(), digit_len)
     };
-    Quot128Residue::from_quot(U128(0), residue)
+    return Quot128Residue::from_quot(U128(0), residue);
 }
 
 pub(crate) fn div_128_pow10_q128res(x: U128, pow10: i64) -> Quot128Residue {
@@ -48,7 +48,7 @@ pub(crate) fn div_128_pow10_q128res(x: U128, pow10: i64) -> Quot128Residue {
     if pow10 == 1 {
         return div1e1_q128res_128_magic(x.dw0(), x.dw1());
     }
-    divPow10_q128res_128_recipmul(x.dw0(), x.dw1(), pow10)
+    return divPow10_q128res_128_recipmul(x.dw0(), x.dw1(), pow10);
 }
 
 pub(crate) fn div_256_pow10_checked_q256res(x: U256, pow10: i64) -> Quot256Residue {
@@ -71,7 +71,7 @@ pub(crate) fn div_256_pow10_checked_q256res(x: U256, pow10: i64) -> Quot256Resid
         // pow10 == digitLen
         residueFromDecadeWithDigitLen_256(x, digit_len)
     };
-    Quot256Residue::from_quot(U256::zero(), residue)
+    return Quot256Residue::from_quot(U256::zero(), residue);
 }
 
 // Currently only used by AddWide.
@@ -102,7 +102,7 @@ pub(crate) fn div_256_pow10_q256res(x: U256, pow10: i64) -> Quot256Residue {
         quotient = U256::new(qr.quotDw0, qr.quotDw1, 0, 0);
         pow10_remaining -= chunk;
     }
-    Quot256Residue::from_quot(quotient, total_residue)
+    return Quot256Residue::from_quot(quotient, total_residue);
 }
 
 pub(crate) fn div_256_pow10_q128res(x: U256, pow10: i64) -> Quot128Residue {
@@ -120,5 +120,5 @@ pub(crate) fn div_256_pow10_q128res(x: U256, pow10: i64) -> Quot128Residue {
     // split. It is flat in k where the barrett-loop grew with k, so it is a win
     // across the range (and retires the rrmp10-256 machinery). Mirrors the 128-bit
     // recipmul collapse (D45).
-    divPow10_q128res_256_recipmul(x.dw0, x.dw1, x.dw2, x.dw3, pow10)
+    return divPow10_q128res_256_recipmul(x.dw0, x.dw1, x.dw2, x.dw3, pow10);
 }

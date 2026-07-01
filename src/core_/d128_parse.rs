@@ -14,16 +14,16 @@ struct D128ParseResult {
 
 impl D128ParseResult {
     fn success(value: D128) -> D128ParseResult {
-        D128ParseResult {
+        return D128ParseResult {
             status: ParseStatus::SUCCESS,
             value,
-        }
+        };
     }
     fn failure(status: ParseStatus) -> D128ParseResult {
-        D128ParseResult {
+        return D128ParseResult {
             status,
             value: D128_QNAN0,
-        }
+        };
     }
 }
 
@@ -37,13 +37,13 @@ struct FiniteParseResult {
 
 impl FiniteParseResult {
     fn failure(status: ParseStatus) -> FiniteParseResult {
-        FiniteParseResult {
+        return FiniteParseResult {
             status,
             sign: false,
             qExp: 0,
             coeff: U128(0),
             residue: RESIDUE_EXACT,
-        }
+        };
     }
 }
 
@@ -56,10 +56,10 @@ struct Txt<'a> {
 
 impl<'a> Txt<'a> {
     fn new(s: &'a str) -> Txt<'a> {
-        Txt {
+        return Txt {
             bytes: s.as_bytes(),
             pos: 0,
-        }
+        };
     }
 
     fn nextChar(&mut self) -> u8 {
@@ -69,7 +69,7 @@ impl<'a> Txt<'a> {
             0
         };
         self.pos += 1;
-        b
+        return b;
     }
 
     fn nextCharLowercase(&mut self) -> u8 {
@@ -79,7 +79,7 @@ impl<'a> Txt<'a> {
             0
         };
         self.pos += 1;
-        b
+        return b;
     }
 }
 
@@ -93,19 +93,19 @@ pub(crate) fn d128_parse_ctxnull(s: &str, ctxnull: Option<&Context>) -> Option<D
     }
     verify!("", d128_isNAN(r.value));
     let _ = ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::PARSE_MALFORMED);
-    None
+    return None;
 }
 
 pub(crate) fn d128_parse(s: &str) -> Option<D128> {
-    d128_parse_ctxnull(s, None)
+    return d128_parse_ctxnull(s, None);
 }
 
 pub(crate) fn d128_parse_ctx(s: &str, ctx: &Context) -> Option<D128> {
-    d128_parse_ctxnull(s, Some(ctx))
+    return d128_parse_ctxnull(s, Some(ctx));
 }
 
 pub(crate) fn d128_parseOrNaN(s: &str) -> D128 {
-    d128_parse(s).unwrap_or(D128_QNAN0)
+    return d128_parse(s).unwrap_or(D128_QNAN0);
 }
 
 pub(crate) fn d38_parse(s: &str) -> D38 {
@@ -120,7 +120,7 @@ pub(crate) fn d38_parse(s: &str) -> D38 {
     if r.status == ParseStatus::SUCCESS && r.residue == RESIDUE_EXACT {
         return D38::from_sign_qexp(r.sign, r.qExp, r.coeff.dw0(), r.coeff.dw1());
     }
-    crate::verify::impossible("D38 parse error")
+    return crate::verify::impossible("D38 parse error");
 }
 
 // MARK: - Layers
@@ -151,7 +151,7 @@ fn parseDec34_ctxnull(txt: &mut Txt, ctxnull: Option<&Context>) -> D128ParseResu
     if ch_first == 0 {
         return D128ParseResult::failure(ParseStatus::EMPTY_STRING);
     }
-    D128ParseResult::failure(ParseStatus::INVALID_FORMAT)
+    return D128ParseResult::failure(ParseStatus::INVALID_FORMAT);
 }
 
 const INFINITY_BYTES: i64 = (ascii_i as i64)
@@ -183,7 +183,7 @@ fn parseInfinityText(sign: bool, chFirst: u8, txt: &mut Txt) -> D128ParseResult 
     if ch != 0 || (ch_prev != ascii_f && ch_prev != ascii_y) {
         return D128ParseResult::failure(ParseStatus::FAILURE_PARSING_INFINITY);
     }
-    D128ParseResult::success(d128_infinity(sign))
+    return D128ParseResult::success(d128_infinity(sign));
 }
 
 fn parseNanText(sign: bool, chFirst: u8, txt: &mut Txt) -> D128ParseResult {
@@ -231,7 +231,7 @@ fn parseNanText(sign: bool, chFirst: u8, txt: &mut Txt) -> D128ParseResult {
         let c = mulPow10_128_128(first19accumulator, 0, remaining_digit_count);
         add_128_128x128(c.dw0(), c.dw1(), accumulator, 0)
     };
-    D128ParseResult::success(d128_nan_64x64(sign, has_s, payload.dw0(), payload.dw1()))
+    return D128ParseResult::success(d128_nan_64x64(sign, has_s, payload.dw0(), payload.dw1()));
 }
 
 fn parseFiniteValueText(
@@ -349,11 +349,11 @@ fn parseFiniteValueText(
         add_128_128x128(c.dw0(), c.dw1(), accumulator, 0)
     };
 
-    FiniteParseResult {
+    return FiniteParseResult {
         status: ParseStatus::SUCCESS,
         sign,
         qExp: q_exp,
         coeff,
         residue,
-    }
+    };
 }

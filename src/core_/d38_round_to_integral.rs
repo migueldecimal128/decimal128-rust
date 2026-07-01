@@ -28,7 +28,7 @@ pub(crate) fn d38_roundToIntegralTiesToAway(x: D38) -> D38 {
     if isZero_bool_128(quot.dw0(), quot.dw1()) {
         return D38::from_sign_qexp(sign, 0, 0, 0);
     }
-    D38::from_sign_qexp(sign, 0, quot.dw0(), quot.dw1())
+    return D38::from_sign_qexp(sign, 0, quot.dw0(), quot.dw1());
 }
 
 /// Rounds x to an integral value toward negative infinity (floor). Used by pow.
@@ -52,7 +52,7 @@ pub(crate) fn d38_roundToIntegralTowardNegative(x: D38) -> D38 {
     if isZero_bool_128(quot.dw0(), quot.dw1()) {
         return D38::from_sign_qexp(sign, 0, 0, 0);
     }
-    D38::from_sign_qexp(sign, 0, quot.dw0(), quot.dw1())
+    return D38::from_sign_qexp(sign, 0, quot.dw0(), quot.dw1());
 }
 
 /// Returns x's exact integer value when x is an exact integer in i64 range;
@@ -100,5 +100,5 @@ pub(crate) fn d38_toLongOrMin(x: D38) -> i64 {
     if m > i64::MAX as u64 {
         return i64::MIN;
     }
-    m as i64
+    return m as i64;
 }

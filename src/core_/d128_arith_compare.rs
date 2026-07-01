@@ -14,7 +14,7 @@ fn compareQuiet754(x: D128, y: D128) -> Comparison754 {
     if d128_isNAN(x) || d128_isNAN(y) {
         return Comparison754::UNORDERED;
     }
-    compareNonFinite(x, y)
+    return compareNonFinite(x, y);
 }
 
 fn compareSignaling754(x: D128, y: D128) -> Comparison754 {
@@ -25,17 +25,17 @@ fn compareSignaling754(x: D128, y: D128) -> Comparison754 {
         signalInvalidCompare_quiet();
         return Comparison754::UNORDERED;
     }
-    compareNonFinite(x, y)
+    return compareNonFinite(x, y);
 }
 
 // MARK: - Int boundary
 
 pub(crate) fn d128_compare(x: D128, y: D128) -> i64 {
-    compareQuiet754(x, y).rawValue()
+    return compareQuiet754(x, y).rawValue();
 }
 
 pub(crate) fn d128_compareSignaling(x: D128, y: D128) -> i64 {
-    compareSignaling754(x, y).rawValue()
+    return compareSignaling754(x, y).rawValue();
 }
 
 // MARK: - Magnitude compare (FNZ vs FNZ)
@@ -74,12 +74,12 @@ pub(crate) fn cmpMagFnzFnz(x: D128, y: D128) -> i64 {
     } else if q_delta < 0 {
         y_aligned = mulPow10_128_128(y_aligned.dw0(), y_aligned.dw1(), -q_delta);
     }
-    cmp_int_128x128(
+    return cmp_int_128x128(
         x_aligned.dw0(),
         x_aligned.dw1(),
         y_aligned.dw0(),
         y_aligned.dw1(),
-    )
+    );
 }
 
 pub(crate) fn compareBExpMagnitudeFnzFnz(
@@ -101,13 +101,13 @@ pub(crate) fn compareBExpMagnitudeFnzFnz(
     if calcBExpMax(xBitLen, xQExp) < calcBExpMin(yBitLen, yQExp) {
         return -1;
     }
-    0
+    return 0;
 }
 
 #[inline(always)]
 fn eExpFnz(qExp: i64, digitLen: i64) -> i64 {
     verify!("", digitLen > 0);
-    qExp + digitLen - 1
+    return qExp + digitLen - 1;
 }
 
 // MARK: - Result-returning helpers
@@ -145,7 +145,7 @@ fn compareFinFin(x: D128, y: D128) -> Comparison754 {
         return Comparison754::EQ;
     }
     let signed = if x_sign_flag { -cmp_mag } else { cmp_mag };
-    Comparison754::fromSignum(signed)
+    return Comparison754::fromSignum(signed);
 }
 
 fn compareNonFinite(x: D128, y: D128) -> Comparison754 {
@@ -168,80 +168,80 @@ fn compareNonFinite(x: D128, y: D128) -> Comparison754 {
             Comparison754::GT
         };
     }
-    if d128_signFlag(y) {
+    return if d128_signFlag(y) {
         Comparison754::GT
     } else {
         Comparison754::LT
-    }
+    };
 }
 
 // MARK: - Quiet Boolean predicates (11)
 
 pub(crate) fn d128_isEqual(x: D128, y: D128) -> bool {
-    compareQuiet754(x, y) == Comparison754::EQ
+    return compareQuiet754(x, y) == Comparison754::EQ;
 }
 pub(crate) fn d128_isNotEqual(x: D128, y: D128) -> bool {
-    compareQuiet754(x, y) != Comparison754::EQ
+    return compareQuiet754(x, y) != Comparison754::EQ;
 }
 pub(crate) fn d128_isLess(x: D128, y: D128) -> bool {
-    compareQuiet754(x, y) == Comparison754::LT
+    return compareQuiet754(x, y) == Comparison754::LT;
 }
 pub(crate) fn d128_isLessEqual(x: D128, y: D128) -> bool {
     let r = compareQuiet754(x, y);
-    r == Comparison754::LT || r == Comparison754::EQ
+    return r == Comparison754::LT || r == Comparison754::EQ;
 }
 pub(crate) fn d128_isGreater(x: D128, y: D128) -> bool {
-    compareQuiet754(x, y) == Comparison754::GT
+    return compareQuiet754(x, y) == Comparison754::GT;
 }
 pub(crate) fn d128_isGreaterEqual(x: D128, y: D128) -> bool {
     let r = compareQuiet754(x, y);
-    r == Comparison754::GT || r == Comparison754::EQ
+    return r == Comparison754::GT || r == Comparison754::EQ;
 }
 pub(crate) fn d128_isUnordered(x: D128, y: D128) -> bool {
-    compareQuiet754(x, y) == Comparison754::UNORDERED
+    return compareQuiet754(x, y) == Comparison754::UNORDERED;
 }
 pub(crate) fn d128_isOrdered(x: D128, y: D128) -> bool {
-    compareQuiet754(x, y) != Comparison754::UNORDERED
+    return compareQuiet754(x, y) != Comparison754::UNORDERED;
 }
 pub(crate) fn d128_isNotGreater(x: D128, y: D128) -> bool {
-    compareQuiet754(x, y) != Comparison754::GT
+    return compareQuiet754(x, y) != Comparison754::GT;
 }
 pub(crate) fn d128_isNotLess(x: D128, y: D128) -> bool {
-    compareQuiet754(x, y) != Comparison754::LT
+    return compareQuiet754(x, y) != Comparison754::LT;
 }
 pub(crate) fn d128_isGreaterUnordered(x: D128, y: D128) -> bool {
     let r = compareQuiet754(x, y);
-    r == Comparison754::GT || r == Comparison754::UNORDERED
+    return r == Comparison754::GT || r == Comparison754::UNORDERED;
 }
 pub(crate) fn d128_isLessUnordered(x: D128, y: D128) -> bool {
     let r = compareQuiet754(x, y);
-    r == Comparison754::LT || r == Comparison754::UNORDERED
+    return r == Comparison754::LT || r == Comparison754::UNORDERED;
 }
 
 // MARK: - Signaling Boolean predicates (11) — same values under the quiet path
 
 pub(crate) fn d128_isEqualSignaling(x: D128, y: D128) -> bool {
-    compareSignaling754(x, y) == Comparison754::EQ
+    return compareSignaling754(x, y) == Comparison754::EQ;
 }
 pub(crate) fn d128_isLessSignaling(x: D128, y: D128) -> bool {
-    compareSignaling754(x, y) == Comparison754::LT
+    return compareSignaling754(x, y) == Comparison754::LT;
 }
 pub(crate) fn d128_isLessEqualSignaling(x: D128, y: D128) -> bool {
     let r = compareSignaling754(x, y);
-    r == Comparison754::LT || r == Comparison754::EQ
+    return r == Comparison754::LT || r == Comparison754::EQ;
 }
 pub(crate) fn d128_isGreaterSignaling(x: D128, y: D128) -> bool {
-    compareSignaling754(x, y) == Comparison754::GT
+    return compareSignaling754(x, y) == Comparison754::GT;
 }
 pub(crate) fn d128_isGreaterEqualSignaling(x: D128, y: D128) -> bool {
     let r = compareSignaling754(x, y);
-    r == Comparison754::GT || r == Comparison754::EQ
+    return r == Comparison754::GT || r == Comparison754::EQ;
 }
 pub(crate) fn d128_isNotGreaterSignaling(x: D128, y: D128) -> bool {
-    compareSignaling754(x, y) != Comparison754::GT
+    return compareSignaling754(x, y) != Comparison754::GT;
 }
 pub(crate) fn d128_isNotLessSignaling(x: D128, y: D128) -> bool {
-    compareSignaling754(x, y) != Comparison754::LT
+    return compareSignaling754(x, y) != Comparison754::LT;
 }
 
 // MARK: - Context-aware tri-state cores
@@ -256,7 +256,7 @@ fn compareQuiet754_ctx(x: D128, y: D128, ctx: &Context) -> Comparison754 {
         }
         return Comparison754::UNORDERED;
     }
-    compareNonFinite(x, y)
+    return compareNonFinite(x, y);
 }
 
 fn compareSignaling754_ctx(x: D128, y: D128, ctx: &Context) -> Comparison754 {
@@ -272,88 +272,88 @@ fn compareSignaling754_ctx(x: D128, y: D128, ctx: &Context) -> Comparison754 {
         let _ = ctxSignalInvalidOperation_ctxnull(Some(ctx), cause);
         return Comparison754::UNORDERED;
     }
-    compareNonFinite(x, y)
+    return compareNonFinite(x, y);
 }
 
 pub(crate) fn d128_compare_ctx(x: D128, y: D128, ctx: &Context) -> i64 {
-    compareQuiet754_ctx(x, y, ctx).rawValue()
+    return compareQuiet754_ctx(x, y, ctx).rawValue();
 }
 pub(crate) fn d128_compareSignaling_ctx(x: D128, y: D128, ctx: &Context) -> i64 {
-    compareSignaling754_ctx(x, y, ctx).rawValue()
+    return compareSignaling754_ctx(x, y, ctx).rawValue();
 }
 
 // MARK: - Quiet/Signaling Boolean predicates (ctx)
 
 pub(crate) fn d128_isEqual_ctx(x: D128, y: D128, ctx: &Context) -> bool {
-    compareQuiet754_ctx(x, y, ctx) == Comparison754::EQ
+    return compareQuiet754_ctx(x, y, ctx) == Comparison754::EQ;
 }
 pub(crate) fn d128_isLess_ctx(x: D128, y: D128, ctx: &Context) -> bool {
-    compareQuiet754_ctx(x, y, ctx) == Comparison754::LT
+    return compareQuiet754_ctx(x, y, ctx) == Comparison754::LT;
 }
 pub(crate) fn d128_isLessEqual_ctx(x: D128, y: D128, ctx: &Context) -> bool {
     let r = compareQuiet754_ctx(x, y, ctx);
-    r == Comparison754::LT || r == Comparison754::EQ
+    return r == Comparison754::LT || r == Comparison754::EQ;
 }
 pub(crate) fn d128_isGreater_ctx(x: D128, y: D128, ctx: &Context) -> bool {
-    compareQuiet754_ctx(x, y, ctx) == Comparison754::GT
+    return compareQuiet754_ctx(x, y, ctx) == Comparison754::GT;
 }
 pub(crate) fn d128_isGreaterEqual_ctx(x: D128, y: D128, ctx: &Context) -> bool {
     let r = compareQuiet754_ctx(x, y, ctx);
-    r == Comparison754::GT || r == Comparison754::EQ
+    return r == Comparison754::GT || r == Comparison754::EQ;
 }
 pub(crate) fn d128_isUnordered_ctx(x: D128, y: D128, ctx: &Context) -> bool {
-    compareQuiet754_ctx(x, y, ctx) == Comparison754::UNORDERED
+    return compareQuiet754_ctx(x, y, ctx) == Comparison754::UNORDERED;
 }
 pub(crate) fn d128_isEqualSignaling_ctx(x: D128, y: D128, ctx: &Context) -> bool {
-    compareSignaling754_ctx(x, y, ctx) == Comparison754::EQ
+    return compareSignaling754_ctx(x, y, ctx) == Comparison754::EQ;
 }
 pub(crate) fn d128_isLessSignaling_ctx(x: D128, y: D128, ctx: &Context) -> bool {
-    compareSignaling754_ctx(x, y, ctx) == Comparison754::LT
+    return compareSignaling754_ctx(x, y, ctx) == Comparison754::LT;
 }
 pub(crate) fn d128_isGreaterSignaling_ctx(x: D128, y: D128, ctx: &Context) -> bool {
-    compareSignaling754_ctx(x, y, ctx) == Comparison754::GT
+    return compareSignaling754_ctx(x, y, ctx) == Comparison754::GT;
 }
 
 // Remaining 22+22 predicate fill-in (the Intel corpus exercises the full set).
 pub(crate) fn d128_isNotEqual_ctx(x: D128, y: D128, ctx: &Context) -> bool {
-    compareQuiet754_ctx(x, y, ctx) != Comparison754::EQ
+    return compareQuiet754_ctx(x, y, ctx) != Comparison754::EQ;
 }
 pub(crate) fn d128_isNotGreater_ctx(x: D128, y: D128, ctx: &Context) -> bool {
-    compareQuiet754_ctx(x, y, ctx) != Comparison754::GT
+    return compareQuiet754_ctx(x, y, ctx) != Comparison754::GT;
 }
 pub(crate) fn d128_isNotLess_ctx(x: D128, y: D128, ctx: &Context) -> bool {
-    compareQuiet754_ctx(x, y, ctx) != Comparison754::LT
+    return compareQuiet754_ctx(x, y, ctx) != Comparison754::LT;
 }
 pub(crate) fn d128_isOrdered_ctx(x: D128, y: D128, ctx: &Context) -> bool {
-    compareQuiet754_ctx(x, y, ctx) != Comparison754::UNORDERED
+    return compareQuiet754_ctx(x, y, ctx) != Comparison754::UNORDERED;
 }
 pub(crate) fn d128_isGreaterUnordered_ctx(x: D128, y: D128, ctx: &Context) -> bool {
     let r = compareQuiet754_ctx(x, y, ctx);
-    r == Comparison754::GT || r == Comparison754::UNORDERED
+    return r == Comparison754::GT || r == Comparison754::UNORDERED;
 }
 pub(crate) fn d128_isLessUnordered_ctx(x: D128, y: D128, ctx: &Context) -> bool {
     let r = compareQuiet754_ctx(x, y, ctx);
-    r == Comparison754::LT || r == Comparison754::UNORDERED
+    return r == Comparison754::LT || r == Comparison754::UNORDERED;
 }
 pub(crate) fn d128_isLessEqualSignaling_ctx(x: D128, y: D128, ctx: &Context) -> bool {
     let r = compareSignaling754_ctx(x, y, ctx);
-    r == Comparison754::LT || r == Comparison754::EQ
+    return r == Comparison754::LT || r == Comparison754::EQ;
 }
 pub(crate) fn d128_isGreaterEqualSignaling_ctx(x: D128, y: D128, ctx: &Context) -> bool {
     let r = compareSignaling754_ctx(x, y, ctx);
-    r == Comparison754::GT || r == Comparison754::EQ
+    return r == Comparison754::GT || r == Comparison754::EQ;
 }
 pub(crate) fn d128_isGreaterUnorderedSignaling_ctx(x: D128, y: D128, ctx: &Context) -> bool {
     let r = compareSignaling754_ctx(x, y, ctx);
-    r == Comparison754::GT || r == Comparison754::UNORDERED
+    return r == Comparison754::GT || r == Comparison754::UNORDERED;
 }
 pub(crate) fn d128_isLessUnorderedSignaling_ctx(x: D128, y: D128, ctx: &Context) -> bool {
     let r = compareSignaling754_ctx(x, y, ctx);
-    r == Comparison754::LT || r == Comparison754::UNORDERED
+    return r == Comparison754::LT || r == Comparison754::UNORDERED;
 }
 pub(crate) fn d128_isNotGreaterSignaling_ctx(x: D128, y: D128, ctx: &Context) -> bool {
-    compareSignaling754_ctx(x, y, ctx) != Comparison754::GT
+    return compareSignaling754_ctx(x, y, ctx) != Comparison754::GT;
 }
 pub(crate) fn d128_isNotLessSignaling_ctx(x: D128, y: D128, ctx: &Context) -> bool {
-    compareSignaling754_ctx(x, y, ctx) != Comparison754::LT
+    return compareSignaling754_ctx(x, y, ctx) != Comparison754::LT;
 }

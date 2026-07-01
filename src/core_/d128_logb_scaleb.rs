@@ -17,7 +17,7 @@ pub(crate) fn d128_logB_ctxnull(x: D128, ctxnull: Option<&Context>) -> D128 {
     if d128_isINF(x) {
         return D128_POS_INFINITY;
     }
-    ctxNanOperand1_ctxnull(ctxnull, x)
+    return ctxNanOperand1_ctxnull(ctxnull, x);
 }
 
 /// scaleB(x, pow10Delta): x × 10^pow10Delta, rounded within ctx. Infinities pass
@@ -42,7 +42,7 @@ pub(crate) fn d128_scaleB_ctxnull(x: D128, pow10Delta: i64, ctxnull: Option<&Con
     if d128_isINF(x) {
         return x;
     }
-    ctxNanOperand1_ctxnull(ctxnull, x)
+    return ctxNanOperand1_ctxnull(ctxnull, x);
 }
 
 /// True iff x and other share the same quantum (encoded exponent). Two
@@ -54,7 +54,7 @@ pub(crate) fn d128_isSameQuantum(x: D128, other: D128) -> bool {
     if d128_isINF(x) {
         return d128_isINF(other);
     }
-    d128_isNAN(other)
+    return d128_isNAN(other);
 }
 
 /// The quantum exponent of a finite value; i64::MIN (and invalid) otherwise.
@@ -63,7 +63,7 @@ pub(crate) fn d128_quantumInt_ctxnull(x: D128, ctxnull: Option<&Context>) -> i64
         return d128_qExp(x);
     }
     let _ = ctxSignalInvalidOperationWithResult(ctxnull, InvalidCause::QUANTUM_OF_NON_FINITE, x);
-    i64::MIN
+    return i64::MIN;
 }
 
 /// quantize(x, y): x rescaled to the quantum of y, rounded under ctx, sign of x.
@@ -115,5 +115,5 @@ pub(crate) fn d128_quantize_ctxnull(x: D128, y: D128, ctxnull: Option<&Context>)
     // Coarser quantum: drop `-delta` low digits, rounding via finalize.
     let qr = div_128_pow10_checked_q128res(coeff, -delta);
     let reduced = fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
-    finalize_128_ctxnull(sign, q_target, reduced, qr.residue, rounding, ctxnull)
+    return finalize_128_ctxnull(sign, q_target, reduced, qr.residue, rounding, ctxnull);
 }

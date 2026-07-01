@@ -64,18 +64,18 @@ fn operation_for(name: &str) -> Option<&'static str> {
         "d128_totalOrderMag" => "totalordermag",
         _ => return None,
     };
-    Some(op)
+    return Some(op);
 }
 
 fn rounding_for(name: &str) -> Round {
-    match name {
+    return match name {
         "TIES_TO_EVEN" => Round::TIES_TO_EVEN,
         "TIES_TO_AWAY" => Round::TIES_TO_AWAY,
         "TOWARD_ZERO" => Round::TOWARD_ZERO,
         "TOWARD_POSITIVE" => Round::TOWARD_POSITIVE,
         "TOWARD_NEGATIVE" => Round::TOWARD_NEGATIVE,
         _ => panic!("native: unknown rounding name '{name}'"),
-    }
+    };
 }
 
 /// Parse a whole native resource file into cases, dropping blank/comment lines.
@@ -86,7 +86,7 @@ pub(super) fn parse(input: &str) -> Vec<Case> {
             out.push(case);
         }
     }
-    out
+    return out;
 }
 
 fn parse_line(line: &str) -> Option<Case> {
@@ -110,7 +110,7 @@ fn parse_line(line: &str) -> Option<Case> {
         ""
     };
 
-    Some(Case {
+    return Some(Case {
         source: Source::Native,
         text: trimmed.to_string(),
         operation: operation.to_string(),
@@ -119,5 +119,5 @@ fn parse_line(line: &str) -> Option<Case> {
         expected_flags: flag_letters_canonical(flags),
         rounding,
         traps: String::new(),
-    })
+    });
 }

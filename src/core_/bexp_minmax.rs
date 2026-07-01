@@ -20,7 +20,7 @@ pub(crate) fn calcBExpMin(bitLen: i64, qExp: i64) -> i64 {
     let b_exp_min_when_neg = (bit_len_less1 + scaled_ceil) & bit_len_nonzero_mask;
 
     let sign_mask = qExp >> 63;
-    (b_exp_min_when_neg & sign_mask) | (b_exp_min_when_pos & !sign_mask)
+    return (b_exp_min_when_neg & sign_mask) | (b_exp_min_when_pos & !sign_mask);
 }
 
 /// Upper bound on floor(log2(|coeff * 10^qExp|)). Zero when bitLen == 0.
@@ -35,5 +35,5 @@ pub(crate) fn calcBExpMax(bitLen: i64, qExp: i64) -> i64 {
     let b_exp_max_when_neg = (bitLen - scaled_neg_floor - 1) & bit_len_nonzero_mask;
 
     let sign_mask = qExp >> 63;
-    (b_exp_max_when_neg & sign_mask) | (b_exp_max_when_pos & !sign_mask)
+    return (b_exp_max_when_neg & sign_mask) | (b_exp_max_when_pos & !sign_mask);
 }

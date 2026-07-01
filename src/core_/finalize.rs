@@ -29,7 +29,7 @@ pub(crate) fn finalize_128_ctxnull(
         return finalizeZero_ctxnull(sign, qExpIn, residueIn, rounding, ctxnull);
     }
 
-    finalize_128_nonTrivial_ctxnull(sign, qExpIn, coeffIn, residueIn, rounding, ctxnull)
+    return finalize_128_nonTrivial_ctxnull(sign, qExpIn, coeffIn, residueIn, rounding, ctxnull);
 }
 
 pub(crate) fn finalize_128_quiet(
@@ -51,7 +51,14 @@ pub(crate) fn finalize_128_quiet(
         return finalizeZero_quiet(sign, qExpIn, residueIn);
     }
 
-    finalize_128_nonTrivial_ctxnull(sign, qExpIn, coeffIn, residueIn, Round::TIES_TO_EVEN, None)
+    return finalize_128_nonTrivial_ctxnull(
+        sign,
+        qExpIn,
+        coeffIn,
+        residueIn,
+        Round::TIES_TO_EVEN,
+        None,
+    );
 }
 
 pub(crate) fn finalizeAddSubFnz_128_ctxnull(
@@ -86,7 +93,7 @@ pub(crate) fn finalizeAddSubFnz_128_ctxnull(
         residue = residueMerge(qr.residue, residue);
         q_exp += 1;
     }
-    roundAndPack_128_ctxnull(sign, q_exp, coeff0, coeff1, residue, rounding, ctxnull)
+    return roundAndPack_128_ctxnull(sign, q_exp, coeff0, coeff1, residue, rounding, ctxnull);
 }
 
 pub(crate) fn finalizeSwampedFnz_128_ctxnull(
@@ -136,7 +143,7 @@ pub(crate) fn finalizeSwampedFnz_128_ctxnull(
     if let Some(c) = ctxnull {
         return ctxSignalInexact_ctxnull(c, z);
     }
-    z
+    return z;
 }
 
 fn finalize_128_nonTrivial_ctxnull(
@@ -171,7 +178,7 @@ fn finalize_128_nonTrivial_ctxnull(
     }
     verify!("", digitLen_int_128(coeff0, coeff1) <= 34);
 
-    roundAndPack_128_ctxnull(
+    return roundAndPack_128_ctxnull(
         sign,
         q_exp,
         coeff0,
@@ -179,7 +186,7 @@ fn finalize_128_nonTrivial_ctxnull(
         total_residue,
         rounding,
         ctxnull,
-    )
+    );
 }
 
 fn finalizeZero_ctxnull(
@@ -213,7 +220,7 @@ fn finalizeZero_ctxnull(
             return ctxSignalInexact_ctxnull(c, z);
         }
     }
-    z
+    return z;
 }
 
 pub(crate) fn finalizeOverflow_ctxnull(
@@ -229,7 +236,7 @@ pub(crate) fn finalizeOverflow_ctxnull(
     if let Some(c) = ctxnull {
         return ctxSignalInexactOverflow_ctxnull(c, z);
     }
-    z
+    return z;
 }
 
 fn finalizeUnderflowRegion_128_ctxnull(
@@ -256,14 +263,14 @@ fn finalizeUnderflowRegion_128_ctxnull(
     let qr = div_128_pow10_q128res(coeff, truncation_needed);
     let scale_residue = qr.residue;
     let total_residue = residueMerge(scale_residue, residue);
-    finalizeSubnormal_ctxnull(
+    return finalizeSubnormal_ctxnull(
         sign,
         qr.quotDw0,
         qr.quotDw1,
         total_residue,
         rounding,
         ctxnull,
-    )
+    );
 }
 
 fn finalizeUnderflowRegion_256_ctxnull(
@@ -289,14 +296,14 @@ fn finalizeUnderflowRegion_256_ctxnull(
     let qr = div_256_pow10_q128res(u256, truncation_needed);
     let scale_residue = qr.residue;
     let total_residue = residueMerge(scale_residue, residue);
-    finalizeSubnormal_ctxnull(
+    return finalizeSubnormal_ctxnull(
         sign,
         qr.quotDw0,
         qr.quotDw1,
         total_residue,
         rounding,
         ctxnull,
-    )
+    );
 }
 
 pub(crate) fn finalizeUnderflowFullySwamped(
@@ -313,7 +320,7 @@ pub(crate) fn finalizeUnderflowFullySwamped(
     if let Some(c) = ctxnull {
         return ctxSignalInexactUnderflow_ctxnull(c, z);
     }
-    z
+    return z;
 }
 
 fn finalizeUnderflowExactBoundary_ctxnull(
@@ -331,7 +338,7 @@ fn finalizeUnderflowExactBoundary_ctxnull(
     if let Some(c) = ctxnull {
         return ctxSignalInexactUnderflow_ctxnull(c, z);
     }
-    z
+    return z;
 }
 
 fn finalizeSubnormal_ctxnull(
@@ -367,7 +374,7 @@ fn finalizeSubnormal_ctxnull(
             return ctxSignalInexactUnderflow_ctxnull(c, z);
         }
     }
-    z
+    return z;
 }
 
 fn roundAndPack_128_ctxnull(
@@ -416,12 +423,12 @@ fn roundAndPack_128_ctxnull(
             return ctxSignalInexact_ctxnull(c, z);
         }
     }
-    z
+    return z;
 }
 
 #[inline(always)]
 pub(crate) fn isCanonical34_128(qExp: i64, coeff: U128) -> bool {
-    isLt_pow10_34_bool_128(coeff.dw0(), coeff.dw1()) && qExp >= -6176 && qExp <= 6111
+    return isLt_pow10_34_bool_128(coeff.dw0(), coeff.dw1()) && qExp >= -6176 && qExp <= 6111;
 }
 
 fn finalizeClamping_128(sign: bool, coeffDw0: i64, coeffDw1: i64, qExp: i64) -> D128 {
@@ -438,7 +445,7 @@ fn finalizeClamping_128(sign: bool, coeffDw0: i64, coeffDw1: i64, qExp: i64) -> 
     );
 
     // Clamping does not signal: the value is numerically equal.
-    decimalFNZ_64x64(sign, 6111, coeff_scaled.dw0(), coeff_scaled.dw1())
+    return decimalFNZ_64x64(sign, 6111, coeff_scaled.dw0(), coeff_scaled.dw1());
 }
 
 #[inline(always)]
@@ -450,7 +457,7 @@ pub(crate) fn finalize_256_ctxnull(
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> D128 {
-    if isZero_bool_128(u256In.dw2, u256In.dw3) {
+    return if isZero_bool_128(u256In.dw2, u256In.dw3) {
         finalize_128_ctxnull(
             sign,
             qExpIn,
@@ -461,7 +468,7 @@ pub(crate) fn finalize_256_ctxnull(
         )
     } else {
         finalizeFullWidth_256_ctxnull(sign, qExpIn, u256In, residueIn, rounding, ctxnull)
-    }
+    };
 }
 
 #[inline(never)]
@@ -491,7 +498,7 @@ fn finalizeFullWidth_256_ctxnull(
     let q_exp = qExpIn + precision_truncation_needed;
     verify!("", digitLen_int_128(qr.quotDw0, qr.quotDw1) == 34);
 
-    roundAndPack_128_ctxnull(
+    return roundAndPack_128_ctxnull(
         sign,
         q_exp,
         qr.quotDw0,
@@ -499,7 +506,7 @@ fn finalizeFullWidth_256_ctxnull(
         total_residue,
         rounding,
         ctxnull,
-    )
+    );
 }
 
 fn finalizeZero_quiet(sign: bool, qExp: i64, residue: Residue) -> D128 {
@@ -510,5 +517,12 @@ fn finalizeZero_quiet(sign: bool, qExp: i64, residue: Residue) -> D128 {
     if qExp >= -6176 {
         return D128::from_sign_qexp_coeff(sign, qExp, U128(1));
     }
-    finalizeUnderflowRegion_128_ctxnull(sign, qExp, U128(1), residue, Round::TIES_TO_EVEN, None)
+    return finalizeUnderflowRegion_128_ctxnull(
+        sign,
+        qExp,
+        U128(1),
+        residue,
+        Round::TIES_TO_EVEN,
+        None,
+    );
 }

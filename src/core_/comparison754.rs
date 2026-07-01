@@ -14,7 +14,7 @@ pub(crate) enum Comparison754 {
 impl Comparison754 {
     #[inline(always)]
     pub(crate) fn rawValue(self) -> i64 {
-        self as i64
+        return self as i64;
     }
 
     /// Maps a signum (-1/0/1) to LT/EQ/GT via `signum + 1`. Never UNORDERED.
@@ -22,13 +22,13 @@ impl Comparison754 {
     pub(crate) fn fromSignum(signum: i64) -> Comparison754 {
         verify!("", signum >= -1 && signum <= 1);
         let v = signum + 1;
-        if v == 0 {
+        return if v == 0 {
             Comparison754::LT
         } else if v == 1 {
             Comparison754::EQ
         } else {
             Comparison754::GT
-        }
+        };
     }
 }
 

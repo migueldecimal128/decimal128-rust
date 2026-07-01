@@ -92,20 +92,20 @@ fn operation_for(func: &str) -> Option<&'static str> {
         "bid128_totalOrderMag" => "totalordermag",
         _ => return None,
     };
-    Some(op)
+    return Some(op);
 }
 
 /// Intel rounding integer → library Round. 0 nearest-even, 1 toward-negative,
 /// 2 toward-positive, 3 toward-zero, 4 nearest-away.
 fn rounding_for(code: i64) -> Round {
-    match code {
+    return match code {
         0 => Round::TIES_TO_EVEN,
         1 => Round::TOWARD_NEGATIVE,
         2 => Round::TOWARD_POSITIVE,
         3 => Round::TOWARD_ZERO,
         4 => Round::TIES_TO_AWAY,
         _ => panic!("bad Intel rounding code {code}"),
-    }
+    };
 }
 
 /// Intel hex flag register → canonical xuozi string. 0x01 invalid, 0x04
@@ -128,7 +128,7 @@ fn flag_letters(reg: i64) -> String {
     if reg & 0x01 != 0 {
         s.push('i');
     }
-    s
+    return s;
 }
 
 /// A bare flag-register token: 1–2 hex digits, optionally `0x`-prefixed.
@@ -137,7 +137,7 @@ fn is_flag_register(tok: &str) -> bool {
         .strip_prefix("0x")
         .or_else(|| tok.strip_prefix("0X"))
         .unwrap_or(tok);
-    (1..=2).contains(&t.len()) && t.bytes().all(|b| b.is_ascii_hexdigit())
+    return (1..=2).contains(&t.len()) && t.bytes().all(|b| b.is_ascii_hexdigit());
 }
 
 /// Parse a whole readtest.in into in-scope cases.
@@ -148,7 +148,7 @@ pub(super) fn parse(input: &str) -> Vec<Case> {
             out.push(case);
         }
     }
-    out
+    return out;
 }
 
 fn parse_line(line: &str) -> Option<Case> {
@@ -187,7 +187,7 @@ fn parse_line(line: &str) -> Option<Case> {
         .map(|s| s.to_string())
         .collect();
 
-    Some(Case {
+    return Some(Case {
         source: Source::Intel,
         text: line.trim().to_string(),
         operation: operation.to_string(),
@@ -196,7 +196,7 @@ fn parse_line(line: &str) -> Option<Case> {
         expected_flags: flag_letters(flag_reg),
         rounding,
         traps: String::new(),
-    })
+    });
 }
 
 /// Per-line vector filter, ported verbatim from RosettaIntelSkips.lines. Matched

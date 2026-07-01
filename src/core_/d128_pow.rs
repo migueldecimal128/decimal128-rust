@@ -12,13 +12,13 @@ const Q_TINY: i64 = -6176;
 // MARK: - ladder
 
 pub(crate) fn d128_pow_tte(x: D128, y: D128) -> D128 {
-    d128_pow_rnd_ctxnull(x, y, Round::TIES_TO_EVEN, None)
+    return d128_pow_rnd_ctxnull(x, y, Round::TIES_TO_EVEN, None);
 }
 pub(crate) fn d128_pow_rnd(x: D128, y: D128, rnd: Round) -> D128 {
-    d128_pow_rnd_ctxnull(x, y, rnd, None)
+    return d128_pow_rnd_ctxnull(x, y, rnd, None);
 }
 pub(crate) fn d128_pow_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
-    d128_pow_rnd_ctxnull(x, y, ctx.round, Some(ctx))
+    return d128_pow_rnd_ctxnull(x, y, ctx.round, Some(ctx));
 }
 
 pub(crate) fn d128_pow_rnd_ctxnull(
@@ -81,7 +81,7 @@ pub(crate) fn d128_pow_rnd_ctxnull(
     if d128_isINF(y) {
         return powFnzInf(x, y);
     }
-    powFnzFnz(x, y, rounding, ctxnull)
+    return powFnzFnz(x, y, rounding, ctxnull);
 }
 
 // MARK: - special classes (non-integer y)
@@ -91,7 +91,7 @@ fn powZerFnz(y: D128, ctxnull: Option<&Context>) -> D128 {
     if d128_signFlag(y) {
         return ctxSignalDivByZero_ctxnull(ctxnull, false); // y < 0 → +∞, divideByZero
     }
-    d128_zero(false, 0) // y > 0 → +0
+    return d128_zero(false, 0); // y > 0 → +0
 }
 
 // pow(±∞, y), y finite non-integer.
@@ -99,7 +99,7 @@ fn powInfFnz(y: D128) -> D128 {
     if d128_signFlag(y) {
         return d128_zero(false, 0); // y < 0 → +0
     }
-    D128_POS_INFINITY // y > 0 → +∞
+    return D128_POS_INFINITY; // y > 0 → +∞
 }
 
 // pow(x, ±∞), x finite non-zero or ±∞.
@@ -109,11 +109,11 @@ fn powFnzInf(x: D128, y: D128) -> D128 {
     }
     let x_less_than_one = d128_isFNZ(x) && d128_sciExp(x) < 0;
     let y_neg = d128_signFlag(y);
-    if x_less_than_one != y_neg {
+    return if x_less_than_one != y_neg {
         d128_zero(false, 0)
     } else {
         D128_POS_INFINITY
-    }
+    };
 }
 
 // MARK: - finite non-zero core
@@ -138,7 +138,7 @@ fn powFnzFnz(x: D128, y: D128, rounding: Round, ctxnull: Option<&Context>) -> D1
     if d128_isFNZ(result) {
         return applyPreferredScale(result, powPreferredQExp(x, y, yd));
     }
-    result
+    return result;
 }
 
 fn powPreferredQExp(x: D128, y: D128, yd: D38) -> i64 {
@@ -152,7 +152,7 @@ fn powPreferredQExp(x: D128, y: D128, yd: D38) -> i64 {
     let prod = d38_multiply(yd, d38_fromInt(q_x));
     let floored = d38_roundToIntegralTowardNegative(prod);
     let l = d38_toLongOrMin(floored);
-    l.clamp(Q_TINY, Q_MAX)
+    return l.clamp(Q_TINY, Q_MAX);
 }
 
 // Re-express a finite-nonzero result with quantum exponent `preferredQExp` when
@@ -175,7 +175,7 @@ fn applyPreferredScale(x: D128, preferredQExp: i64) -> D128 {
         return x;
     }
     // q_delta < 0: raise the exponent toward preferred by stripping trailing zeros.
-    d128_stripTrailingZeros(x, -q_delta)
+    return d128_stripTrailingZeros(x, -q_delta);
 }
 
 // MARK: - integrality predicates
@@ -198,7 +198,7 @@ pub(crate) fn d128_isExactIntegral(x: D128) -> bool {
         return false; // |x| < 1, nonzero
     }
     let qr = div_128_pow10_q128res(d128_u128(x), drop);
-    qr.residue == RESIDUE_EXACT
+    return qr.residue == RESIDUE_EXACT;
 }
 
 /// True iff x is an odd integer. The caller guarantees x is an exact integer.
@@ -212,5 +212,5 @@ pub(crate) fn d128_isOddIntegral(x: D128) -> bool {
         return (c.dw0() & 1) != 0;
     }
     let qr = div_128_pow10_q128res(c, -q);
-    (qr.quotDw0 & 1) != 0
+    return (qr.quotDw0 & 1) != 0;
 }

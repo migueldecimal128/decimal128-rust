@@ -33,20 +33,20 @@ const SMALL_INTEGER_BCE: i64 = (1 << (SMALL_INTEGER_MAXX_POW2 + 1)) - 1;
 
 #[inline(always)]
 fn at(i: i64) -> usize {
-    (i & ASCII_BCE) as usize
+    return (i & ASCII_BCE) as usize;
 }
 
 fn ascii_to_string(ascii: &AsciiBuffer, length: i64) -> String {
-    core::str::from_utf8(&ascii[..length as usize])
+    return core::str::from_utf8(&ascii[..length as usize])
         .unwrap_or("")
-        .to_string()
+        .to_string();
 }
 
 pub(crate) fn d128_format(x: D128, formatStyle: i64) -> String {
     let mut ascii: AsciiBuffer = [0; 64];
     // a minus sign is always written; routines overwrite it for non-negatives.
     ascii[0] = ascii_minus;
-    if d128_isFIN(x) {
+    return if d128_isFIN(x) {
         toFiniteString(
             d128_signFlag(x),
             d128_qExp(x),
@@ -56,7 +56,7 @@ pub(crate) fn d128_format(x: D128, formatStyle: i64) -> String {
         )
     } else {
         toNonFiniteString(x, &mut ascii)
-    }
+    };
 }
 
 fn toNonFiniteString(x: D128, ascii: &mut AsciiBuffer) -> String {
@@ -84,7 +84,7 @@ fn toNonFiniteString(x: D128, ascii: &mut AsciiBuffer) -> String {
     let digit_len = digitLen_int_128(nan_payload.dw0(), nan_payload.dw1());
     let total_len = i + digit_len;
     u128ToASCII(digit_len, nan_payload, ascii, i);
-    ascii_to_string(ascii, total_len)
+    return ascii_to_string(ascii, total_len);
 }
 
 pub(crate) fn toFiniteString(
@@ -110,7 +110,7 @@ pub(crate) fn toFiniteString(
             return toEngineeringString(sign, qExp, e_exp, u128, digit_len, ascii);
         }
     }
-    toExponentialString(sign, qExp, e_exp, u128, digit_len, ascii)
+    return toExponentialString(sign, qExp, e_exp, u128, digit_len, ascii);
 }
 
 fn toIntegerString(sign: bool, u128: U128, ascii: &mut AsciiBuffer) -> String {
@@ -125,7 +125,7 @@ fn toIntegerString(sign: bool, u128: U128, ascii: &mut AsciiBuffer) -> String {
     let sign_len = sign_bit;
     u128ToASCII(digit_len, u128, ascii, sign_len);
     let total_len = sign_len + digit_len;
-    ascii_to_string(ascii, total_len)
+    return ascii_to_string(ascii, total_len);
 }
 
 fn toDecimalPointString(
@@ -165,7 +165,7 @@ fn toDecimalPointString(
         i -= 1;
     }
     ascii[at(i_dot)] = ascii_dot;
-    ascii_to_string(ascii, total_len)
+    return ascii_to_string(ascii, total_len);
 }
 
 fn toExponentialString(
@@ -197,7 +197,7 @@ fn toExponentialString(
     ascii[at(i_e)] = ascii_E;
     ascii[at(i_e + 1)] = exp_sign_byte;
     renderTailDigitsBeforeIndex(exp_digit_len, e_exp_abs, ascii, total_len);
-    ascii_to_string(ascii, total_len)
+    return ascii_to_string(ascii, total_len);
 }
 
 fn toEngineeringString(
@@ -281,7 +281,7 @@ fn toEngineeringString(
     i += exp_sign_len;
     uIntToASCII(exp_digit_len, adjusted_exp_abs, ascii, i);
     let total_len = i + exp_digit_len;
-    ascii_to_string(ascii, total_len)
+    return ascii_to_string(ascii, total_len);
 }
 
 fn toCoefficientQExpString(
@@ -309,5 +309,5 @@ fn toCoefficientQExpString(
     i += exp_sign_len;
     u64ToASCII(exp_digit_len, q_exp_abs, ascii, i);
     verify!("", i + exp_digit_len == total_len);
-    ascii_to_string(ascii, total_len)
+    return ascii_to_string(ascii, total_len);
 }

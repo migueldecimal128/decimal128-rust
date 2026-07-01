@@ -17,13 +17,13 @@ use super::u256_sqrt::sqrtFloorScaled;
 use crate::primitive::{RESIDUE_EXACT, U128, U256, isZero_bool_128};
 
 pub(crate) fn d128_sqrt_tte(x: D128) -> D128 {
-    d128_sqrt_rnd_ctxnull(x, Round::TIES_TO_EVEN, None)
+    return d128_sqrt_rnd_ctxnull(x, Round::TIES_TO_EVEN, None);
 }
 pub(crate) fn d128_sqrt_rnd(x: D128, rnd: Round) -> D128 {
-    d128_sqrt_rnd_ctxnull(x, rnd, None)
+    return d128_sqrt_rnd_ctxnull(x, rnd, None);
 }
 pub(crate) fn d128_sqrt_ctx(x: D128, ctx: &Context) -> D128 {
-    d128_sqrt_rnd_ctxnull(x, ctx.round, Some(ctx))
+    return d128_sqrt_rnd_ctxnull(x, ctx.round, Some(ctx));
 }
 
 pub(crate) fn d128_sqrt_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
@@ -50,7 +50,7 @@ pub(crate) fn d128_sqrt_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&C
             InvalidCause::SQUARE_ROOT_OF_NEG_INFINITY,
         );
     }
-    D128_POS_INFINITY
+    return D128_POS_INFINITY;
 }
 
 fn sqrtMagnitudeFnz_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
@@ -67,7 +67,7 @@ fn sqrtMagnitudeFnz_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>)
             return d128_stripTrailingZeros(result, max_to_strip);
         }
     }
-    result
+    return result;
 }
 
 /// True iff `s` is divisible by 10^4 (s is always exactly 38 digits, so this
@@ -75,5 +75,5 @@ fn sqrtMagnitudeFnz_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>)
 #[inline(always)]
 fn isMultipleOfPow10_4(s: U256) -> bool {
     let qr = u256DivRem128(s, U128(10000));
-    isZero_bool_128(qr.remDw0, qr.remDw1)
+    return isZero_bool_128(qr.remDw0, qr.remDw1);
 }

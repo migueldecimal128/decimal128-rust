@@ -6,13 +6,13 @@
 use super::*;
 
 pub(crate) fn d128_compound_tte(x: D128, n: i64) -> D128 {
-    d128_compound_rnd_ctxnull(x, n, Round::TIES_TO_EVEN, None)
+    return d128_compound_rnd_ctxnull(x, n, Round::TIES_TO_EVEN, None);
 }
 pub(crate) fn d128_compound_rnd(x: D128, n: i64, rnd: Round) -> D128 {
-    d128_compound_rnd_ctxnull(x, n, rnd, None)
+    return d128_compound_rnd_ctxnull(x, n, rnd, None);
 }
 pub(crate) fn d128_compound_ctx(x: D128, n: i64, ctx: &Context) -> D128 {
-    d128_compound_rnd_ctxnull(x, n, ctx.round, Some(ctx))
+    return d128_compound_rnd_ctxnull(x, n, ctx.round, Some(ctx));
 }
 
 pub(crate) fn d128_compound_rnd_ctxnull(
@@ -45,7 +45,7 @@ pub(crate) fn d128_compound_rnd_ctxnull(
     if n == 0 {
         return d128_fromInt(1); // compound(+∞, 0) = 1
     }
-    d128_zero(false, 0) // n < 0 → +0
+    return d128_zero(false, 0); // n < 0 → +0
 }
 
 fn compoundFNZ(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D128 {
@@ -72,5 +72,5 @@ fn compoundFNZ(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D
         let q_preferred = (abs_n * d128_qExp(x).min(0)).clamp(-6176, 6111);
         return d128_zero(false, q_preferred);
     }
-    result
+    return result;
 }

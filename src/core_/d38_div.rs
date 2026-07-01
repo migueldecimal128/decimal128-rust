@@ -26,5 +26,5 @@ pub(crate) fn d38_divide(x: D38, y: D38) -> D38 {
 
     // x/y = quotient * 10^(qExp(x) - qExp(y) - numeratorScale).
     let q_exp = d38_qExp(x) - d38_qExp(y) - numerator_scale;
-    finalize38_256(z_sign, q_exp, quot, residue)
+    return finalize38_256(z_sign, q_exp, quot, residue);
 }

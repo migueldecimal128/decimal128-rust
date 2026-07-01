@@ -8,11 +8,11 @@ use super::*;
 use crate::primitive::*;
 
 pub(crate) fn d128_nextUp_ctxnull(x: D128, ctxnull: Option<&Context>) -> D128 {
-    nextUpOrDown_ctxnull(x, true, ctxnull)
+    return nextUpOrDown_ctxnull(x, true, ctxnull);
 }
 
 pub(crate) fn d128_nextDown_ctxnull(x: D128, ctxnull: Option<&Context>) -> D128 {
-    nextUpOrDown_ctxnull(x, false, ctxnull)
+    return nextUpOrDown_ctxnull(x, false, ctxnull);
 }
 
 fn nextUpOrDown_ctxnull(x: D128, isUp: bool, ctxnull: Option<&Context>) -> D128 {
@@ -40,7 +40,7 @@ fn nextUpOrDown_ctxnull(x: D128, isUp: bool, ctxnull: Option<&Context>) -> D128 
     if d128_isQNAN(x) {
         return x;
     }
-    ctxSignalSNanOperandFound_ctxnull(ctxnull, x)
+    return ctxSignalSNanOperandFound_ctxnull(ctxnull, x);
 }
 
 /// Walk one ulp away from zero (increase magnitude).
@@ -67,7 +67,7 @@ fn nextFnzAwayFromZero(x: D128) -> D128 {
             return d128_infinity(sign_x);
         }
     }
-    decimalFNZ_128(sign_x, q_exp, coeff)
+    return decimalFNZ_128(sign_x, q_exp, coeff);
 }
 
 /// Walk one ulp toward zero (decrease magnitude).
@@ -94,5 +94,5 @@ fn nextFnzTowardZero(x: D128) -> D128 {
     if isZero_bool_128(coeff.dw0(), coeff.dw1()) {
         return d128_zero(sign_x, q_exp);
     }
-    decimalFNZ_128(sign_x, q_exp, coeff)
+    return decimalFNZ_128(sign_x, q_exp, coeff);
 }

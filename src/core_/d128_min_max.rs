@@ -7,28 +7,28 @@ use super::*;
 use crate::primitive::*;
 
 pub(crate) fn d128_minimum(x: D128, y: D128) -> D128 {
-    minMaxImpl(x, y, MIN_OP)
+    return minMaxImpl(x, y, MIN_OP);
 }
 pub(crate) fn d128_maximum(x: D128, y: D128) -> D128 {
-    minMaxImpl(x, y, MAX_OP)
+    return minMaxImpl(x, y, MAX_OP);
 }
 pub(crate) fn d128_minimumNumber(x: D128, y: D128) -> D128 {
-    minMaxImpl(x, y, MIN_NUM_OP)
+    return minMaxImpl(x, y, MIN_NUM_OP);
 }
 pub(crate) fn d128_maximumNumber(x: D128, y: D128) -> D128 {
-    minMaxImpl(x, y, MAX_NUM_OP)
+    return minMaxImpl(x, y, MAX_NUM_OP);
 }
 pub(crate) fn d128_minimumMagnitude(x: D128, y: D128) -> D128 {
-    minMaxImpl(x, y, MIN_MAG_OP)
+    return minMaxImpl(x, y, MIN_MAG_OP);
 }
 pub(crate) fn d128_maximumMagnitude(x: D128, y: D128) -> D128 {
-    minMaxImpl(x, y, MAX_MAG_OP)
+    return minMaxImpl(x, y, MAX_MAG_OP);
 }
 pub(crate) fn d128_minimumMagnitudeNumber(x: D128, y: D128) -> D128 {
-    minMaxImpl(x, y, MIN_MAG_NUM_OP)
+    return minMaxImpl(x, y, MIN_MAG_NUM_OP);
 }
 pub(crate) fn d128_maximumMagnitudeNumber(x: D128, y: D128) -> D128 {
-    minMaxImpl(x, y, MAX_MAG_NUM_OP)
+    return minMaxImpl(x, y, MAX_MAG_NUM_OP);
 }
 
 // MARK: - Op encoding (matches Kotlin)
@@ -52,7 +52,7 @@ fn minMaxImpl(x: D128, y: D128, op: i64) -> D128 {
     if !d128_isNAN(x) && !d128_isNAN(y) {
         return minMaxNonNaN(x, y, op);
     }
-    minMaxNaN(x, y, op)
+    return minMaxNaN(x, y, op);
 }
 
 fn minMaxNonNaN(x: D128, y: D128, op: i64) -> D128 {
@@ -66,7 +66,7 @@ fn minMaxNonNaN(x: D128, y: D128, op: i64) -> D128 {
     }
     // cmp >= 0 means x >= y. For max we want x; for min we want y.
     let pick_x = (cmp >= 0) == ((op & MAX_MASK) != 0);
-    if pick_x { x } else { y }
+    return if pick_x { x } else { y };
 }
 
 fn minMaxNaN(x: D128, y: D128, op: i64) -> D128 {
@@ -87,7 +87,7 @@ fn minMaxNaN(x: D128, y: D128, op: i64) -> D128 {
         }
         // both NaN: fall through to propagation.
     }
-    propagateNAN(x, y)
+    return propagateNAN(x, y);
 }
 
 fn propagateNAN(x: D128, y: D128) -> D128 {
@@ -101,7 +101,7 @@ fn propagateNAN(x: D128, y: D128) -> D128 {
     if d128_isNAN(x) {
         return d128_quieted(x);
     }
-    d128_quieted(y)
+    return d128_quieted(y);
 }
 
 // MARK: - Numeric comparison (no NaN)
@@ -137,7 +137,7 @@ fn compareNumericSigned(x: D128, y: D128) -> i64 {
     if d128_isINF(x) {
         return if d128_signFlag(x) { -1 } else { 1 };
     }
-    if d128_signFlag(y) { 1 } else { -1 }
+    return if d128_signFlag(y) { 1 } else { -1 };
 }
 
 /// Unsigned magnitude compare (-1/0/1).
@@ -151,5 +151,5 @@ fn compareNumericMagnitude(x: D128, y: D128) -> i64 {
     let y_inf = d128_isINF(y) as i64;
     let x_zer = d128_isZER(x) as i64;
     let y_zer = d128_isZER(y) as i64;
-    (x_inf - y_inf) | (y_zer - x_zer)
+    return (x_inf - y_inf) | (y_zer - x_zer);
 }

@@ -28,7 +28,7 @@ pub(crate) fn u256DivRem128(x: U256, y: U128) -> Quot256Rem128 {
     // x > 2^128 and y > 2^64: Möller–Granlund reciprocal divide, full quotient
     // (the sqrt / D38 callers consume the whole U256 quotient; the <=128-bit
     // divide path is intercepted earlier in u256DivRem_128).
-    div_256_128_q256r128_mg(x, y)
+    return div_256_128_q256r128_mg(x, y);
 }
 
 pub(crate) fn u256DivRem_128(x: U256, y: U128) -> Quot128Rem128 {
@@ -40,11 +40,11 @@ pub(crate) fn u256DivRem_128(x: U256, y: U128) -> Quot128Rem128 {
     }
     let qr = u256DivRem128(x, y);
     verify!("", (qr.quotDw2 | qr.quotDw3) == 0);
-    Quot128Rem128::new(qr.quotDw0, qr.quotDw1, qr.remDw0, qr.remDw1)
+    return Quot128Rem128::new(qr.quotDw0, qr.quotDw1, qr.remDw0, qr.remDw1);
 }
 
 pub(crate) fn u256DivResidue_128(x: U256, y: U128) -> Quot128Residue {
     let qr = u256DivRem_128(x, y);
     let residue = residueFromRemainderDivisor_128(qr.remDw0, qr.remDw1, y.dw0(), y.dw1());
-    Quot128Residue::new(qr.quotDw0, qr.quotDw1, residue)
+    return Quot128Residue::new(qr.quotDw0, qr.quotDw1, residue);
 }

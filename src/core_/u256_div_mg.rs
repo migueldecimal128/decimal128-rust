@@ -79,12 +79,12 @@ pub(crate) fn div_256_128_q128r128_mg(x: U256, y: U128) -> Quot128Rem128 {
             rem_hi >> shift,
         )
     };
-    Quot128Rem128::new(
+    return Quot128Rem128::new(
         q_lo as i64,
         q_hi as i64,
         remainder_lo as i64,
         remainder_hi as i64,
-    )
+    );
 }
 
 /// 256/128 -> full quotient (sqrt / D38), up to ~192 bits. The Knuth replacement.
@@ -178,12 +178,12 @@ pub(crate) fn div_256_128_q256r128_mg(x: U256, y: U128) -> Quot256Rem128 {
             rem_hi >> shift,
         )
     };
-    Quot256Rem128::new(
+    return Quot256Rem128::new(
         q0 as i64,
         q1 as i64,
         q2 as i64,
         qh as i64,
         remainder_lo as i64,
         remainder_hi as i64,
-    )
+    );
 }

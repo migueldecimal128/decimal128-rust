@@ -12,7 +12,7 @@ use crate::primitive::{
 pub(crate) fn residueMerge(leftResidue: Residue, rightResidue: Residue) -> Residue {
     verify!("", ((leftResidue | rightResidue) & !3) == 0);
     // The final & 3 masking is not strictly required.
-    (leftResidue | (rightResidue >> 1) | (rightResidue & 1)) & 3
+    return (leftResidue | (rightResidue >> 1) | (rightResidue & 1)) & 3;
 }
 
 pub(crate) fn residueSubtractionInverse(residue: Residue) -> Residue {
@@ -20,7 +20,7 @@ pub(crate) fn residueSubtractionInverse(residue: Residue) -> Residue {
     // Subtraction inverse map (nybbles, low = index 0):
     //   0->0, 1->3, 2->2, 3->1   = 0x1230
     let inverse_map: i64 = 0x1230;
-    (inverse_map >> (residue << 2)) & 0x3
+    return (inverse_map >> (residue << 2)) & 0x3;
 }
 
 pub(crate) fn residueFromRemainderDivisor_256(remainder: U256, divisor: U256) -> Residue {
@@ -34,7 +34,7 @@ pub(crate) fn residueFromRemainderDivisor_256(remainder: U256, divisor: U256) ->
         let eq = (doubled == divisor) as i64;
         return (ge << 1) | (1 ^ eq);
     }
-    RESIDUE_GT_HALF
+    return RESIDUE_GT_HALF;
 }
 
 pub(crate) fn residueFromDecadeWithDigitLen_128(dw0: i64, dw1: i64, digitLen: i64) -> Residue {
@@ -48,7 +48,7 @@ pub(crate) fn residueFromDecadeWithDigitLen_128(dw0: i64, dw1: i64, digitLen: i6
         return (ge << 1) | (1 ^ eq);
     }
     verify!("", digitLen == 39);
-    RESIDUE_LT_HALF
+    return RESIDUE_LT_HALF;
 }
 
 pub(crate) fn residueFromDecadeWithDigitLen_256(u256: U256, digitLen: i64) -> Residue {
@@ -68,5 +68,5 @@ pub(crate) fn residueFromDecadeWithDigitLen_256(u256: U256, digitLen: i64) -> Re
         let eq = (u256 == half_pow10) as i64;
         return (ge << 1) | (1 ^ eq);
     }
-    crate::verify::impossible("invalid digitLen")
+    return crate::verify::impossible("invalid digitLen");
 }

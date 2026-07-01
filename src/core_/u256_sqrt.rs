@@ -36,11 +36,11 @@ pub(crate) fn sqrtFloorScaled(coeff: U128, qExp: i64, digitLen: i64) -> SqrtFloo
     };
 
     let result_q_exp = (qExp - scale_up) >> 1; // even => exact halving
-    SqrtFloor {
+    return SqrtFloor {
         resultQExp: result_q_exp,
         s,
         residue,
-    }
+    };
 }
 
 /// Exact integer floor square root: the unique `s` with `s^2 <= R < (s+1)^2`.
@@ -70,29 +70,29 @@ fn isqrtFloor(r: U256) -> U256 {
     while sqrU(addU(x, U256::one())) <= r {
         x = addU(x, U256::one());
     }
-    x
+    return x;
 }
 
 // MARK: - U256 spellings (keep the iteration readable)
 
 #[inline(always)]
 fn sqrU(x: U256) -> U256 {
-    mul_256_256x256(x.dw0, x.dw1, x.dw2, x.dw3, x.dw0, x.dw1, x.dw2, x.dw3)
+    return mul_256_256x256(x.dw0, x.dw1, x.dw2, x.dw3, x.dw0, x.dw1, x.dw2, x.dw3);
 }
 
 #[inline(always)]
 fn addU(x: U256, y: U256) -> U256 {
-    add_256_256x256(x.dw0, x.dw1, x.dw2, x.dw3, y.dw0, y.dw1, y.dw2, y.dw3)
+    return add_256_256x256(x.dw0, x.dw1, x.dw2, x.dw3, y.dw0, y.dw1, y.dw2, y.dw3);
 }
 
 #[inline(always)]
 fn subU(x: U256, y: U256) -> U256 {
-    sub_256_256x256(x.dw0, x.dw1, x.dw2, x.dw3, y.dw0, y.dw1, y.dw2, y.dw3)
+    return sub_256_256x256(x.dw0, x.dw1, x.dw2, x.dw3, y.dw0, y.dw1, y.dw2, y.dw3);
 }
 
 #[inline(always)]
 fn shr1U(x: U256) -> U256 {
-    shr1_256_256(x.dw0, x.dw1, x.dw2, x.dw3)
+    return shr1_256_256(x.dw0, x.dw1, x.dw2, x.dw3);
 }
 
 /// `R / x` where `x = floor(sqrt(R))` always fits U128, so this takes the
@@ -101,5 +101,5 @@ fn shr1U(x: U256) -> U256 {
 fn divU(r: U256, x: U256) -> U256 {
     verify!("", isZero_bool_128(x.dw2, x.dw3));
     let qr = u256DivRem128(r, U128(x.lo()));
-    U256::new(qr.quotDw0, qr.quotDw1, qr.quotDw2, qr.quotDw3)
+    return U256::new(qr.quotDw0, qr.quotDw1, qr.quotDw2, qr.quotDw3);
 }

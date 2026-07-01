@@ -22,11 +22,11 @@ pub(crate) fn d38_add(x: D38, y: D38) -> D38 {
     if d38_signFlag(x) == d38_signFlag(y) {
         return addUnalignedLikeSign(x, y);
     }
-    addUnalignedUnlikeSign(x, y)
+    return addUnalignedUnlikeSign(x, y);
 }
 
 pub(crate) fn d38_subtract(x: D38, y: D38) -> D38 {
-    d38_add(x, d38_negated(y))
+    return d38_add(x, d38_negated(y));
 }
 
 fn addAlignedLikeSign(x: D38, y: D38) -> D38 {
@@ -34,7 +34,7 @@ fn addAlignedLikeSign(x: D38, y: D38) -> D38 {
     if cmp_int_128x128_pow10(sum.dw0(), sum.dw1(), 38) < 0 {
         return D38::from_raw(x.qExpAndSignBit, sum.dw0(), sum.dw1());
     }
-    finalize38_128(d38_signFlag(x), d38_qExp(x), sum, RESIDUE_EXACT)
+    return finalize38_128(d38_signFlag(x), d38_qExp(x), sum, RESIDUE_EXACT);
 }
 
 fn addAlignedUnlikeSign(x: D38, y: D38) -> D38 {
@@ -45,7 +45,7 @@ fn addAlignedUnlikeSign(x: D38, y: D38) -> D38 {
         return D38_ZERO;
     }
     // swapped means |x| < |y|: flip the sign.
-    D38::from_raw(x.qExpAndSignBit ^ (ds.swap as i32), ds.diffDw0, ds.diffDw1)
+    return D38::from_raw(x.qExpAndSignBit ^ (ds.swap as i32), ds.diffDw0, ds.diffDw1);
 }
 
 #[inline(never)]
@@ -94,20 +94,20 @@ fn addUnalignedLikeSign(x: D38, y: D38) -> D38 {
         residue = qr.residue;
         z_u128 = add_128_128x128(z_u128.dw0(), z_u128.dw1(), q.dw0(), q.dw1());
     }
-    finalize38_128(d38_signFlag(m), q_align, z_u128, residue)
+    return finalize38_128(d38_signFlag(m), q_align, z_u128, residue);
 }
 
 fn addUnalignedUnlikeSign(x: D38, y: D38) -> D38 {
     verify!("", d38_qExp(x) != d38_qExp(y));
     verify!("", d38_signFlag(x) != d38_signFlag(y));
     let cmp = cmpMagD38(x, y);
-    if cmp > 0 {
+    return if cmp > 0 {
         subMagUnalignedFnzFnz(d38_signFlag(x), x, y)
     } else if cmp < 0 {
         subMagUnalignedFnzFnz(d38_signFlag(y), y, x)
     } else {
         D38_ZERO
-    }
+    };
 }
 
 pub(crate) fn subMagUnalignedFnzFnz(zSign: bool, m: D38, s: D38) -> D38 {
@@ -211,5 +211,5 @@ pub(crate) fn subMagUnalignedFnzFnz(zSign: bool, m: D38, s: D38) -> D38 {
             );
         }
     }
-    finalize38_256(zSign, q_align, z_coeff, residue)
+    return finalize38_256(zSign, q_align, z_coeff, residue);
 }

@@ -32,7 +32,7 @@ pub(crate) fn bid128Encode(d: D128) -> U128 {
     let significand_hi46 = coeff_hi64 & ((1i64 << (110 - 64)) - 1);
     let bid_hi = sign_combo | significand_hi46;
     let bid_lo = coeff.dw0();
-    fromLoHi_128_64x64(bid_lo, bid_hi)
+    return fromLoHi_128_64x64(bid_lo, bid_hi);
 }
 
 fn encodeSignAndGCombinationFieldBid128(d: D128, mostSigBits3: i64) -> i64 {
@@ -54,7 +54,7 @@ fn encodeSignAndGCombinationFieldBid128(d: D128, mostSigBits3: i64) -> i64 {
             g_combination_field = 0b111110 << 11;
         }
     }
-    sign_bit_long | (g_combination_field << 46)
+    return sign_bit_long | (g_combination_field << 46);
 }
 
 pub(crate) fn bid128Decode(bidHi: i64, bidLo: i64) -> D128 {
@@ -110,15 +110,15 @@ pub(crate) fn bid128Decode(bidHi: i64, bidLo: i64) -> D128 {
     {
         return d128_zero(sign, q_exp);
     }
-    decimalFNZ_64x64(sign, q_exp, dw0_bits, dw1_bits)
+    return decimalFNZ_64x64(sign, q_exp, dw0_bits, dw1_bits);
 }
 
 pub(crate) fn d128_fromBID(bid: U128) -> D128 {
-    bid128Decode(bid.dw1(), bid.dw0())
+    return bid128Decode(bid.dw1(), bid.dw0());
 }
 
 pub(crate) fn d128_toBID(x: D128) -> U128 {
-    bid128Encode(x)
+    return bid128Encode(x);
 }
 
 // MARK: - Intel BID test-vector hex parser
@@ -146,7 +146,7 @@ pub(crate) fn bid128ParseIntelHex(s: &str) -> Option<U128> {
     }
     let hi = parseHex16(chars, hi_start)?;
     let lo = parseHex16(chars, lo_start)?;
-    Some(fromLoHi_128_64x64(lo, hi))
+    return Some(fromLoHi_128_64x64(lo, hi));
 }
 
 fn parseHex16(chars: &[u8], off: usize) -> Option<i64> {
@@ -166,5 +166,5 @@ fn parseHex16(chars: &[u8], off: usize) -> Option<i64> {
         dw = (dw << 4) | nib;
         i += 1;
     }
-    Some(dw)
+    return Some(dw);
 }

@@ -6,13 +6,13 @@
 use super::*;
 
 pub(crate) fn d128_rootn_tte(x: D128, n: i64) -> D128 {
-    d128_rootn_rnd_ctxnull(x, n, Round::TIES_TO_EVEN, None)
+    return d128_rootn_rnd_ctxnull(x, n, Round::TIES_TO_EVEN, None);
 }
 pub(crate) fn d128_rootn_rnd(x: D128, n: i64, rnd: Round) -> D128 {
-    d128_rootn_rnd_ctxnull(x, n, rnd, None)
+    return d128_rootn_rnd_ctxnull(x, n, rnd, None);
 }
 pub(crate) fn d128_rootn_ctx(x: D128, n: i64, ctx: &Context) -> D128 {
-    d128_rootn_rnd_ctxnull(x, n, ctx.round, Some(ctx))
+    return d128_rootn_rnd_ctxnull(x, n, ctx.round, Some(ctx));
 }
 
 pub(crate) fn d128_rootn_rnd_ctxnull(
@@ -58,11 +58,11 @@ pub(crate) fn d128_rootn_rnd_ctxnull(
     if x_sign {
         return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::ROOTN_BAD_ARGS); // -∞, even n
     }
-    if n < 0 {
+    return if n < 0 {
         d128_zero(false, 0)
     } else {
         D128_POS_INFINITY
-    } // +∞
+    }; // +∞
 }
 
 fn rootnFNZ(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D128 {
@@ -93,5 +93,5 @@ fn rootnFNZ(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D128
     let abs_x = d128_abs(x);
     let n_reciprocal = d128_divide_tte(d128_fromInt(1), d128_fromInt(n));
     let z = d128_pow_rnd_ctxnull(abs_x, n_reciprocal, rounding, ctxnull);
-    if d128_signFlag(x) { d128_negate(z) } else { z }
+    return if d128_signFlag(x) { d128_negate(z) } else { z };
 }
