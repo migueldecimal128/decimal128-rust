@@ -125,7 +125,7 @@ pub(crate) fn ctxSignalDivByZero_ctxnull(ctxnull: Option<&Context>, sign: bool) 
     if let Some(c) = ctxnull {
         c.set_exception(Exception754::DIVISION_BY_ZERO);
     }
-    return if sign {
+    return if (sign) {
         D128_NEG_INFINITY
     } else {
         D128_POS_INFINITY
@@ -153,7 +153,7 @@ pub(crate) fn ctxSignalInvalidOperationWithResult(
 #[inline(always)]
 pub(crate) fn ctxSignalSNanOperandFound_ctxnull(ctxnull: Option<&Context>, nan: D128) -> D128 {
     verify!("", d128_isNAN(nan));
-    let quieted = if d128_isSNAN(nan) {
+    let quieted = if (d128_isSNAN(nan)) {
         d128_quieted(nan)
     } else {
         nan
@@ -168,10 +168,10 @@ pub(crate) fn ctxSignalSNanOperandFound_ctxnull(ctxnull: Option<&Context>, nan: 
 pub(crate) fn ctxNanOperand2_ctxnull(ctxnull: Option<&Context>, x: D128, y: D128) -> D128 {
     verify!("", d128_isNAN(x) || d128_isNAN(y));
     let take_y = !d128_isNAN(x) || (d128_isSNAN(y) && !d128_isSNAN(x));
-    let the_nan = if take_y { y } else { x };
+    let the_nan = if (take_y) { y } else { x };
     verify!("", d128_isNAN(the_nan));
     let is_signaling = d128_isSNAN(x) || d128_isSNAN(y);
-    if !is_signaling {
+    if (!is_signaling) {
         return the_nan;
     }
     return ctxSignalSNanOperandFound_ctxnull(ctxnull, the_nan);
@@ -179,7 +179,7 @@ pub(crate) fn ctxNanOperand2_ctxnull(ctxnull: Option<&Context>, x: D128, y: D128
 
 pub(crate) fn ctxNanOperand1_ctxnull(ctxnull: Option<&Context>, x: D128) -> D128 {
     verify!("", d128_isNAN(x));
-    if d128_isQNAN(x) {
+    if (d128_isQNAN(x)) {
         return x;
     }
     return ctxSignalSNanOperandFound_ctxnull(ctxnull, x);
@@ -194,7 +194,7 @@ pub(crate) fn signalInvalidOperation_quiet(_invalidCause: InvalidCause) -> D128 
 
 #[inline(always)]
 pub(crate) fn signalDivByZero_quiet(resultSign: bool) -> D128 {
-    return if resultSign {
+    return if (resultSign) {
         D128_NEG_INFINITY
     } else {
         D128_POS_INFINITY

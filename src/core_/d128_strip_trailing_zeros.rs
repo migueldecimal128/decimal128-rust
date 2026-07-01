@@ -18,25 +18,25 @@ pub(crate) fn d128_stripTrailingZeros_ctx(x: D128, maxToStrip: i64, ctx: &Contex
 }
 
 fn stripTrailingZerosImpl(x: D128, maxToStrip: i64, _ctxnull: Option<&Context>) -> D128 {
-    if d128_isNAN(x) {
+    if (d128_isNAN(x)) {
         return ctxNanOperand1_ctxnull(None, x);
     }
-    if d128_isINF(x) {
+    if (d128_isINF(x)) {
         return x;
     }
-    if d128_isZER(x) {
+    if (d128_isZER(x)) {
         return d128_zero(d128_signFlag(x), 0);
     }
-    if maxToStrip <= 0 {
+    if (maxToStrip <= 0) {
         return x;
     }
     let x_q = d128_qExp(x);
     let effective_max = maxToStrip.min(6111 - x_q);
-    if effective_max <= 0 {
+    if (effective_max <= 0) {
         return x;
     }
     let ss = strip_s128sc_128(x.ubdLo64, d128_hi49(x), effective_max);
-    if ss.stripCount == 0 {
+    if (ss.stripCount == 0) {
         return x;
     }
     return decimalFNZ_64x64(

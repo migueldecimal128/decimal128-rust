@@ -40,21 +40,21 @@ pub(crate) fn d128_exp10_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&
 // MARK: - Dispatch
 
 fn expDispatch(x: D128, isExp10: bool, rounding: Round, ctxnull: Option<&Context>) -> D128 {
-    if d128_isFIN(x) {
-        if d128_isZER(x) {
+    if (d128_isFIN(x)) {
+        if (d128_isZER(x)) {
             return d128_fromInt(1); // exp(±0) = 1 exactly
         }
-        return if isExp10 {
+        return if (isExp10) {
             exp10ImplFNZ(x, rounding, ctxnull)
         } else {
             expImplFNZ(x, rounding, ctxnull)
         };
     }
-    if d128_isNAN(x) {
+    if (d128_isNAN(x)) {
         return ctxNanOperand1_ctxnull(ctxnull, x);
     }
     verify!("", d128_isINF(x));
-    if d128_signFlag(x) {
+    if (d128_signFlag(x)) {
         return d128_zero(false, 0); // exp(−∞) = +0
     }
     return D128_POS_INFINITY; // exp(+∞) = +∞
@@ -65,8 +65,8 @@ fn expDispatch(x: D128, isExp10: bool, rounding: Round, ctxnull: Option<&Context
 fn expImplFNZ(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     // |x| ≥ 10^6: exp overflows (x > 0) or underflows to 0 (x < 0). Catching it
     // here also keeps n = round(x/ln10) inside range below.
-    if d128_sciExp(x) >= 6 {
-        return if d128_signFlag(x) {
+    if (d128_sciExp(x) >= 6) {
+        return if (d128_signFlag(x)) {
             transcendentalUnderflow(rounding, ctxnull)
         } else {
             transcendentalOverflow(rounding, ctxnull)
@@ -78,7 +78,7 @@ fn expImplFNZ(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     let n_dec = d38_roundToIntegralTiesToAway(d38_divide(xd, LN10));
     let n = d38_toLongOrMin(n_dec);
     let mut r = xd;
-    if n != 0 {
+    if (n != 0) {
         // n·ln10 with the 50-digit ln10; r = x − n·ln10 via the wide signed add.
         let n_mag = n.unsigned_abs() as i64;
         let n_ln10 = mul_256_256x256(
@@ -133,11 +133,11 @@ fn exp10ImplFNZ(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
 pub(crate) fn exp10FromD38(xd: D38, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     // Exact fast path: 10^(integer) is exact (avoids transcendental error).
     let l = d38_toLongOrMin(xd);
-    if l != i64::MIN {
-        if l > 6144 {
+    if (l != i64::MIN) {
+        if (l > 6144) {
             return transcendentalOverflow(rounding, ctxnull);
         }
-        if l < -6176 {
+        if (l < -6176) {
             return transcendentalUnderflow(rounding, ctxnull);
         }
         return finalize_128_ctxnull(false, l, U128(1), RESIDUE_EXACT, rounding, ctxnull);
@@ -146,17 +146,17 @@ pub(crate) fn exp10FromD38(xd: D38, rounding: Round, ctxnull: Option<&Context>) 
     // Range reduction: n = round(x), r = x − n ∈ [−0.5, 0.5] (exact, no ln10).
     let n_dec = d38_roundToIntegralTiesToAway(xd);
     let n_long = d38_toLongOrMin(n_dec);
-    if n_long == i64::MIN {
-        return if d38_signFlag(xd) {
+    if (n_long == i64::MIN) {
+        return if (d38_signFlag(xd)) {
             transcendentalUnderflow(rounding, ctxnull)
         } else {
             transcendentalOverflow(rounding, ctxnull)
         };
     }
-    if n_long > 6200 {
+    if (n_long > 6200) {
         return transcendentalOverflow(rounding, ctxnull);
     }
-    if n_long < -6200 {
+    if (n_long < -6200) {
         return transcendentalUnderflow(rounding, ctxnull);
     }
     let n = n_long;

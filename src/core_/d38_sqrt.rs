@@ -7,7 +7,7 @@ use super::d38_finalize::finalize38_256;
 use super::u256_sqrt::sqrtFloorScaled;
 
 pub(crate) fn d38_sqrt(x: D38) -> D38 {
-    if d38_isZero(x) {
+    if (d38_isZero(x)) {
         // sqrt(+0) = +0 with halved exponent; the internal domain has no -0.
         return D38::from_sign_qexp(false, d38_qExp(x) >> 1, 0, 0);
     }

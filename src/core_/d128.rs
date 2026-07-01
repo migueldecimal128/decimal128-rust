@@ -51,7 +51,7 @@ impl D128 {
     /// From a signed integer value (qExp 0).
     #[inline(always)]
     pub(crate) fn from_value(value: i64) -> D128 {
-        return if value >= 0 {
+        return if (value >= 0) {
             D128 {
                 ubdLo64: value,
                 ubdHi64: 0,
@@ -208,34 +208,34 @@ pub(crate) const CLASS_POSITIVE_NORMAL: i64 = 8;
 pub(crate) const CLASS_POSITIVE_INFINITY: i64 = 9;
 
 pub(crate) fn d128_ieeeClass(x: D128) -> i64 {
-    if d128_isSNAN(x) {
+    if (d128_isSNAN(x)) {
         return CLASS_SIGNALING_NAN;
     }
-    if d128_isQNAN(x) {
+    if (d128_isQNAN(x)) {
         return CLASS_QUIET_NAN;
     }
-    if d128_isINF(x) {
-        return if d128_isNegative(x) {
+    if (d128_isINF(x)) {
+        return if (d128_isNegative(x)) {
             CLASS_NEGATIVE_INFINITY
         } else {
             CLASS_POSITIVE_INFINITY
         };
     }
-    if d128_isZER(x) {
-        return if d128_isNegative(x) {
+    if (d128_isZER(x)) {
+        return if (d128_isNegative(x)) {
             CLASS_NEGATIVE_ZERO
         } else {
             CLASS_POSITIVE_ZERO
         };
     }
-    if d128_isSubnormal(x) {
-        return if d128_isNegative(x) {
+    if (d128_isSubnormal(x)) {
+        return if (d128_isNegative(x)) {
             CLASS_NEGATIVE_SUBNORMAL
         } else {
             CLASS_POSITIVE_SUBNORMAL
         };
     }
-    return if d128_isNegative(x) {
+    return if (d128_isNegative(x)) {
         CLASS_NEGATIVE_NORMAL
     } else {
         CLASS_POSITIVE_NORMAL
@@ -261,7 +261,7 @@ pub(crate) fn d128_nan_64x64(
 ) -> D128 {
     let payload110_lo: i64;
     let payload110_hi: i64;
-    if cmp_int_128x128_pow10(payloadDw0, payloadDw1, 33) >= 0 {
+    if (cmp_int_128x128_pow10(payloadDw0, payloadDw1, 33) >= 0) {
         payload110_lo = 0;
         payload110_hi = 0;
     } else {
@@ -308,7 +308,7 @@ pub(crate) const D128_NEG_INFINITY: D128 = D128 {
 };
 
 pub(crate) fn d128_nanPayload(x: D128) -> U128 {
-    if !d128_isNAN(x) {
+    if (!d128_isNAN(x)) {
         return U128(0);
     }
     let ubd_hi = x.ubdHi64;

@@ -34,7 +34,7 @@ pub(crate) fn u64ToASCII(digitPrintCount: i64, value: i64, ascii: &mut AsciiBuff
     let mut digits_remaining = digitPrintCount;
     let mut ich = off + digits_remaining;
     let mut t = value;
-    while digits_remaining >= 8 {
+    while (digits_remaining >= 8) {
         let q = ushr_64_64(umulHi_64_64x64(t, M_U64_DIV_1E8), S_U64_DIV_1E8_HI);
         let r = t.wrapping_sub(q.wrapping_mul(DIVISOR_1E8));
         t = q;
@@ -42,7 +42,7 @@ pub(crate) fn u64ToASCII(digitPrintCount: i64, value: i64, ascii: &mut AsciiBuff
         ich -= 8;
         digits_remaining -= 8;
     }
-    if digits_remaining > 0 {
+    if (digits_remaining > 0) {
         renderTailDigitsBeforeIndex(digits_remaining, t, ascii, ich);
     }
 }
@@ -56,7 +56,7 @@ pub(crate) fn u128ToASCII(digitPrintCount: i64, value: U128, ascii: &mut AsciiBu
 
     let mask32: i64 = 0xFFFF_FFFF;
 
-    while hi != 0 {
+    while (hi != 0) {
         let q2 = ushr_64_64(umulHi_64_64x64(hi, M_U64_DIV_1E8), S_U64_DIV_1E8_HI);
         let r2 = hi.wrapping_sub(q2.wrapping_mul(DIVISOR_1E8));
         let s2 = (r2 << 32) | hi32_64(lo);
@@ -72,7 +72,7 @@ pub(crate) fn u128ToASCII(digitPrintCount: i64, value: U128, ascii: &mut AsciiBu
         ich -= 8;
         remaining_digit_count -= 8;
     }
-    while remaining_digit_count >= 8 {
+    while (remaining_digit_count >= 8) {
         let q = ushr_64_64(umulHi_64_64x64(lo, M_U64_DIV_1E8), S_U64_DIV_1E8_HI);
         let r = lo.wrapping_sub(q.wrapping_mul(DIVISOR_1E8));
         lo = q;
@@ -80,7 +80,7 @@ pub(crate) fn u128ToASCII(digitPrintCount: i64, value: U128, ascii: &mut AsciiBu
         ich -= 8;
         remaining_digit_count -= 8;
     }
-    if remaining_digit_count > 0 {
+    if (remaining_digit_count > 0) {
         renderTailDigitsBeforeIndex(remaining_digit_count, lo, ascii, ich);
     }
 }
@@ -127,7 +127,7 @@ pub(crate) fn renderTailDigitsBeforeIndex(
     let mut ib = offMaxx;
     let zero = b'0';
 
-    while remaining_digit_count >= 4 {
+    while (remaining_digit_count >= 4) {
         let t0 = ushr_64_64(umulHi_64_64x64(t, M_U64_DIV_1E4), S_U64_DIV_1E4_HI);
         let abcd = t.wrapping_sub(t0.wrapping_mul(10000));
         t = t0;
@@ -144,7 +144,7 @@ pub(crate) fn renderTailDigitsBeforeIndex(
         ib -= 4;
         remaining_digit_count -= 4;
     }
-    while remaining_digit_count > 0 {
+    while (remaining_digit_count > 0) {
         let div_ten = ushr_64_64(t.wrapping_mul(0xCCCCCCCD), 35);
         let digit = t.wrapping_sub(div_ten.wrapping_mul(10)) as u8;
         ib -= 1;

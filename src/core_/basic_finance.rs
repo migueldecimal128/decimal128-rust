@@ -40,7 +40,7 @@ pub(crate) fn d128_mortgagePayment_tte(
     periodicRate: D128,
     numPayments: i64,
 ) -> D128 {
-    if d128_isZER(periodicRate) {
+    if (d128_isZER(periodicRate)) {
         return d128_divide_tte(principal, d128_fromInt(numPayments));
     }
     let factor = d128_compound_tte(periodicRate, numPayments); // (1+r)^n
@@ -71,11 +71,11 @@ pub(crate) fn d128_amortizationSchedule_tte(
     let mut rows: Vec<AmortizationRow> = Vec::new();
     let mut balance = principal;
     let mut p = 1;
-    while p <= numPayments {
+    while (p <= numPayments) {
         let interest = d128_multiply_tte(balance, periodicRate);
         let principal_paid = d128_subtract_tte(payment, interest);
         balance = d128_subtract_tte(balance, principal_paid);
-        if p == numPayments && d128_isLess(d128_abs(balance), half_cent) {
+        if (p == numPayments && d128_isLess(d128_abs(balance), half_cent)) {
             balance = D128_ZERO;
         }
         rows.push(AmortizationRow {
@@ -98,7 +98,7 @@ pub(crate) fn d128_presentValueAnnuity_tte(
     periodicRate: D128,
     numPeriods: i64,
 ) -> D128 {
-    if d128_isZER(periodicRate) {
+    if (d128_isZER(periodicRate)) {
         return d128_multiply_tte(payment, d128_fromInt(numPeriods));
     }
     let discount = d128_divide_tte(fin_one(), d128_compound_tte(periodicRate, numPeriods));
@@ -112,7 +112,7 @@ pub(crate) fn d128_futureValueAnnuity_tte(
     periodicRate: D128,
     numPeriods: i64,
 ) -> D128 {
-    if d128_isZER(periodicRate) {
+    if (d128_isZER(periodicRate)) {
         return d128_multiply_tte(payment, d128_fromInt(numPeriods));
     }
     let growth = d128_subtract_tte(d128_compound_tte(periodicRate, numPeriods), fin_one());
@@ -152,7 +152,7 @@ pub(crate) fn d128_cagr_tte(presentValue: D128, futureValue: D128, numPeriods: i
 pub(crate) fn d128_npv_tte(rate: D128, cashFlows: &[D128]) -> D128 {
     let mut result = D128_ZERO;
     let mut t: i64 = 0;
-    while (t as usize) < cashFlows.len() {
+    while ((t as usize) < cashFlows.len()) {
         let factor = d128_compound_tte(rate, t); // (1+rate)^t
         result = d128_add_tte(result, d128_divide_tte(cashFlows[t as usize], factor));
         t += 1;
@@ -167,16 +167,16 @@ pub(crate) fn d128_irr_tte(cashFlows: &[D128], guess: D128, tolerance: D128, max
     verify!("irr: need at least 2 cash flows", cashFlows.len() >= 2);
     let mut rate = guess;
     let mut iter = 0;
-    while iter < maxIter {
+    while (iter < maxIter) {
         let mut npv_val = D128_ZERO;
         let mut npv_deriv = D128_ZERO;
         let mut divisor = fin_one();
         let one_plus_r = d128_add_tte(fin_one(), rate);
         let mut t: i64 = 0;
-        while (t as usize) < cashFlows.len() {
+        while ((t as usize) < cashFlows.len()) {
             let cf = cashFlows[t as usize];
             npv_val = d128_add_tte(npv_val, d128_divide_tte(cf, divisor));
-            if t > 0 {
+            if (t > 0) {
                 // derivative term: −t · CF_t / (divisor · (1+r))
                 let cf_t = d128_multiply_tte(cf, d128_fromInt(t));
                 let denom = d128_multiply_tte(divisor, one_plus_r);
@@ -185,12 +185,12 @@ pub(crate) fn d128_irr_tte(cashFlows: &[D128], guess: D128, tolerance: D128, max
             divisor = d128_multiply_tte(divisor, one_plus_r);
             t += 1;
         }
-        if d128_isZER(npv_deriv) {
+        if (d128_isZER(npv_deriv)) {
             return D128_QNAN0;
         }
         let step = d128_divide_tte(npv_val, npv_deriv);
         rate = d128_subtract_tte(rate, step);
-        if d128_isLess(d128_abs(step), tolerance) {
+        if (d128_isLess(d128_abs(step), tolerance)) {
             return rate;
         }
         iter += 1;
@@ -206,14 +206,14 @@ pub(crate) fn d128_mirr_tte(cashFlows: &[D128], financeRate: D128, reinvestRate:
     let mut pv_neg = D128_ZERO;
     let mut fv_pos = D128_ZERO;
     let mut t: i64 = 0;
-    while t < n {
+    while (t < n) {
         let cf = cashFlows[t as usize];
-        if d128_isLess(cf, D128_ZERO) {
+        if (d128_isLess(cf, D128_ZERO)) {
             pv_neg = d128_add_tte(
                 pv_neg,
                 d128_divide_tte(cf, d128_compound_tte(financeRate, t)),
             );
-        } else if d128_isGreater(cf, D128_ZERO) {
+        } else if (d128_isGreater(cf, D128_ZERO)) {
             fv_pos = d128_add_tte(
                 fv_pos,
                 d128_multiply_tte(cf, d128_compound_tte(reinvestRate, n - 1 - t)),

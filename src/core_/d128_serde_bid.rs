@@ -17,9 +17,9 @@ const PAYLOAD_MAX_HI: i64 = 0x0000_314D_C644_8D93;
 const PAYLOAD_MAX_LO: i64 = 0x38C1_5B09_FFFF_FFFF;
 
 pub(crate) fn bid128Encode(d: D128) -> U128 {
-    let coeff: U128 = if d128_isFIN(d) {
+    let coeff: U128 = if (d128_isFIN(d)) {
         d128_u128(d)
-    } else if d128_isNAN(d) {
+    } else if (d128_isNAN(d)) {
         d128_nanPayload(d)
     } else {
         verify!("", d128_isINF(d));
@@ -38,17 +38,17 @@ pub(crate) fn bid128Encode(d: D128) -> U128 {
 fn encodeSignAndGCombinationFieldBid128(d: D128, mostSigBits3: i64) -> i64 {
     let sign_bit_long = d128_signBit(d) << 63;
     let g_combination_field: i64;
-    if d128_isFIN(d) {
+    if (d128_isFIN(d)) {
         let q_exp = d128_qExp(d);
         verify!("", q_exp >= QTINY_NEG_6176 && q_exp <= QMAX_6111);
         let biased_q_exp = q_exp - QTINY_NEG_6176;
         verify!("", (biased_q_exp & 0x3000) != 0x3000);
         g_combination_field = (biased_q_exp << 3) | mostSigBits3;
-    } else if d128_isINF(d) {
+    } else if (d128_isINF(d)) {
         g_combination_field = 0b11110 << 12;
     } else {
         verify!("", d128_isNAN(d));
-        if d128_isSNAN(d) {
+        if (d128_isSNAN(d)) {
             g_combination_field = 0b111111 << 11;
         } else {
             g_combination_field = 0b111110 << 11;
@@ -73,23 +73,23 @@ pub(crate) fn bid128Decode(bidHi: i64, bidLo: i64) -> D128 {
     let coeff_hi_prefix: i64;
     let q_exp: i64;
 
-    if top2 != 0b11 {
+    if (top2 != 0b11) {
         let biased_exponent_e = combination >> 3;
         q_exp = biased_exponent_e - bias;
         coeff_hi_prefix = combination & 0x07;
-    } else if top4 != 0b1111 {
+    } else if (top4 != 0b1111) {
         let biased_exponent_e = (combination >> 1) & ((1 << 14) - 1);
         q_exp = biased_exponent_e - bias;
         coeff_hi_prefix = 8 + (combination & 1);
-    } else if top5 == 0b11110 {
+    } else if (top5 == 0b11110) {
         return d128_infinity(sign);
     } else {
         verify!("", top5 == 0b11111);
         let is_signaling = ((combination >> (w5 - 6)) & 1) != 0;
         let payload_canon_lo: i64;
         let payload_canon_hi: i64;
-        if ucmp_int_64x64(coeff_t_hi, PAYLOAD_MAX_HI) > 0
-            || (coeff_t_hi == PAYLOAD_MAX_HI && ucmp_int_64x64(bidLo, PAYLOAD_MAX_LO) > 0)
+        if (ucmp_int_64x64(coeff_t_hi, PAYLOAD_MAX_HI) > 0
+            || (coeff_t_hi == PAYLOAD_MAX_HI && ucmp_int_64x64(bidLo, PAYLOAD_MAX_LO) > 0))
         {
             payload_canon_lo = 0;
             payload_canon_hi = 0;
@@ -104,9 +104,9 @@ pub(crate) fn bid128Decode(bidHi: i64, bidLo: i64) -> D128 {
     let dw0_bits = bidLo;
 
     // Non-canonical finite coefficient (> 10^34 - 1) is treated as zero.
-    if isZero_bool_128(dw0_bits, dw1_bits)
+    if (isZero_bool_128(dw0_bits, dw1_bits)
         || ucmp_int_64x64(dw1_bits, COEFF_MAX_HI) > 0
-        || (dw1_bits == COEFF_MAX_HI && ucmp_int_64x64(dw0_bits, COEFF_MAX_LO) > 0)
+        || (dw1_bits == COEFF_MAX_HI && ucmp_int_64x64(dw0_bits, COEFF_MAX_LO) > 0))
     {
         return d128_zero(sign, q_exp);
     }
@@ -126,16 +126,16 @@ pub(crate) fn d128_toBID(x: D128) -> U128 {
 pub(crate) fn bid128ParseIntelHex(s: &str) -> Option<U128> {
     let chars = s.as_bytes();
     let n = chars.len();
-    if n != 34 && n != 35 {
+    if (n != 34 && n != 35) {
         return None;
     }
-    if chars[0] != b'[' || chars[n - 1] != b']' {
+    if (chars[0] != b'[' || chars[n - 1] != b']') {
         return None;
     }
     let hi_start: usize;
     let lo_start: usize;
-    if n == 35 {
-        if chars[17] != b',' {
+    if (n == 35) {
+        if (chars[17] != b',') {
             return None;
         }
         hi_start = 1;
@@ -152,13 +152,13 @@ pub(crate) fn bid128ParseIntelHex(s: &str) -> Option<U128> {
 fn parseHex16(chars: &[u8], off: usize) -> Option<i64> {
     let mut dw: i64 = 0;
     let mut i = 0;
-    while i < 16 {
+    while (i < 16) {
         let ch = chars[off + i];
-        let nib: i64 = if ch.is_ascii_digit() {
+        let nib: i64 = if (ch.is_ascii_digit()) {
             (ch - b'0') as i64
-        } else if (b'A'..=b'F').contains(&ch) {
+        } else if ((b'A'..=b'F').contains(&ch)) {
             (ch - b'A' + 10) as i64
-        } else if (b'a'..=b'f').contains(&ch) {
+        } else if ((b'a'..=b'f').contains(&ch)) {
             (ch - b'a' + 10) as i64
         } else {
             return None;

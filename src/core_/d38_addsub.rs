@@ -7,19 +7,19 @@ use crate::primitive::*;
 pub(crate) fn d38_add(x: D38, y: D38) -> D38 {
     // A zero operand short-circuits: the alignment paths treat it as a value at
     // its qExp, so a far-exponent zero would shred the other operand.
-    if d38_isZero(y) {
+    if (d38_isZero(y)) {
         return x;
     }
-    if d38_isZero(x) {
+    if (d38_isZero(x)) {
         return y;
     }
-    if x.qExpAndSignBit == y.qExpAndSignBit {
+    if (x.qExpAndSignBit == y.qExpAndSignBit) {
         return addAlignedLikeSign(x, y);
     }
-    if d38_qExp(x) == d38_qExp(y) {
+    if (d38_qExp(x) == d38_qExp(y)) {
         return addAlignedUnlikeSign(x, y);
     }
-    if d38_signFlag(x) == d38_signFlag(y) {
+    if (d38_signFlag(x) == d38_signFlag(y)) {
         return addUnalignedLikeSign(x, y);
     }
     return addUnalignedUnlikeSign(x, y);
@@ -31,7 +31,7 @@ pub(crate) fn d38_subtract(x: D38, y: D38) -> D38 {
 
 fn addAlignedLikeSign(x: D38, y: D38) -> D38 {
     let sum = add_128_128x128(x.coeffLo64, x.coeffHi64, y.coeffLo64, y.coeffHi64);
-    if cmp_int_128x128_pow10(sum.dw0(), sum.dw1(), 38) < 0 {
+    if (cmp_int_128x128_pow10(sum.dw0(), sum.dw1(), 38) < 0) {
         return D38::from_raw(x.qExpAndSignBit, sum.dw0(), sum.dw1());
     }
     return finalize38_128(d38_signFlag(x), d38_qExp(x), sum, RESIDUE_EXACT);
@@ -41,7 +41,7 @@ fn addAlignedUnlikeSign(x: D38, y: D38) -> D38 {
     verify!("", d38_qExp(x) == d38_qExp(y));
     verify!("", d38_signFlag(x) != d38_signFlag(y));
     let ds = subAbs_d128swap_128x128(x.coeffLo64, x.coeffHi64, y.coeffLo64, y.coeffHi64);
-    if isZero_bool_128(ds.diff128().dw0(), ds.diff128().dw1()) {
+    if (isZero_bool_128(ds.diff128().dw0(), ds.diff128().dw1())) {
         return D38_ZERO;
     }
     // swapped means |x| < |y|: flip the sign.
@@ -56,7 +56,7 @@ fn addUnalignedLikeSign(x: D38, y: D38) -> D38 {
 
     let m: D38;
     let n: D38;
-    if d38_qExp(x) > d38_qExp(y) {
+    if (d38_qExp(x) > d38_qExp(y)) {
         m = x;
         n = y;
     } else {
@@ -75,17 +75,17 @@ fn addUnalignedLikeSign(x: D38, y: D38) -> D38 {
     let q_align = m_q - shift_left;
     let shift_right = q_align - n_q;
     let residue: Residue;
-    if shift_right == 0 {
+    if (shift_right == 0) {
         verify!("", shift_left > 0);
         z_u128 = add_128_128x128(z_u128.dw0(), z_u128.dw1(), n.coeffLo64, n.coeffHi64);
         residue = RESIDUE_EXACT;
-    } else if shift_right > n_digit_len {
-        if d38_isZero(n) {
+    } else if (shift_right > n_digit_len) {
+        if (d38_isZero(n)) {
             residue = RESIDUE_EXACT;
         } else {
             residue = RESIDUE_LT_HALF;
         }
-    } else if shift_right == n_digit_len {
+    } else if (shift_right == n_digit_len) {
         let n_u128 = d38_u128(n);
         residue = residueFromDecadeWithDigitLen_128(n_u128.dw0(), n_u128.dw1(), n_digit_len);
     } else {
@@ -101,9 +101,9 @@ fn addUnalignedUnlikeSign(x: D38, y: D38) -> D38 {
     verify!("", d38_qExp(x) != d38_qExp(y));
     verify!("", d38_signFlag(x) != d38_signFlag(y));
     let cmp = cmpMagD38(x, y);
-    return if cmp > 0 {
+    return if (cmp > 0) {
         subMagUnalignedFnzFnz(d38_signFlag(x), x, y)
-    } else if cmp < 0 {
+    } else if (cmp < 0) {
         subMagUnalignedFnzFnz(d38_signFlag(y), y, x)
     } else {
         D38_ZERO
@@ -121,7 +121,7 @@ pub(crate) fn subMagUnalignedFnzFnz(zSign: bool, m: D38, s: D38) -> D38 {
     let s_digit_len = digitLen_int_128(s_u128.dw0(), s_u128.dw1());
     let gap = m_q - s_q;
 
-    if gap < 0 {
+    if (gap < 0) {
         // |m| > |s| but qExp(m) < qExp(s): scale s up to m's qExp using U256.
         let s_scaled = mulPow10_256_128(s_u128.dw0(), s_u128.dw1(), -gap);
         let diff = sub_256_256x256(
@@ -150,7 +150,7 @@ pub(crate) fn subMagUnalignedFnzFnz(zSign: bool, m: D38, s: D38) -> D38 {
     verify!("", shift_s_right >= 0);
 
     let residue: Residue;
-    if shift_s_right == 0 {
+    if (shift_s_right == 0) {
         z_coeff = sub_256_256x256(
             z_coeff.dw0,
             z_coeff.dw1,
@@ -162,8 +162,8 @@ pub(crate) fn subMagUnalignedFnzFnz(zSign: bool, m: D38, s: D38) -> D38 {
             0,
         );
         residue = RESIDUE_EXACT;
-    } else if shift_s_right >= s_digit_len {
-        if shift_s_right > s_digit_len {
+    } else if (shift_s_right >= s_digit_len) {
+        if (shift_s_right > s_digit_len) {
             residue = RESIDUE_GT_HALF;
         } else {
             residue = residueSubtractionInverse(residueFromDecadeWithDigitLen_128(
@@ -198,7 +198,7 @@ pub(crate) fn subMagUnalignedFnzFnz(zSign: bool, m: D38, s: D38) -> D38 {
             0,
         );
         residue = residueSubtractionInverse(residue_t);
-        if residue_t != RESIDUE_EXACT {
+        if (residue_t != RESIDUE_EXACT) {
             z_coeff = sub_256_256x256(
                 z_coeff.dw0,
                 z_coeff.dw1,

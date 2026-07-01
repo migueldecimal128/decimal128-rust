@@ -24,15 +24,15 @@ pub(crate) fn d128_pown_rnd_ctxnull(
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> D128 {
-    if d128_isFIN(x) {
-        if d128_isZER(x) {
+    if (d128_isFIN(x)) {
+        if (d128_isZER(x)) {
             return pownZER(x, n, ctxnull);
         }
         return pownFNZ(x, n, rounding, ctxnull);
     }
-    if d128_isNAN(x) {
+    if (d128_isNAN(x)) {
         // pown(x, 0) is 1 unless x is a signaling NaN.
-        if n == 0 && d128_isQNAN(x) {
+        if (n == 0 && d128_isQNAN(x)) {
             return d128_fromInt(1);
         }
         return ctxNanOperand1_ctxnull(ctxnull, x);
@@ -45,10 +45,10 @@ pub(crate) fn d128_pown_rnd_ctxnull(
 
 fn pownINF(x: D128, n: i64) -> D128 {
     let result_sign = d128_signFlag(x) && (n & 1) != 0;
-    if n > 0 {
+    if (n > 0) {
         return d128_infinity(result_sign);
     }
-    if n < 0 {
+    if (n < 0) {
         return d128_zero(result_sign, 0);
     }
     return d128_fromInt(1);
@@ -56,13 +56,13 @@ fn pownINF(x: D128, n: i64) -> D128 {
 
 fn pownZER(x: D128, n: i64, ctxnull: Option<&Context>) -> D128 {
     let result_sign = d128_signFlag(x) && (n & 1) != 0;
-    if n > 0 {
+    if (n > 0) {
         // ±0, exponent scaled by n; clamp the multiplier so the product stays
         // well inside range (d128_zero clamps the exponent).
         let p_clamp = n.min(9999);
         return d128_zero(result_sign, d128_qExp(x) * p_clamp);
     }
-    if n < 0 {
+    if (n < 0) {
         return ctxSignalDivByZero_ctxnull(ctxnull, result_sign);
     }
     return d128_fromInt(1);
@@ -71,30 +71,30 @@ fn pownZER(x: D128, n: i64, ctxnull: Option<&Context>) -> D128 {
 // MARK: - finite non-zero magnitude
 
 fn pownFNZ(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D128 {
-    if n == 0 {
+    if (n == 0) {
         return d128_fromInt(1);
     }
-    if n == 1 {
+    if (n == 1) {
         return x;
     }
-    if n == 2 {
+    if (n == 2) {
         return d128_square_rnd_ctxnull(x, rounding, ctxnull);
     }
 
     let negative = d128_signFlag(x) && (n & 1) != 0;
 
     // |x| == 1: result is ±1 carrying the preferred exponent n·Q(x), clamped to [-33, 0].
-    if cmpMagFnzFnz(x, d128_fromInt(1)) == 0 {
+    if (cmpMagFnzFnz(x, d128_fromInt(1)) == 0) {
         let result_q_exp = (n * d128_qExp(x)).clamp(-33, 0);
         return d128_oneWithQExp(negative, result_q_exp);
     }
 
     // |x| == 10: an exact power of ten, carrying the preferred cohort exponent.
-    if cmpMagFnzFnz(x, d128_fromInt(10)) == 0 {
-        if n > 6144 {
+    if (cmpMagFnzFnz(x, d128_fromInt(10)) == 0) {
+        if (n > 6144) {
             return finalizeOverflow_ctxnull(negative, rounding, ctxnull);
         }
-        if n < -6176 {
+        if (n < -6176) {
             return finalizeUnderflowFullySwamped(negative, rounding, ctxnull);
         }
         let preferred_q_exp_long = n * d128_qExp(x);
@@ -106,10 +106,10 @@ fn pownFNZ(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D128 
     // Negative power: raise to |n| then reciprocate. Choose raise-first vs
     // reciprocate-first by the estimated result exponent to avoid a spurious
     // subnormal underflow on the intermediate.
-    if n < 0 {
+    if (n < 0) {
         let abs_pow = -n;
         let estimated_result_exp = d128_sciExp(x) * abs_pow;
-        if estimated_result_exp < 6100 {
+        if (estimated_result_exp < 6100) {
             let raised = pownFNZ(x, abs_pow, rounding, ctxnull);
             return d128_divide_rnd_ctxnull(d128_fromInt(1), raised, rounding, ctxnull);
         }
@@ -124,10 +124,10 @@ fn pownFNZ_powGE3(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -
     verify!("", n >= 3);
     let result_sign = d128_signFlag(x) && (n & 1) != 0;
     let estimated_result_exp = d128_sciExp(x) * n;
-    if estimated_result_exp > 6200 {
+    if (estimated_result_exp > 6200) {
         return finalizeOverflow_ctxnull(result_sign, rounding, ctxnull);
     }
-    if estimated_result_exp < -6250 {
+    if (estimated_result_exp < -6250) {
         return finalizeUnderflowFullySwamped(result_sign, rounding, ctxnull);
     }
     // Left-to-right binary exponentiation; the result sign falls out of the
@@ -135,9 +135,9 @@ fn pownFNZ_powGE3(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -
     let m = x;
     let mut z = m;
     let mut bit = 1i64 << (62 - n.leading_zeros() as i64);
-    while bit != 0 {
+    while (bit != 0) {
         z = d128_square_rnd_ctxnull(z, rounding, ctxnull);
-        if (n & bit) != 0 {
+        if ((n & bit) != 0) {
             z = d128_multiply_rnd_ctxnull(z, m, rounding, ctxnull);
         }
         bit >>= 1;
@@ -164,7 +164,7 @@ fn tenPowN(
     ctxnull: Option<&Context>,
 ) -> D128 {
     let coeff_exp = n - preferredQExp;
-    if coeff_exp <= 0 || coeff_exp > 33 {
+    if (coeff_exp <= 0 || coeff_exp > 33) {
         // coefficient 1, qExp = n
         return finalize_128_ctxnull(sign, n, U128(1), RESIDUE_EXACT, rounding, ctxnull);
     }

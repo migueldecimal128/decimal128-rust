@@ -8,12 +8,12 @@ use crate::primitive::*;
 
 pub(crate) fn d38_fma(x: D38, y: D38, c: D38) -> D38 {
     let prod = mul_256_128x128(x.coeffLo64, x.coeffHi64, y.coeffLo64, y.coeffHi64);
-    if isZero_bool_128(prod.dw0 | prod.dw1, prod.dw2 | prod.dw3) {
+    if (isZero_bool_128(prod.dw0 | prod.dw1, prod.dw2 | prod.dw3)) {
         return c; // x*y == 0  ->  result is exactly c
     }
     let prod_sign = d38_signFlag(x) != d38_signFlag(y);
     let prod_q = d38_qExp(x).wrapping_add(d38_qExp(y));
-    if d38_isZero(c) {
+    if (d38_isZero(c)) {
         return finalize38_256(prod_sign, prod_q, prod, RESIDUE_EXACT);
     }
     return addWide38(
@@ -43,7 +43,7 @@ pub(crate) fn addWide38(
     let n_sign: bool;
     let n_q: i64;
     let n_coeff: U256;
-    if prodQ >= cQ {
+    if (prodQ >= cQ) {
         m_sign = prodSign;
         m_q = prodQ;
         m_coeff = prodCoeff;
@@ -58,7 +58,7 @@ pub(crate) fn addWide38(
         n_q = prodQ;
         n_coeff = prodCoeff;
     }
-    if m_sign == n_sign {
+    if (m_sign == n_sign) {
         return addWide38LikeSign(m_sign, m_q, m_coeff, n_q, n_coeff);
     }
     return addWide38UnlikeSign(m_sign, m_q, m_coeff, n_sign, n_q, n_coeff);
@@ -73,7 +73,7 @@ fn addWide38LikeSign(sign: bool, mQ: i64, mCoeff: U256, nQ: i64, nCoeff: U256) -
     let headroom = (38 - m_digit_len).max(0);
     let shift_left = q_delta.min(headroom);
 
-    let m_aligned = if shift_left == 0 {
+    let m_aligned = if (shift_left == 0) {
         mCoeff
     } else {
         mulPow10_256_256(mCoeff.dw0, mCoeff.dw1, mCoeff.dw2, mCoeff.dw3, shift_left)
@@ -115,7 +115,7 @@ fn addWide38UnlikeSign(
     let headroom = (77 - m_digit_len).max(0);
     let shift_left = q_delta.min(headroom);
 
-    let m_aligned = if shift_left == 0 {
+    let m_aligned = if (shift_left == 0) {
         mCoeff
     } else {
         mulPow10_256_256(mCoeff.dw0, mCoeff.dw1, mCoeff.dw2, mCoeff.dw3, shift_left)
@@ -139,16 +139,16 @@ fn addWide38UnlikeSign(
         n_aligned.dw3,
     );
     let diff = ds.diff256();
-    if diff == U256::zero() && residue == RESIDUE_EXACT {
+    if (diff == U256::zero() && residue == RESIDUE_EXACT) {
         return D38_ZERO;
     }
-    if ds.swap {
+    if (ds.swap) {
         // |n| > |m|: result takes n's sign; m was exact, no inversion.
         return finalize38_256(nSign, q_align, diff, residue);
     }
     // |m| >= |n|: a non-exact n-residue means diff is one ULP too large by a
     // sub-ULP amount — decrement and invert the residue.
-    if residue == RESIDUE_EXACT {
+    if (residue == RESIDUE_EXACT) {
         return finalize38_256(mSign, q_align, diff, RESIDUE_EXACT);
     }
     let one = U256::one();

@@ -20,7 +20,7 @@ pub(crate) fn d128_isTotallyOrderedMag(x: D128, other: D128) -> bool {
 pub(crate) fn compareTotalOrder(x: D128, y: D128) -> i64 {
     let x_sign_mask = d128_signMask(x); // 0 or -1
     let y_sign_mask = d128_signMask(y);
-    if x_sign_mask != y_sign_mask {
+    if (x_sign_mask != y_sign_mask) {
         // x negative -> x first (-1); x non-negative -> y first (+1).
         return (x_sign_mask << 1) + 1;
     }
@@ -31,28 +31,28 @@ pub(crate) fn compareTotalOrder(x: D128, y: D128) -> i64 {
 pub(crate) fn compareTotalOrderMag(x: D128, y: D128) -> i64 {
     let x_nan = d128_isNAN(x);
     let y_nan = d128_isNAN(y);
-    if !x_nan && !y_nan {
+    if (!x_nan && !y_nan) {
         return totalOrderCompareMagNonNaN(x, y);
     }
     return compareTotalOrderMagNaN(x, y, x_nan, y_nan);
 }
 
 fn totalOrderCompareMagNonNaN(x: D128, y: D128) -> i64 {
-    if d128_isFNZ(x) && d128_isFNZ(y) {
+    if (d128_isFNZ(x) && d128_isFNZ(y)) {
         return compareTotalOrderMagFnzFnz(x, y);
     }
     // INF beats everything else in magnitude.
-    if d128_isINF(x) {
-        return if d128_isINF(y) { 0 } else { 1 };
+    if (d128_isINF(x)) {
+        return if (d128_isINF(y)) { 0 } else { 1 };
     }
-    if d128_isINF(y) {
+    if (d128_isINF(y)) {
         return -1;
     }
     // No INF, no NaN: FNZ has greater magnitude than ZER.
-    if d128_isFNZ(x) {
+    if (d128_isFNZ(x)) {
         return 1;
     }
-    if d128_isFNZ(y) {
+    if (d128_isFNZ(y)) {
         return -1;
     }
     verify!("", d128_isZER(x) && d128_isZER(y));
@@ -70,17 +70,17 @@ fn compareTotalOrderMagFnzFnz(x: D128, y: D128) -> i64 {
 
 fn compareTotalOrderMagNaN(x: D128, y: D128, xNaN: bool, yNaN: bool) -> i64 {
     verify!("", xNaN || yNaN);
-    if !xNaN {
+    if (!xNaN) {
         return -1; // non-NaN < NaN in magnitude
     }
-    if !yNaN {
+    if (!yNaN) {
         return 1;
     }
     // Both NaN. sNaN sorts after qNaN in the positive half (larger magnitude).
     let x_snan = d128_isSNAN(x);
     let y_snan = d128_isSNAN(y);
-    if x_snan != y_snan {
-        return if x_snan { -1 } else { 1 };
+    if (x_snan != y_snan) {
+        return if (x_snan) { -1 } else { 1 };
     }
     // Same NaN kind: order by payload.
     let x_payload = d128_nanPayload(x);

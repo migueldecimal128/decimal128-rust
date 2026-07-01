@@ -98,19 +98,19 @@ fn roundToIntegral128_ctxnull(
     suppressInexact: bool,
 ) -> D128 {
     // NaN: propagate (signaling NaN raises invalid through the channel).
-    if d128_isNAN(x) {
+    if (d128_isNAN(x)) {
         return ctxNanOperand1_ctxnull(ctxnull, x);
     }
 
     // Infinities and already-integral finites (qExp >= 0) return unchanged.
-    if !d128_isFIN(x) || d128_qExp(x) >= 0 {
+    if (!d128_isFIN(x) || d128_qExp(x) >= 0) {
         return x;
     }
 
     let x_sign = d128_signFlag(x);
 
     // Signed zero rounds to a zero with qExp = 0, sign preserved. Exact.
-    if d128_isZER(x) {
+    if (d128_isZER(x)) {
         return d128_zero(x_sign, 0);
     }
 
@@ -119,8 +119,8 @@ fn roundToIntegral128_ctxnull(
     let frac_digit_len = -d128_qExp(x);
 
     // Case A: all digits are fractional (|x| < 1) -> zero or ±1.
-    if frac_digit_len >= x_digit_len {
-        let residue = if frac_digit_len > x_digit_len {
+    if (frac_digit_len >= x_digit_len) {
+        let residue = if (frac_digit_len > x_digit_len) {
             RESIDUE_LT_HALF
         } else {
             let x_u128 = d128_u128(x);
@@ -130,12 +130,12 @@ fn roundToIntegral128_ctxnull(
         };
         let is_odd = false;
         let round_up = needsRoundUp(rounding, x_sign, is_odd, residue);
-        let z = if round_up {
+        let z = if (round_up) {
             decimalFNZ_64x64(x_sign, 0, 1, 0)
         } else {
             d128_zero(x_sign, 0)
         };
-        if !suppressInexact {
+        if (!suppressInexact) {
             if let Some(ctx) = ctxnull {
                 return ctxSignalInexact_ctxnull(ctx, z);
             }
@@ -148,7 +148,7 @@ fn roundToIntegral128_ctxnull(
     let qr = div_128_pow10_q128res(d128_u128(x), frac_digit_len);
     let coeff = fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
     let residue = qr.residue;
-    let ctx_for_finalize: Option<&Context> = if suppressInexact { None } else { ctxnull };
+    let ctx_for_finalize: Option<&Context> = if (suppressInexact) { None } else { ctxnull };
     return finalize_128_ctxnull(x_sign, 0, coeff, residue, rounding, ctx_for_finalize);
 }
 
@@ -208,7 +208,7 @@ fn d128ConvertToInt64_ctxnull(
     suppressInexact: bool,
     ctxnull: Option<&Context>,
 ) -> i64 {
-    if d128_isFIN(x) {
+    if (d128_isFIN(x)) {
         // signMask is 0 (positive) or -1 (negative): (u ^ signMask) - signMask
         // negates u iff the sign was set.
         let sign_mask = d128_signMask(x);
@@ -216,29 +216,29 @@ fn d128ConvertToInt64_ctxnull(
         let q_exp = d128_qExp(x);
         let dw0 = x.ubdLo64;
 
-        if d128_isZER(x) {
+        if (d128_isZER(x)) {
             return 0;
         }
 
-        if q_exp == 0 {
+        if (q_exp == 0) {
             // Pure integer. Fits in low 64 bits if u128 < 2^64.
             let coeff = d128_u128(x);
-            if cmp_int_128x128(coeff.dw0(), coeff.dw1(), 0, 1) < 0 {
+            if (cmp_int_128x128(coeff.dw0(), coeff.dw1(), 0, 1) < 0) {
                 let w0 = coeff.dw0();
-                if w0 >= 0 {
+                if (w0 >= 0) {
                     return (w0 ^ sign_mask).wrapping_sub(sign_mask);
                 }
-                if w0 == i64::MIN && sign {
+                if (w0 == i64::MIN && sign) {
                     return i64::MIN;
                 }
             }
             // Falls through to signalInvalid.
-        } else if q_exp > 0 {
+        } else if (q_exp > 0) {
             // Integer with trailing zeros: coefficient × 10^qExp.
             let digit_len = d128_digitLen(x);
-            if digit_len + q_exp <= 19 {
+            if (digit_len + q_exp <= 19) {
                 let scaled = dw0.wrapping_mul(pow10_128_dw0(q_exp));
-                if scaled >= 0 {
+                if (scaled >= 0) {
                     return (scaled ^ sign_mask).wrapping_sub(sign_mask);
                 }
             }
@@ -248,9 +248,9 @@ fn d128ConvertToInt64_ctxnull(
             let x_digit_len = d128_digitLen(x);
             let frac_digit_len = -q_exp;
 
-            if frac_digit_len >= x_digit_len {
+            if (frac_digit_len >= x_digit_len) {
                 // All digits fractional: |x| < 1.
-                let residue = if frac_digit_len > x_digit_len {
+                let residue = if (frac_digit_len > x_digit_len) {
                     RESIDUE_LT_HALF
                 } else {
                     let x_u128 = d128_u128(x);
@@ -261,8 +261,8 @@ fn d128ConvertToInt64_ctxnull(
                 };
                 let is_odd = false;
                 let round_up = needsRoundUp(rounding, sign, is_odd, residue);
-                let ret = if !round_up { 0 } else { (sign_mask << 1) | 1 };
-                if !suppressInexact {
+                let ret = if (!round_up) { 0 } else { (sign_mask << 1) | 1 };
+                if (!suppressInexact) {
                     if let Some(ctx) = ctxnull {
                         let _ = ctxSignalInexact_ctxnull(ctx, x);
                     }
@@ -272,21 +272,21 @@ fn d128ConvertToInt64_ctxnull(
 
             // Mixed integer and fractional digits.
             let int_digit_len = x_digit_len - frac_digit_len;
-            if int_digit_len <= 19 {
+            if (int_digit_len <= 19) {
                 let qr = div_128_pow10_q128res(d128_u128(x), frac_digit_len);
                 let residue = qr.residue;
                 verify!("", qr.quotDw1 == 0);
                 let r0_initial = qr.quotDw0;
                 let is_odd = (r0_initial & 1) != 0;
                 let round_up = needsRoundUp(rounding, sign, is_odd, residue);
-                let r0 = if round_up {
+                let r0 = if (round_up) {
                     r0_initial.wrapping_add(1)
                 } else {
                     r0_initial
                 };
-                if r0 >= 0 || (r0 == i64::MIN && sign) {
+                if (r0 >= 0 || (r0 == i64::MIN && sign)) {
                     let ret = (r0 ^ sign_mask).wrapping_sub(sign_mask);
-                    if !suppressInexact && residue != RESIDUE_EXACT {
+                    if (!suppressInexact && residue != RESIDUE_EXACT) {
                         if let Some(ctx) = ctxnull {
                             let _ = ctxSignalInexact_ctxnull(ctx, x);
                         }

@@ -8,20 +8,20 @@ use crate::primitive::*;
 // MARK: - Tri-state cores
 
 fn compareQuiet754(x: D128, y: D128) -> Comparison754 {
-    if bothFinite(x, y) {
+    if (bothFinite(x, y)) {
         return compareFinFin(x, y);
     }
-    if d128_isNAN(x) || d128_isNAN(y) {
+    if (d128_isNAN(x) || d128_isNAN(y)) {
         return Comparison754::UNORDERED;
     }
     return compareNonFinite(x, y);
 }
 
 fn compareSignaling754(x: D128, y: D128) -> Comparison754 {
-    if bothFinite(x, y) {
+    if (bothFinite(x, y)) {
         return compareFinFin(x, y);
     }
-    if d128_isNAN(x) || d128_isNAN(y) {
+    if (d128_isNAN(x) || d128_isNAN(y)) {
         signalInvalidCompare_quiet();
         return Comparison754::UNORDERED;
     }
@@ -43,10 +43,10 @@ pub(crate) fn d128_compareSignaling(x: D128, y: D128) -> i64 {
 pub(crate) fn cmpMagFnzFnz(x: D128, y: D128) -> i64 {
     verify!("", d128_isFNZ(x) && d128_isFNZ(y));
     let q_delta = d128_qExp(x) - d128_qExp(y);
-    if q_delta >= 34 {
+    if (q_delta >= 34) {
         return 1;
     }
-    if q_delta <= -34 {
+    if (q_delta <= -34) {
         return -1;
     }
     let x_coeff = d128_u128(x);
@@ -63,15 +63,15 @@ pub(crate) fn cmpMagFnzFnz(x: D128, y: D128) -> i64 {
         y_bit_len,
         y_digit_len,
     );
-    if cmp_bexp != 0 {
+    if (cmp_bexp != 0) {
         return cmp_bexp;
     }
     let mut x_aligned = x_coeff;
     let mut y_aligned = y_coeff;
     let q_delta = d128_qExp(x) - d128_qExp(y);
-    if q_delta > 0 {
+    if (q_delta > 0) {
         x_aligned = mulPow10_128_128(x_aligned.dw0(), x_aligned.dw1(), q_delta);
-    } else if q_delta < 0 {
+    } else if (q_delta < 0) {
         y_aligned = mulPow10_128_128(y_aligned.dw0(), y_aligned.dw1(), -q_delta);
     }
     return cmp_int_128x128(
@@ -92,13 +92,13 @@ pub(crate) fn compareBExpMagnitudeFnzFnz(
 ) -> i64 {
     let x_e = eExpFnz(xQExp, xDigitLen);
     let y_e = eExpFnz(yQExp, yDigitLen);
-    if x_e != y_e {
+    if (x_e != y_e) {
         return ((x_e - y_e) >> 63) | 1; // -1 or 1
     }
-    if calcBExpMin(xBitLen, xQExp) > calcBExpMax(yBitLen, yQExp) {
+    if (calcBExpMin(xBitLen, xQExp) > calcBExpMax(yBitLen, yQExp)) {
         return 1;
     }
-    if calcBExpMax(xBitLen, xQExp) < calcBExpMin(yBitLen, yQExp) {
+    if (calcBExpMax(xBitLen, xQExp) < calcBExpMin(yBitLen, yQExp)) {
         return -1;
     }
     return 0;
@@ -114,18 +114,18 @@ fn eExpFnz(qExp: i64, digitLen: i64) -> i64 {
 
 fn compareFinFin(x: D128, y: D128) -> Comparison754 {
     verify!("", bothFinite(x, y));
-    if d128_isZER(x) {
-        if d128_isZER(y) {
+    if (d128_isZER(x)) {
+        if (d128_isZER(y)) {
             return Comparison754::EQ;
         }
-        return if d128_signFlag(y) {
+        return if (d128_signFlag(y)) {
             Comparison754::GT
         } else {
             Comparison754::LT
         };
     }
-    if d128_isZER(y) {
-        return if d128_signFlag(x) {
+    if (d128_isZER(y)) {
+        return if (d128_signFlag(x)) {
             Comparison754::LT
         } else {
             Comparison754::GT
@@ -133,42 +133,42 @@ fn compareFinFin(x: D128, y: D128) -> Comparison754 {
     }
     // both FNZ
     let x_sign_flag = d128_signFlag(x);
-    if x_sign_flag != d128_signFlag(y) {
-        return if x_sign_flag {
+    if (x_sign_flag != d128_signFlag(y)) {
+        return if (x_sign_flag) {
             Comparison754::LT
         } else {
             Comparison754::GT
         };
     }
     let cmp_mag = cmpMagFnzFnz(x, y);
-    if cmp_mag == 0 {
+    if (cmp_mag == 0) {
         return Comparison754::EQ;
     }
-    let signed = if x_sign_flag { -cmp_mag } else { cmp_mag };
+    let signed = if (x_sign_flag) { -cmp_mag } else { cmp_mag };
     return Comparison754::fromSignum(signed);
 }
 
 fn compareNonFinite(x: D128, y: D128) -> Comparison754 {
     verify!("", !d128_isNAN(x) && !d128_isNAN(y));
     verify!("", d128_isINF(x) || d128_isINF(y));
-    if d128_isINF(x) && d128_isINF(y) {
-        if d128_signFlag(x) == d128_signFlag(y) {
+    if (d128_isINF(x) && d128_isINF(y)) {
+        if (d128_signFlag(x) == d128_signFlag(y)) {
             return Comparison754::EQ;
         }
-        return if d128_signFlag(x) {
+        return if (d128_signFlag(x)) {
             Comparison754::LT
         } else {
             Comparison754::GT
         };
     }
-    if d128_isINF(x) {
-        return if d128_signFlag(x) {
+    if (d128_isINF(x)) {
+        return if (d128_signFlag(x)) {
             Comparison754::LT
         } else {
             Comparison754::GT
         };
     }
-    return if d128_signFlag(y) {
+    return if (d128_signFlag(y)) {
         Comparison754::GT
     } else {
         Comparison754::LT
@@ -247,11 +247,11 @@ pub(crate) fn d128_isNotLessSignaling(x: D128, y: D128) -> bool {
 // MARK: - Context-aware tri-state cores
 
 fn compareQuiet754_ctx(x: D128, y: D128, ctx: &Context) -> Comparison754 {
-    if bothFinite(x, y) {
+    if (bothFinite(x, y)) {
         return compareFinFin(x, y);
     }
-    if d128_isNAN(x) || d128_isNAN(y) {
-        if d128_isSNAN(x) || d128_isSNAN(y) {
+    if (d128_isNAN(x) || d128_isNAN(y)) {
+        if (d128_isSNAN(x) || d128_isSNAN(y)) {
             let _ = ctxSignalInvalidOperation_ctxnull(Some(ctx), InvalidCause::SNAN_OPERAND);
         }
         return Comparison754::UNORDERED;
@@ -260,11 +260,11 @@ fn compareQuiet754_ctx(x: D128, y: D128, ctx: &Context) -> Comparison754 {
 }
 
 fn compareSignaling754_ctx(x: D128, y: D128, ctx: &Context) -> Comparison754 {
-    if bothFinite(x, y) {
+    if (bothFinite(x, y)) {
         return compareFinFin(x, y);
     }
-    if d128_isNAN(x) || d128_isNAN(y) {
-        let cause = if d128_isSNAN(x) || d128_isSNAN(y) {
+    if (d128_isNAN(x) || d128_isNAN(y)) {
+        let cause = if (d128_isSNAN(x) || d128_isSNAN(y)) {
             InvalidCause::SNAN_OPERAND
         } else {
             InvalidCause::NAN_OPERAND

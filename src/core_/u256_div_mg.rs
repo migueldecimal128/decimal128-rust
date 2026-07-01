@@ -21,7 +21,7 @@ pub(crate) fn div_256_128_q128r128_mg(x: U256, y: U128) -> Quot128Rem128 {
     let y0 = y.dw0() as u64;
     let y1 = y.dw1() as u64;
     let shift = y1.leading_zeros(); // 0..63 (y1 != 0)
-    let (d0, d1) = if shift == 0 {
+    let (d0, d1) = if (shift == 0) {
         (y0, y1)
     } else {
         (y0 << shift, (y1 << shift) | (y0 >> (64 - shift)))
@@ -34,7 +34,7 @@ pub(crate) fn div_256_128_q128r128_mg(x: U256, y: U128) -> Quot128Rem128 {
     let x3 = x.dw3 as u64;
     // _u4 is read only by the (feature-gated) verify! below: a <=128-bit
     // quotient (D128 divide contract) guarantees the top normalized limb is 0.
-    let (u0, u1, u2, u3, _u4) = if shift == 0 {
+    let (u0, u1, u2, u3, _u4) = if (shift == 0) {
         (x0, x1, x2, x3, 0u64)
     } else {
         let rs = 64 - shift;
@@ -71,7 +71,7 @@ pub(crate) fn div_256_128_q128r128_mg(x: U256, y: U128) -> Quot128Rem128 {
     rem_lo = s2.remDw0 as u64;
     rem_hi = s2.remDw1 as u64;
 
-    let (remainder_lo, remainder_hi) = if shift == 0 {
+    let (remainder_lo, remainder_hi) = if (shift == 0) {
         (rem_lo, rem_hi)
     } else {
         (
@@ -97,7 +97,7 @@ pub(crate) fn div_256_128_q256r128_mg(x: U256, y: U128) -> Quot256Rem128 {
     let y0 = y.dw0() as u64;
     let y1 = y.dw1() as u64;
     let shift = y1.leading_zeros(); // 0..63
-    let (d0, d1) = if shift == 0 {
+    let (d0, d1) = if (shift == 0) {
         (y0, y1)
     } else {
         (y0 << shift, (y1 << shift) | (y0 >> (64 - shift)))
@@ -108,7 +108,7 @@ pub(crate) fn div_256_128_q256r128_mg(x: U256, y: U128) -> Quot256Rem128 {
     let x1 = x.dw1 as u64;
     let x2 = x.dw2 as u64;
     let x3 = x.dw3 as u64;
-    let (u0, u1, u2, u3, u4) = if shift == 0 {
+    let (u0, u1, u2, u3, u4) = if (shift == 0) {
         (x0, x1, x2, x3, 0u64)
     } else {
         let rs = 64 - shift;
@@ -123,8 +123,8 @@ pub(crate) fn div_256_128_q256r128_mg(x: U256, y: U128) -> Quot256Rem128 {
 
     // Top two limbs (u4:u3) -> 2^192 quotient digit qh in {0,1}.
     let (mut rem_lo, mut rem_hi, qh): (u64, u64, u64) =
-        if cmp_int_128x128(u3 as i64, u4 as i64, d0 as i64, d1 as i64) >= 0 {
-            let borrow = if u3 < d0 { 1u64 } else { 0u64 };
+        if (cmp_int_128x128(u3 as i64, u4 as i64, d0 as i64, d1 as i64) >= 0) {
+            let borrow = if (u3 < d0) { 1u64 } else { 0u64 };
             (
                 u3.wrapping_sub(d0),
                 u4.wrapping_sub(d1).wrapping_sub(borrow),
@@ -170,7 +170,7 @@ pub(crate) fn div_256_128_q256r128_mg(x: U256, y: U128) -> Quot256Rem128 {
     rem_lo = s0.remDw0 as u64;
     rem_hi = s0.remDw1 as u64;
 
-    let (remainder_lo, remainder_hi) = if shift == 0 {
+    let (remainder_lo, remainder_hi) = if (shift == 0) {
         (rem_lo, rem_hi)
     } else {
         (

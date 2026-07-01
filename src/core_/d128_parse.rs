@@ -63,7 +63,7 @@ impl<'a> Txt<'a> {
     }
 
     fn nextChar(&mut self) -> u8 {
-        let b = if self.pos < self.bytes.len() {
+        let b = if (self.pos < self.bytes.len()) {
             self.bytes[self.pos]
         } else {
             0
@@ -73,7 +73,7 @@ impl<'a> Txt<'a> {
     }
 
     fn nextCharLowercase(&mut self) -> u8 {
-        let b = if self.pos < self.bytes.len() {
+        let b = if (self.pos < self.bytes.len()) {
             self.bytes[self.pos] | 0x20
         } else {
             0
@@ -88,7 +88,7 @@ impl<'a> Txt<'a> {
 pub(crate) fn d128_parse_ctxnull(s: &str, ctxnull: Option<&Context>) -> Option<D128> {
     let mut txt = Txt::new(s);
     let r = parseDec34_ctxnull(&mut txt, ctxnull);
-    if r.status == ParseStatus::SUCCESS {
+    if (r.status == ParseStatus::SUCCESS) {
         return Some(r.value);
     }
     verify!("", d128_isNAN(r.value));
@@ -113,11 +113,11 @@ pub(crate) fn d38_parse(s: &str) -> D38 {
     let ch_first = txt.nextChar();
     let mut ch = ch_first;
     let sign = ch == ascii_minus;
-    if ch == ascii_plus || ch == ascii_minus {
+    if (ch == ascii_plus || ch == ascii_minus) {
         ch = txt.nextChar();
     }
     let r = parseFiniteValueText(sign, ch, &mut txt, 38);
-    if r.status == ParseStatus::SUCCESS && r.residue == RESIDUE_EXACT {
+    if (r.status == ParseStatus::SUCCESS && r.residue == RESIDUE_EXACT) {
         return D38::from_sign_qexp(r.sign, r.qExp, r.coeff.dw0(), r.coeff.dw1());
     }
     return crate::verify::impossible("D38 parse error");
@@ -129,12 +129,12 @@ fn parseDec34_ctxnull(txt: &mut Txt, ctxnull: Option<&Context>) -> D128ParseResu
     let ch_first = txt.nextChar();
     let mut ch = ch_first;
     let sign = ch == ascii_minus;
-    if ch == ascii_plus || ch == ascii_minus {
+    if (ch == ascii_plus || ch == ascii_minus) {
         ch = txt.nextChar();
     }
-    if (ch >= ascii_0 && ch <= ascii_9) || ch == ascii_dot {
+    if ((ch >= ascii_0 && ch <= ascii_9) || ch == ascii_dot) {
         let r = parseFiniteValueText(sign, ch, txt, 34);
-        if r.status == ParseStatus::SUCCESS {
+        if (r.status == ParseStatus::SUCCESS) {
             let rounding = ctxnull.map(|c| c.round).unwrap_or(Round::TIES_TO_EVEN);
             let value = finalize_128_ctxnull(r.sign, r.qExp, r.coeff, r.residue, rounding, ctxnull);
             return D128ParseResult::success(value);
@@ -142,13 +142,13 @@ fn parseDec34_ctxnull(txt: &mut Txt, ctxnull: Option<&Context>) -> D128ParseResu
         return D128ParseResult::failure(r.status);
     }
     let ch_lower = ch | 0x20;
-    if ch_lower == ascii_i {
+    if (ch_lower == ascii_i) {
         return parseInfinityText(sign, ch, txt);
     }
-    if ch_lower == ascii_n || ch_lower == ascii_s || ch_lower == ascii_q {
+    if (ch_lower == ascii_n || ch_lower == ascii_s || ch_lower == ascii_q) {
         return parseNanText(sign, ch, txt);
     }
-    if ch_first == 0 {
+    if (ch_first == 0) {
         return D128ParseResult::failure(ParseStatus::EMPTY_STRING);
     }
     return D128ParseResult::failure(ParseStatus::INVALID_FORMAT);
@@ -167,10 +167,10 @@ fn parseInfinityText(sign: bool, chFirst: u8, txt: &mut Txt) -> D128ParseResult 
     let mut ch = chFirst | 0x20;
     let mut ch_prev: u8 = 0;
     let mut i: i64 = 0;
-    while i < 8 {
+    while (i < 8) {
         let target = (ushr_64_64(INFINITY_BYTES, i << 3) & 0x7F) as u8;
-        if ch != target {
-            if ch == 0 {
+        if (ch != target) {
+            if (ch == 0) {
                 break;
             } else {
                 return D128ParseResult::failure(ParseStatus::FAILURE_PARSING_INFINITY);
@@ -180,7 +180,7 @@ fn parseInfinityText(sign: bool, chFirst: u8, txt: &mut Txt) -> D128ParseResult 
         ch = txt.nextCharLowercase();
         i += 1;
     }
-    if ch != 0 || (ch_prev != ascii_f && ch_prev != ascii_y) {
+    if (ch != 0 || (ch_prev != ascii_f && ch_prev != ascii_y)) {
         return D128ParseResult::failure(ParseStatus::FAILURE_PARSING_INFINITY);
     }
     return D128ParseResult::success(d128_infinity(sign));
@@ -190,10 +190,10 @@ fn parseNanText(sign: bool, chFirst: u8, txt: &mut Txt) -> D128ParseResult {
     let mut ch = chFirst | 0x20;
     let has_s = ch == ascii_s;
     let has_q = ch == ascii_q;
-    if has_s || has_q {
+    if (has_s || has_q) {
         ch = txt.nextCharLowercase();
     }
-    if ch != ascii_n || txt.nextCharLowercase() != ascii_a || txt.nextCharLowercase() != ascii_n {
+    if (ch != ascii_n || txt.nextCharLowercase() != ascii_a || txt.nextCharLowercase() != ascii_n) {
         return D128ParseResult::failure(ParseStatus::FAILURE_PARSING_NAN);
     }
     let mut accumulator: i64 = 0;
@@ -201,15 +201,15 @@ fn parseNanText(sign: bool, chFirst: u8, txt: &mut Txt) -> D128ParseResult {
     let mut remaining_digit_count = 0;
     ch = txt.nextChar();
     let mut payload_digit_count = 0;
-    while ch != 0 {
-        if ch < ascii_0 || ch > ascii_9 {
+    while (ch != 0) {
+        if (ch < ascii_0 || ch > ascii_9) {
             return D128ParseResult::failure(ParseStatus::FAILURE_PARSING_NAN);
         }
-        if payload_digit_count < 33 {
+        if (payload_digit_count < 33) {
             let d = ch.wrapping_sub(ascii_0);
-            if payload_digit_count < 19 {
+            if (payload_digit_count < 19) {
                 accumulator = accumulator.wrapping_mul(10).wrapping_add(d as i64);
-            } else if payload_digit_count == 19 {
+            } else if (payload_digit_count == 19) {
                 first19accumulator = accumulator;
                 accumulator = d as i64;
                 remaining_digit_count = 1;
@@ -225,7 +225,7 @@ fn parseNanText(sign: bool, chFirst: u8, txt: &mut Txt) -> D128ParseResult {
         payload_digit_count += 1;
         ch = txt.nextChar();
     }
-    let payload = if first19accumulator == 0 {
+    let payload = if (first19accumulator == 0) {
         U128(accumulator as u64 as u128)
     } else {
         let c = mulPow10_128_128(first19accumulator, 0, remaining_digit_count);
@@ -256,16 +256,16 @@ fn parseFiniteValueText(
     let mut first19accumulator: i64 = 0;
     let mut remaining_digit_count: i64 = 0;
 
-    while (ch >= ascii_0 && ch <= ascii_9) || ch == ascii_dot || ch == ascii_underbar {
-        if ch >= ascii_0 && ch <= ascii_9 {
+    while ((ch >= ascii_0 && ch <= ascii_9) || ch == ascii_dot || ch == ascii_underbar) {
+        if (ch >= ascii_0 && ch <= ascii_9) {
             let d = ch.wrapping_sub(ascii_0);
             has_coefficient_digit = true;
             // count after flushing leading zeros
             significant_digit_count += ((significant_digit_count + d as i64) != 0) as i64;
-            if significant_digit_count < maxDigitLen + 1 {
-                if significant_digit_count < 20 {
+            if (significant_digit_count < maxDigitLen + 1) {
+                if (significant_digit_count < 20) {
                     accumulator = accumulator.wrapping_mul(10).wrapping_add(d as i64);
-                } else if significant_digit_count == 20 {
+                } else if (significant_digit_count == 20) {
                     first19accumulator = accumulator;
                     accumulator = d as i64;
                     remaining_digit_count = 1;
@@ -273,19 +273,19 @@ fn parseFiniteValueText(
                     accumulator = accumulator.wrapping_mul(10).wrapping_add(d as i64);
                     remaining_digit_count += 1;
                 }
-            } else if significant_digit_count == maxDigitLen + 1 {
+            } else if (significant_digit_count == maxDigitLen + 1) {
                 residue = residueFromDecimalDigit(d as i64);
             } else {
                 residue = residueMerge(residue, residueFromDecimalDigit(d as i64));
             }
             fractional_digit_count += has_dot as i64;
-        } else if ch == ascii_dot {
-            if has_dot {
+        } else if (ch == ascii_dot) {
+            if (has_dot) {
                 return FiniteParseResult::failure(ParseStatus::DOUBLE_DOT);
             }
             has_dot = true;
-        } else if ch == ascii_underbar {
-            if ch_prev < ascii_0 || ch_prev > ascii_9 {
+        } else if (ch == ascii_underbar) {
+            if (ch_prev < ascii_0 || ch_prev > ascii_9) {
                 return FiniteParseResult::failure(ParseStatus::INVALID_UNDERSCORE_LOCATION);
             }
         } else {
@@ -294,23 +294,23 @@ fn parseFiniteValueText(
         ch_prev = ch;
         ch = txt.nextChar();
     }
-    if !has_coefficient_digit {
+    if (!has_coefficient_digit) {
         return FiniteParseResult::failure(ParseStatus::NO_COEFFICIENT_DIGIT);
     }
-    if (ch | 0x20) == ascii_e {
-        if ch_prev == ascii_underbar {
+    if ((ch | 0x20) == ascii_e) {
+        if (ch_prev == ascii_underbar) {
             return FiniteParseResult::failure(ParseStatus::INVALID_UNDERSCORE_LOCATION);
         }
         ch_prev = ch;
         ch = txt.nextChar();
-        if ch == ascii_minus || ch == ascii_plus {
+        if (ch == ascii_minus || ch == ascii_plus) {
             exp_sign = ch == ascii_minus;
             ch = txt.nextChar();
         }
         let mut has_exp_digit = false;
         let mut exp_significant_digit_count: i64 = 0;
-        while (ch >= ascii_0 && ch <= ascii_9) || ch == ascii_underbar {
-            if ch >= ascii_0 && ch <= ascii_9 {
+        while ((ch >= ascii_0 && ch <= ascii_9) || ch == ascii_underbar) {
+            if (ch >= ascii_0 && ch <= ascii_9) {
                 has_exp_digit = true;
                 let e_digit = ch.wrapping_sub(ascii_0);
                 exp_significant_digit_count +=
@@ -318,31 +318,31 @@ fn parseFiniteValueText(
                 exp = exp
                     .wrapping_mul(10)
                     .wrapping_add(ch.wrapping_sub(ascii_0) as i64);
-            } else if ch_prev < ascii_0 || ch_prev > ascii_9 {
+            } else if (ch_prev < ascii_0 || ch_prev > ascii_9) {
                 return FiniteParseResult::failure(ParseStatus::INVALID_UNDERSCORE_LOCATION);
             }
             ch_prev = ch;
             ch = txt.nextChar();
         }
-        if ch_prev == ascii_underbar {
+        if (ch_prev == ascii_underbar) {
             return FiniteParseResult::failure(ParseStatus::INVALID_UNDERSCORE_LOCATION);
         }
-        if !has_exp_digit {
+        if (!has_exp_digit) {
             return FiniteParseResult::failure(ParseStatus::NO_EXPONENT_DIGIT);
         }
-        if exp_significant_digit_count > 4 {
+        if (exp_significant_digit_count > 4) {
             exp = 9999;
         }
     }
-    if ch != 0 {
+    if (ch != 0) {
         return FiniteParseResult::failure(ParseStatus::UNEXPECTED_CHAR);
     }
 
-    let signed_exp = if exp_sign { -exp } else { exp };
+    let signed_exp = if (exp_sign) { -exp } else { exp };
     let q_exp =
         signed_exp - fractional_digit_count + (significant_digit_count - maxDigitLen).max(0);
 
-    let coeff = if first19accumulator == 0 {
+    let coeff = if (first19accumulator == 0) {
         U128(accumulator as u64 as u128)
     } else {
         let c = mulPow10_128_128(first19accumulator, 0, remaining_digit_count);

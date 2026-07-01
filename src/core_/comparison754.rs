@@ -22,9 +22,9 @@ impl Comparison754 {
     pub(crate) fn fromSignum(signum: i64) -> Comparison754 {
         verify!("", signum >= -1 && signum <= 1);
         let v = signum + 1;
-        return if v == 0 {
+        return if (v == 0) {
             Comparison754::LT
-        } else if v == 1 {
+        } else if (v == 1) {
             Comparison754::EQ
         } else {
             Comparison754::GT

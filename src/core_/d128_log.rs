@@ -40,25 +40,25 @@ pub(crate) fn d128_log10_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&
 // MARK: - Dispatch (IEEE 754-2019 §9.2 special cases)
 
 fn logDispatch(x: D128, isLog10: bool, rounding: Round, ctxnull: Option<&Context>) -> D128 {
-    if d128_isFIN(x) {
-        if d128_isZER(x) {
+    if (d128_isFIN(x)) {
+        if (d128_isZER(x)) {
             // log(±0) = −∞, signalling division-by-zero.
             return ctxSignalDivByZero_ctxnull(ctxnull, true);
         }
-        if d128_signFlag(x) {
+        if (d128_signFlag(x)) {
             return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::LOG_OF_NEG_NUMBER);
         }
-        if isLog10 && isExactPowerOf10(x) {
+        if (isLog10 && isExactPowerOf10(x)) {
             // log10(10^n) = n exactly — no rounding, no inexact flag.
             return d128_fromInt(d128_sciExp(x));
         }
         return logImplFNZ(x, isLog10, rounding, ctxnull);
     }
-    if d128_isNAN(x) {
+    if (d128_isNAN(x)) {
         return ctxNanOperand1_ctxnull(ctxnull, x);
     }
     verify!("", d128_isINF(x));
-    if d128_signFlag(x) {
+    if (d128_signFlag(x)) {
         return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::LOG_OF_NEG_NUMBER);
     }
     return D128_POS_INFINITY; // log(+∞) = +∞
@@ -83,7 +83,7 @@ fn logImplFNZ(x: D128, isLog10: bool, rounding: Round, ctxnull: Option<&Context>
     // final round usually sets it, but an exact-looking 38-digit landing leaves
     // no residue, so force the flag. (r == 0 is the lone exact case, ln(1) = 0;
     // log10 exacts are power-of-10 fast-pathed.)
-    if d38_isZero(r) {
+    if (d38_isZero(r)) {
         return result;
     }
     if let Some(ctx) = ctxnull {
@@ -100,7 +100,7 @@ pub(crate) fn logMagnitudeD38(xd: D38, isLog10: bool) -> D38 {
     // c' = x / (k·10^e) ∈ [~0.75, 1.5).
     let mut e_exp = d38_sciExp(xd);
     let mut k = extractKMostSigDigitRounded(xd);
-    if k == 10 {
+    if (k == 10) {
         k = 1;
         e_exp += 1;
     }
@@ -112,13 +112,13 @@ pub(crate) fn logMagnitudeD38(xd: D38, isLog10: bool) -> D38 {
     // enough for the [9,9] Padé. ln(c') = 2^N · ln(c'^(1/2^N)).
     let mut z_arg = d38_subtract(c_prime, D38_ONE);
     let mut sqrt_count: i64 = 0;
-    while cmpMagD38(z_arg, Z_THRESHOLD) >= 0 {
+    while (cmpMagD38(z_arg, Z_THRESHOLD) >= 0) {
         c_prime = d38_sqrt(c_prime);
         z_arg = d38_subtract(c_prime, D38_ONE);
         sqrt_count += 1;
     }
 
-    let p_weights: &[D38] = if isLog10 {
+    let p_weights: &[D38] = if (isLog10) {
         &padeLog10PWeights
     } else {
         &padeLnPWeights
@@ -128,7 +128,7 @@ pub(crate) fn logMagnitudeD38(xd: D38, isLog10: bool) -> D38 {
     let two_pow_n = d38_fromInt(1i64 << sqrt_count); // 2^N
     let e_val = d38_fromInt(e_exp);
 
-    if isLog10 {
+    if (isLog10) {
         // log10(x) = 2^N·r + log10(k) + e
         r = d38_fma(r, two_pow_n, LOG10_TABLE[k as usize]);
         r = d38_add(r, e_val);
@@ -145,14 +145,14 @@ pub(crate) fn logMagnitudeD38(xd: D38, isLog10: bool) -> D38 {
 pub(crate) fn padeEval(zArg: D38, p: &[D38], q: &[D38]) -> D38 {
     let mut p_acc = p[p.len() - 1];
     let mut i = p.len() as i64 - 2;
-    while i >= 0 {
+    while (i >= 0) {
         p_acc = d38_fma(p_acc, zArg, p[i as usize]);
         i -= 1;
     }
 
     let mut q_acc = q[q.len() - 1];
     let mut i = q.len() as i64 - 2;
-    while i >= 0 {
+    while (i >= 0) {
         q_acc = d38_fma(q_acc, zArg, q[i as usize]);
         i -= 1;
     }
@@ -164,12 +164,12 @@ pub(crate) fn padeEval(zArg: D38, p: &[D38], q: &[D38]) -> D38 {
 /// callers treat 10 as 1 with the exponent bumped.
 fn extractKMostSigDigitRounded(x: D38) -> i64 {
     let digit_len = d38_digitLen(x);
-    if digit_len == 1 {
+    if (digit_len == 1) {
         return x.coeffLo64;
     }
     let qr = div_128_pow10_checked_q128res(d38_u128(x), digit_len - 1);
     let mut d = qr.quotDw0;
-    if qr.residue == RESIDUE_HALF || qr.residue == RESIDUE_GT_HALF {
+    if (qr.residue == RESIDUE_HALF || qr.residue == RESIDUE_GT_HALF) {
         d += 1; // ties away from zero
     }
     return d;

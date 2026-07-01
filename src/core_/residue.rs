@@ -24,8 +24,8 @@ pub(crate) fn residueSubtractionInverse(residue: Residue) -> Residue {
 }
 
 pub(crate) fn residueFromRemainderDivisor_256(remainder: U256, divisor: U256) -> Residue {
-    if (remainder.dw3 >> 63) == 0 {
-        if isZero_bool_128(remainder.dw2 | remainder.dw0, remainder.dw3 | remainder.dw1) {
+    if ((remainder.dw3 >> 63) == 0) {
+        if (isZero_bool_128(remainder.dw2 | remainder.dw0, remainder.dw3 | remainder.dw1)) {
             return RESIDUE_EXACT;
         }
         let doubled = shl1_256_256(remainder.dw0, remainder.dw1, remainder.dw2, remainder.dw3);
@@ -40,7 +40,7 @@ pub(crate) fn residueFromRemainderDivisor_256(remainder: U256, divisor: U256) ->
 pub(crate) fn residueFromDecadeWithDigitLen_128(dw0: i64, dw1: i64, digitLen: i64) -> Residue {
     // Cannot merge with residueFromRemainderDivisor_128: digitLen could be 39
     // but 10^39 does not fit in 128 bits.
-    if digitLen >= 0 && digitLen <= 38 {
+    if (digitLen >= 0 && digitLen <= 38) {
         let half_pow10 = shr_128_128(pow10_128_dw0(digitLen), pow10_128_dw1(digitLen), 1);
         let c = cmp_int_128x128(dw0, dw1, half_pow10.dw0(), half_pow10.dw1());
         let ge = (c >= 0) as i64;
@@ -52,11 +52,11 @@ pub(crate) fn residueFromDecadeWithDigitLen_128(dw0: i64, dw1: i64, digitLen: i6
 }
 
 pub(crate) fn residueFromDecadeWithDigitLen_256(u256: U256, digitLen: i64) -> Residue {
-    if isZero_bool_128(u256.dw2, u256.dw3) {
+    if (isZero_bool_128(u256.dw2, u256.dw3)) {
         verify!("", digitLen >= 0 && digitLen <= 39);
         return residueFromDecadeWithDigitLen_128(u256.dw0, u256.dw1, digitLen);
     }
-    if digitLen >= 39 && digitLen <= 77 {
+    if (digitLen >= 39 && digitLen <= 77) {
         let i = digitLen - 39;
         let half_pow10 = shr1_256_256(
             pow10_256_dw0(i),

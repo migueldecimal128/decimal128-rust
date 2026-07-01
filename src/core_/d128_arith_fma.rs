@@ -16,11 +16,11 @@ pub(crate) fn d128_fma_rnd_ctxnull(
     let prod = mul_256_128x128(x.ubdLo64, d128_hi49(x), y.ubdLo64, d128_hi49(y));
     let prod_q_exp = d128_qExp(x).wrapping_add(d128_qExp(y));
     let prod_sign_flag = d128_signFlag(x) != d128_signFlag(y);
-    if (prod.dw3 | prod.dw2) == 0
+    if ((prod.dw3 | prod.dw2) == 0
         && ushr_64_64(prod.dw1, 48) == 0
         && prod_q_exp >= -6176
         && prod_q_exp <= 6111
-        && d128_isFIN(a)
+        && d128_isFIN(a))
     {
         let product = D128::from_sign_qexp_coeff(prod_sign_flag, prod_q_exp, U128(prod.lo()));
         return d128_add_rnd_ctxnull(product, a, rounding, ctxnull);
@@ -48,17 +48,17 @@ fn fmaSlow_rnd_ctxnull(
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> D128 {
-    if d128_isNAN(x) || d128_isNAN(y) || d128_isNAN(a) {
+    if (d128_isNAN(x) || d128_isNAN(y) || d128_isNAN(a)) {
         return fmaNanOperand_ctxnull(x, y, a, ctxnull);
     }
 
-    if d128_isINF(a) {
-        if (d128_isZER(x) && d128_isINF(y)) || (d128_isINF(x) && d128_isZER(y)) {
+    if (d128_isINF(a)) {
+        if ((d128_isZER(x) && d128_isINF(y)) || (d128_isINF(x) && d128_isZER(y))) {
             return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::MUL_ZERO_BY_INFINITY);
         }
-        if d128_isINF(x) || d128_isINF(y) {
+        if (d128_isINF(x) || d128_isINF(y)) {
             let prod_sign = d128_signFlag(x) != d128_signFlag(y);
-            if prod_sign != d128_signFlag(a) {
+            if (prod_sign != d128_signFlag(a)) {
                 return ctxSignalInvalidOperation_ctxnull(
                     ctxnull,
                     InvalidCause::MAGNITUDE_SUBTRACTION_OF_INFINITIES,
@@ -69,13 +69,13 @@ fn fmaSlow_rnd_ctxnull(
     }
 
     // a is FIN past this point.
-    if (d128_isZER(x) && d128_isINF(y)) || (d128_isINF(x) && d128_isZER(y)) {
+    if ((d128_isZER(x) && d128_isINF(y)) || (d128_isINF(x) && d128_isZER(y))) {
         return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::MUL_ZERO_BY_INFINITY);
     }
-    if d128_isZER(x) || d128_isZER(y) {
+    if (d128_isZER(x) || d128_isZER(y)) {
         return fmaZeroProd_ctxnull(x, y, a, rounding, ctxnull);
     }
-    if d128_isINF(x) || d128_isINF(y) {
+    if (d128_isINF(x) || d128_isINF(y)) {
         let prod_sign = d128_signFlag(x) != d128_signFlag(y);
         return fmaInfProdCtx(prod_sign, a);
     }
@@ -84,7 +84,7 @@ fn fmaSlow_rnd_ctxnull(
     let prod_sign = d128_signFlag(x) != d128_signFlag(y);
     let prod_q = d128_qExp(x).wrapping_add(d128_qExp(y));
 
-    if d128_isZER(a) {
+    if (d128_isZER(a)) {
         return fmaFnzFnzZer_ctxnull(prod_sign, prod_q, prodHi, prodLo, a, rounding, ctxnull);
     }
 
@@ -107,17 +107,17 @@ fn fmaSlow_rnd_ctxnull(
 fn fmaNanOperand_ctxnull(x: D128, y: D128, a: D128, ctxnull: Option<&Context>) -> D128 {
     let has_snan = d128_isSNAN(x) || d128_isSNAN(y) || d128_isSNAN(a);
 
-    let picked_nan: D128 = if has_snan {
-        if d128_isSNAN(x) {
+    let picked_nan: D128 = if (has_snan) {
+        if (d128_isSNAN(x)) {
             x
-        } else if d128_isSNAN(y) {
+        } else if (d128_isSNAN(y)) {
             y
         } else {
             a
         }
-    } else if d128_isNAN(x) {
+    } else if (d128_isNAN(x)) {
         x
-    } else if d128_isNAN(y) {
+    } else if (d128_isNAN(y)) {
         y
     } else {
         a
@@ -125,12 +125,13 @@ fn fmaNanOperand_ctxnull(x: D128, y: D128, a: D128, ctxnull: Option<&Context>) -
 
     let quieted = d128_quieted(picked_nan);
 
-    if has_snan {
+    if (has_snan) {
         return ctxSignalInvalidOperationWithResult(ctxnull, InvalidCause::SNAN_OPERAND, quieted);
     }
 
     let a_is_the_only_nan = !d128_isNAN(x) && !d128_isNAN(y) && d128_isNAN(a);
-    if a_is_the_only_nan && ((d128_isZER(x) && d128_isINF(y)) || (d128_isINF(x) && d128_isZER(y))) {
+    if (a_is_the_only_nan && ((d128_isZER(x) && d128_isINF(y)) || (d128_isINF(x) && d128_isZER(y))))
+    {
         return ctxSignalInvalidOperationWithResult(
             ctxnull,
             InvalidCause::MUL_ZERO_BY_INFINITY,
@@ -151,8 +152,8 @@ fn fmaZeroProd_ctxnull(
     let prod_sign = d128_signFlag(x) != d128_signFlag(y);
     let prod_q = d128_qExp(x).wrapping_add(d128_qExp(y));
 
-    if d128_isZER(a) {
-        let fma_sign = if prod_sign == d128_signFlag(a) {
+    if (d128_isZER(a)) {
+        let fma_sign = if (prod_sign == d128_signFlag(a)) {
             prod_sign
         } else {
             rounding == Round::TOWARD_NEGATIVE
@@ -160,7 +161,7 @@ fn fmaZeroProd_ctxnull(
         return d128_zero(fma_sign, prod_q.min(d128_qExp(a)));
     }
 
-    if prod_q < d128_qExp(a) {
+    if (prod_q < d128_qExp(a)) {
         return preferMinimumQExp_exact(a, prod_q);
     }
     return a;
@@ -184,7 +185,7 @@ fn fmaFnzFnzZer_ctxnull(
     let prod_u256 = U256::from_hi_lo(prodHi.0, prodLo.0);
     let product_d128 =
         finalize_256_ctxnull(prodSign, prodQ, prod_u256, RESIDUE_EXACT, rounding, ctxnull);
-    if d128_isFIN(product_d128) && !d128_isZER(product_d128) {
+    if (d128_isFIN(product_d128) && !d128_isZER(product_d128)) {
         return preferMinimumQExp_exact(product_d128, d128_qExp(a));
     }
     return product_d128;
@@ -207,7 +208,7 @@ fn addWideAndFinalize_rnd_ctxnull(
     let n_sign: bool;
     let n_q: i64;
     let n_coeff: U256;
-    if prodQ >= aQ {
+    if (prodQ >= aQ) {
         m_sign = prodSign;
         m_q = prodQ;
         m_coeff = prodCoeff;
@@ -223,7 +224,7 @@ fn addWideAndFinalize_rnd_ctxnull(
         n_coeff = prodCoeff;
     }
 
-    return if m_sign == n_sign {
+    return if (m_sign == n_sign) {
         addWideAndFinalizeLikeSign_rnd_ctxnull(
             m_sign, m_q, m_coeff, n_q, n_coeff, rounding, ctxnull,
         )
@@ -251,7 +252,7 @@ fn addWideAndFinalizeLikeSign_rnd_ctxnull(
     let headroom = (34 - m_digit_len).max(0);
     let shift_left = q_delta.min(headroom);
 
-    let m_aligned = if shift_left == 0 {
+    let m_aligned = if (shift_left == 0) {
         mCoeff
     } else {
         mulPow10_256_256(mCoeff.dw0, mCoeff.dw1, mCoeff.dw2, mCoeff.dw3, shift_left)
@@ -297,7 +298,7 @@ fn addWideAndFinalizeUnlikeSign_rnd_ctxnull(
     let headroom = (34 + max_cancellation + guard_digit - m_digit_len).max(0);
     let shift_left = q_delta.min(headroom);
 
-    let m_aligned = if shift_left == 0 {
+    let m_aligned = if (shift_left == 0) {
         mCoeff
     } else {
         mulPow10_256_256(mCoeff.dw0, mCoeff.dw1, mCoeff.dw2, mCoeff.dw3, shift_left)
@@ -322,14 +323,14 @@ fn addWideAndFinalizeUnlikeSign_rnd_ctxnull(
     );
     let diff = ds.diff256();
     let swap = ds.swap;
-    if diff == U256::zero() && residue == RESIDUE_EXACT {
+    if (diff == U256::zero() && residue == RESIDUE_EXACT) {
         return d128_zero(zeroSign, q_align);
     }
-    if swap {
+    if (swap) {
         // |n| > |m|. Result takes n's sign; m exact, no inversion.
         return finalize_256_ctxnull(nSign, q_align, diff, residue, rounding, ctxnull);
     }
-    if residue == RESIDUE_EXACT {
+    if (residue == RESIDUE_EXACT) {
         return finalize_256_ctxnull(mSign, q_align, diff, RESIDUE_EXACT, rounding, ctxnull);
     }
     let one = U256::one();

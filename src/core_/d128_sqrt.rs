@@ -27,12 +27,12 @@ pub(crate) fn d128_sqrt_ctx(x: D128, ctx: &Context) -> D128 {
 }
 
 pub(crate) fn d128_sqrt_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
-    if d128_isFIN(x) {
-        if d128_isZER(x) {
+    if (d128_isFIN(x)) {
+        if (d128_isZER(x)) {
             // sqrt(±0) = ±0; exponent is floor(Q/2).
             return d128_zero(d128_signFlag(x), d128_qExp(x) >> 1);
         }
-        if d128_signFlag(x) {
+        if (d128_signFlag(x)) {
             return ctxSignalInvalidOperation_ctxnull(
                 ctxnull,
                 InvalidCause::SQUARE_ROOT_OF_NEG_FINITE_NON_ZERO,
@@ -40,11 +40,11 @@ pub(crate) fn d128_sqrt_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&C
         }
         return sqrtMagnitudeFnz_ctxnull(x, rounding, ctxnull);
     }
-    if d128_isNAN(x) {
+    if (d128_isNAN(x)) {
         return ctxNanOperand1_ctxnull(ctxnull, x);
     }
     verify!("", d128_isINF(x));
-    if d128_signFlag(x) {
+    if (d128_signFlag(x)) {
         return ctxSignalInvalidOperation_ctxnull(
             ctxnull,
             InvalidCause::SQUARE_ROOT_OF_NEG_INFINITY,
@@ -61,9 +61,9 @@ fn sqrtMagnitudeFnz_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>)
     // (perfect square whose root fits in <=34 digits). Inexact results keep full
     // precision; their trailing zeros are significant.
     let is_exact = (f.residue == RESIDUE_EXACT) && isMultipleOfPow10_4(f.s);
-    if is_exact {
+    if (is_exact) {
         let max_to_strip = (d128_qExp(x) >> 1) - d128_qExp(result);
-        if max_to_strip > 0 {
+        if (max_to_strip > 0) {
             return d128_stripTrailingZeros(result, max_to_strip);
         }
     }

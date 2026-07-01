@@ -7,7 +7,7 @@ use super::*;
 
 #[inline(always)]
 fn flagSNan(x: D128, y: D128, ctx: &Context) {
-    if d128_isSNAN(x) || d128_isSNAN(y) {
+    if (d128_isSNAN(x) || d128_isSNAN(y)) {
         ctx.set_exception(Exception754::INVALID_OPERATION);
     }
 }

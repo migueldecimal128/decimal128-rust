@@ -22,19 +22,19 @@ impl Round {
     }
 
     pub(crate) fn description(self) -> &'static str {
-        if self == Round::TIES_TO_EVEN {
+        if (self == Round::TIES_TO_EVEN) {
             return "tiesToEven";
         }
-        if self == Round::TIES_TO_AWAY {
+        if (self == Round::TIES_TO_AWAY) {
             return "tiesToAway";
         }
-        if self == Round::TOWARD_ZERO {
+        if (self == Round::TOWARD_ZERO) {
             return "towardZero";
         }
-        if self == Round::TOWARD_POSITIVE {
+        if (self == Round::TOWARD_POSITIVE) {
             return "towardPositive";
         }
-        if self == Round::TOWARD_NEGATIVE {
+        if (self == Round::TOWARD_NEGATIVE) {
             return "towardNegative";
         }
         return "<< INVALID Round >>";

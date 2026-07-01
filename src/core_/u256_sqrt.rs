@@ -17,7 +17,7 @@ pub(crate) struct SqrtFloor {
 
 pub(crate) fn sqrtFloorScaled(coeff: U128, qExp: i64, digitLen: i64) -> SqrtFloor {
     let mut scale_up = 76 - digitLen;
-    if ((scale_up - qExp) & 1) != 0 {
+    if (((scale_up - qExp) & 1) != 0) {
         scale_up -= 1; // keep (scaleUp - qExp) even
     }
     let r = mulPow10_256_128(coeff.dw0(), coeff.dw1(), scale_up);
@@ -27,9 +27,9 @@ pub(crate) fn sqrtFloorScaled(coeff: U128, qExp: i64, digitLen: i64) -> SqrtFloo
 
     // rem==0 -> exact; rem<=s -> below half; else above. A HALF tie is impossible
     // (the half-point root s+1/2 squares to s^2+s+1/4, never an integer rem).
-    let residue: Residue = if rem == U256::zero() {
+    let residue: Residue = if (rem == U256::zero()) {
         RESIDUE_EXACT
-    } else if rem <= s {
+    } else if (rem <= s) {
         RESIDUE_LT_HALF
     } else {
         RESIDUE_GT_HALF
@@ -51,7 +51,7 @@ fn isqrtFloor(r: U256) -> U256 {
     let b = bitLen_int_256(r.dw0, r.dw1, r.dw2, r.dw3);
     // ~2^(b/2), within a factor of sqrt(2) of sqrt(R) and < 2^127 (fits U128).
     let seed = U256::from_lo(1u128 << ((b / 2) as u32));
-    let mut x = if seed < U256::one() {
+    let mut x = if (seed < U256::one()) {
         U256::one()
     } else {
         seed
@@ -59,15 +59,15 @@ fn isqrtFloor(r: U256) -> U256 {
     x = shr1U(addU(x, divU(r, x))); // now x >= floor(sqrt(R))
     loop {
         let y = shr1U(addU(x, divU(r, x)));
-        if y >= x {
+        if (y >= x) {
             break;
         }
         x = y;
     }
-    while sqrU(x) > r {
+    while (sqrU(x) > r) {
         x = subU(x, U256::one());
     }
-    while sqrU(addU(x, U256::one())) <= r {
+    while (sqrU(addU(x, U256::one())) <= r) {
         x = addU(x, U256::one());
     }
     return x;
