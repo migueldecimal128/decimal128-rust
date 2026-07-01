@@ -13,12 +13,12 @@ pub(crate) const Z_THRESHOLD: D38 = D38::from_raw(-4, 0x2, 0); // 0.02
 /// D38 from a signed integer (exact, qExp 0).
 pub(crate) fn d38_fromInt(n: i64) -> D38 {
     let mag = n.unsigned_abs();
-    return D38::from_sign_qexp(n < 0, 0, mag as i64, 0);
+    D38::from_sign_qexp(n < 0, 0, mag as i64, 0)
 }
 
 /// Scientific exponent: the power of ten of the leading digit.
 pub(crate) fn d38_sciExp(x: D38) -> i64 {
-    return d38_qExp(x) + d38_digitLen(x) - 1;
+    d38_qExp(x) + d38_digitLen(x) - 1
 }
 
 // ln(10), 38 significant digits.

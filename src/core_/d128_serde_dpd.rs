@@ -29,17 +29,17 @@ pub(crate) fn dpd128Decode(dpdHi: i64, dpdLo: i64) -> D128 {
     let top4 = combination >> (w5 - 4);
     let top5 = combination >> (w5 - 5);
 
-    if (top2 != 0b11) {
+    if top2 != 0b11 {
         let exp_msb = top2;
         let biased_exponent = (exp_msb << w) | exp_continuation;
         q_exp = biased_exponent - bias;
         d0 = (combination >> w) & 0b111;
-    } else if (top4 != 0b1111) {
+    } else if top4 != 0b1111 {
         let exp_msb = (combination >> (w5 - 4)) & 0b11;
         let biased_exponent = (exp_msb << w) | exp_continuation;
         q_exp = biased_exponent - bias;
         d0 = 8 + ((combination >> w) & 0b1);
-    } else if (top5 == 0b11110) {
+    } else if top5 == 0b11110 {
         return d128_infinity(sign);
     } else {
         verify!("", top5 == 0b11111);
@@ -56,7 +56,7 @@ pub(crate) fn dpd128Decode(dpdHi: i64, dpdLo: i64) -> D128 {
 
     let coeff_lo: i64;
     let coeff_hi: i64;
-    if (bin_hi == 0) {
+    if bin_hi == 0 {
         coeff_lo = bin_lo;
         coeff_hi = 0;
     } else {
@@ -66,22 +66,22 @@ pub(crate) fn dpd128Decode(dpdHi: i64, dpdLo: i64) -> D128 {
         coeff_hi = sum.dw1();
     }
 
-    if (is_nan) {
+    if is_nan {
         let is_signaling = ((combination >> (w5 - 6)) & 1) != 0;
         return d128_nan_64x64(sign, is_signaling, coeff_lo, coeff_hi);
     }
-    if (isZero_bool_128(coeff_lo, coeff_hi)) {
+    if isZero_bool_128(coeff_lo, coeff_hi) {
         return d128_zero(sign, q_exp);
     }
-    return decimalFNZ_64x64(sign, q_exp, coeff_lo, coeff_hi);
+    decimalFNZ_64x64(sign, q_exp, coeff_lo, coeff_hi)
 }
 
 // MARK: - Encode
 
 pub(crate) fn dpd128Encode(d: D128) -> U128 {
-    let coeff: U128 = if (d128_isFIN(d)) {
+    let coeff: U128 = if d128_isFIN(d) {
         d128_u128(d)
-    } else if (d128_isNAN(d)) {
+    } else if d128_isNAN(d) {
         d128_nanPayload(d)
     } else {
         verify!("", d128_isINF(d));
@@ -96,12 +96,12 @@ pub(crate) fn dpd128Encode(d: D128) -> U128 {
     let mut declets5_hi: i64 = 0;
     let bin_lo: i64;
 
-    if (dlen > 18) {
+    if dlen > 18 {
         let qr = divRem_q128r64_128x64(coeff.dw0(), coeff.dw1(), TEN_POW_18_U64);
         bin_lo = qr.remDw0;
         verify!("", qr.quotDw1 == 0);
         let mut bin_hi = qr.quotDw0;
-        if (ucmp_int_64x64(bin_hi, TEN_POW_15_U64) >= 0) {
+        if ucmp_int_64x64(bin_hi, TEN_POW_15_U64) >= 0 {
             let t = udiv_64_64x64(bin_hi, TEN_POW_15_U64);
             bin_hi = bin_hi.wrapping_sub(t.wrapping_mul(TEN_POW_15_U64));
             most_sig_bcd4 = t;
@@ -118,31 +118,31 @@ pub(crate) fn dpd128Encode(d: D128) -> U128 {
     let sign_combo = encodeSignAndGCombinationFieldDpd128(d, most_sig_bcd4);
     let dpd_lo = (declets5_hi << 60) | declets6_lo;
     let dpd_hi = (sign_combo << 46) | ushr_64_64(declets5_hi, 4);
-    return fromLoHi_128_64x64(dpd_lo, dpd_hi);
+    fromLoHi_128_64x64(dpd_lo, dpd_hi)
 }
 
 fn encodeSignAndGCombinationFieldDpd128(d: D128, mostSigBcd4: i64) -> i64 {
     let s_bit = d128_signBit(d);
     let g_field: i64;
-    if (d128_isFIN(d)) {
+    if d128_isFIN(d) {
         verify!("", mostSigBcd4 >= 0 && mostSigBcd4 <= 9);
         let biased_q_exp = d128_qExp(d) + 6176;
         let exp_msb = (biased_q_exp >> 12) & 0x3;
         let exp_lsb = biased_q_exp & 0x0FFF;
-        let g_prefix: i64 = if (mostSigBcd4 <= 7) {
+        let g_prefix: i64 = if mostSigBcd4 <= 7 {
             (exp_msb << 3) | (mostSigBcd4 & 0x7)
         } else {
             0b11000 | (exp_msb << 1) | (mostSigBcd4 & 0x1)
         };
         g_field = (g_prefix << 12) | exp_lsb;
-    } else if (d128_isINF(d)) {
+    } else if d128_isINF(d) {
         g_field = 0b11110 << 12;
     } else {
         verify!("", d128_isNAN(d));
-        let is_signaling: i64 = if (d128_isSNAN(d)) { 1 } else { 0 };
+        let is_signaling: i64 = if d128_isSNAN(d) { 1 } else { 0 };
         g_field = (0b11111 << 12) | (is_signaling << 11);
     }
-    return (s_bit << 17) | g_field;
+    (s_bit << 17) | g_field
 }
 
 // MARK: - Declet packing
@@ -151,14 +151,14 @@ fn binFromDecletsUpTo7(declets7: i64) -> i64 {
     let mut bin: i64 = 0;
     let mut declets_t = declets7;
     let mut multiplier: i64 = 1;
-    while (declets_t != 0) {
+    while declets_t != 0 {
         let declet = declets_t & 0x3FF;
         let bin1 = dpdDecodeDeclet(declet);
         bin = bin.wrapping_add(bin1.wrapping_mul(multiplier));
         multiplier = multiplier.wrapping_mul(1000);
         declets_t = ushr_64_64(declets_t, 10);
     }
-    return bin;
+    bin
 }
 
 fn declets6FromBin(bin: i64) -> i64 {
@@ -166,7 +166,7 @@ fn declets6FromBin(bin: i64) -> i64 {
     let mut t = bin;
     let mut declets6: i64 = 0;
     let mut shift = 0;
-    while (t != 0) {
+    while t != 0 {
         let q = ushr_64_64(umulHi_64_64x64(t, 0x020C49BA5E353F7D), 3);
         let r = t.wrapping_sub(q.wrapping_mul(1000));
         let declet = dpdEncodeDeclet(r);
@@ -174,14 +174,14 @@ fn declets6FromBin(bin: i64) -> i64 {
         shift += 10;
         t = q;
     }
-    return declets6;
+    declets6
 }
 
 // MARK: - Declet codec (Cowlishaw, branchless)
 
 pub(crate) fn dpdDecodeDeclet(declet: i64) -> i64 {
     verify!("", ucmp_int_64x64(declet, 1023) <= 0);
-    if (declet == 0) {
+    if declet == 0 {
         return 0;
     }
 
@@ -225,12 +225,12 @@ pub(crate) fn dpdDecodeDeclet(declet: i64) -> i64 {
     verify!("", d1 <= 9);
     verify!("", d0 <= 9);
 
-    return d2 * 100 + d1 * 10 + d0;
+    d2 * 100 + d1 * 10 + d0
 }
 
 pub(crate) fn dpdEncodeDeclet(n: i64) -> i64 {
     verify!("", ucmp_int_64x64(n, 999) <= 0);
-    if (n == 0) {
+    if n == 0 {
         return 0;
     }
 
@@ -271,7 +271,7 @@ pub(crate) fn dpdEncodeDeclet(n: i64) -> i64 {
     let x = e | ((a & i) | (na & k));
     let y = m;
 
-    return (p << 9)
+    (p << 9)
         | (q << 8)
         | (r << 7)
         | (s << 6)
@@ -280,44 +280,44 @@ pub(crate) fn dpdEncodeDeclet(n: i64) -> i64 {
         | (v << 3)
         | (w << 2)
         | (x << 1)
-        | y;
+        | y
 }
 
 // MARK: - Convenience surface
 
 pub(crate) fn d128_fromDPD(dpd: U128) -> D128 {
-    return dpd128Decode(dpd.dw1(), dpd.dw0());
+    dpd128Decode(dpd.dw1(), dpd.dw0())
 }
 
 pub(crate) fn d128_toDPD(x: D128) -> U128 {
-    return dpd128Encode(x);
+    dpd128Encode(x)
 }
 
 // MARK: - IBM dectest hex parser
 
 pub(crate) fn dpd128ParseDecTestHex(s: &str) -> Option<U128> {
     let chars = s.as_bytes();
-    if (chars.len() != 33) {
+    if chars.len() != 33 {
         return None;
     }
-    if (chars[0] != b'#') {
+    if chars[0] != b'#' {
         return None;
     }
     let hi = parseHex16DecTest(chars, 1)?;
     let lo = parseHex16DecTest(chars, 17)?;
-    return Some(fromLoHi_128_64x64(lo, hi));
+    Some(fromLoHi_128_64x64(lo, hi))
 }
 
 fn parseHex16DecTest(chars: &[u8], off: usize) -> Option<i64> {
     let mut dw: i64 = 0;
     let mut i = 0;
-    while (i < 16) {
+    while i < 16 {
         let ch = chars[off + i];
-        let nib: i64 = if (ch.is_ascii_digit()) {
+        let nib: i64 = if ch.is_ascii_digit() {
             (ch - b'0') as i64
-        } else if ((b'A'..=b'F').contains(&ch)) {
+        } else if (b'A'..=b'F').contains(&ch) {
             (ch - b'A' + 10) as i64
-        } else if ((b'a'..=b'f').contains(&ch)) {
+        } else if (b'a'..=b'f').contains(&ch) {
             (ch - b'a' + 10) as i64
         } else {
             return None;
@@ -325,5 +325,5 @@ fn parseHex16DecTest(chars: &[u8], off: usize) -> Option<i64> {
         dw = (dw << 4) | nib;
         i += 1;
     }
-    return Some(dw);
+    Some(dw)
 }

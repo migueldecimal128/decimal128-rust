@@ -17,15 +17,15 @@ use crate::verify::impossible;
 
 pub(crate) fn div_128_pow10_checked_q128res(x: U128, pow10: i64) -> Quot128Residue {
     verify!("", pow10 >= 0 && pow10 <= 13000);
-    if (pow10 == 0) {
+    if pow10 == 0 {
         return Quot128Residue::from_quot(x, RESIDUE_EXACT);
     }
     let digit_len = digitLen_int_128(x.dw0(), x.dw1());
-    if (pow10 < digit_len) {
+    if pow10 < digit_len {
         return div_128_pow10_q128res(x, pow10);
     }
-    let residue: i64 = if (pow10 > digit_len) {
-        if (digit_len > 0) {
+    let residue: i64 = if pow10 > digit_len {
+        if digit_len > 0 {
             RESIDUE_LT_HALF
         } else {
             RESIDUE_EXACT
@@ -34,7 +34,7 @@ pub(crate) fn div_128_pow10_checked_q128res(x: U128, pow10: i64) -> Quot128Resid
         // pow10 == digitLen
         residueFromDecadeWithDigitLen_128(x.dw0(), x.dw1(), digit_len)
     };
-    return Quot128Residue::from_quot(U128(0), residue);
+    Quot128Residue::from_quot(U128(0), residue)
 }
 
 pub(crate) fn div_128_pow10_q128res(x: U128, pow10: i64) -> Quot128Residue {
@@ -45,24 +45,24 @@ pub(crate) fn div_128_pow10_q128res(x: U128, pow10: i64) -> Quot128Residue {
     // gap the rrmp10 path could not reach). pow10 == 1 keeps the divide-by-10
     // magic: divisor 10 collapses the residue to a single-digit lookup, which
     // the generic kernel cannot match at runtime pow10.
-    if (pow10 == 1) {
+    if pow10 == 1 {
         return div1e1_q128res_128_magic(x.dw0(), x.dw1());
     }
-    return divPow10_q128res_128_recipmul(x.dw0(), x.dw1(), pow10);
+    divPow10_q128res_128_recipmul(x.dw0(), x.dw1(), pow10)
 }
 
 pub(crate) fn div_256_pow10_checked_q256res(x: U256, pow10: i64) -> Quot256Residue {
     // qExp range is larger for fma, e.g. (6000 + 6000) - -6000.
     verify!("", pow10 >= 0 && pow10 <= 19000);
-    if (pow10 == 0) {
+    if pow10 == 0 {
         return Quot256Residue::from_quot(x, RESIDUE_EXACT);
     }
     let digit_len = digitLen_int_256(x.dw0, x.dw1, x.dw2, x.dw3);
-    if (pow10 < digit_len) {
+    if pow10 < digit_len {
         return div_256_pow10_q256res(x, pow10);
     }
-    let residue: i64 = if (pow10 > digit_len) {
-        if (digit_len > 0) {
+    let residue: i64 = if pow10 > digit_len {
+        if digit_len > 0 {
             RESIDUE_LT_HALF
         } else {
             RESIDUE_EXACT
@@ -71,7 +71,7 @@ pub(crate) fn div_256_pow10_checked_q256res(x: U256, pow10: i64) -> Quot256Resid
         // pow10 == digitLen
         residueFromDecadeWithDigitLen_256(x, digit_len)
     };
-    return Quot256Residue::from_quot(U256::zero(), residue);
+    Quot256Residue::from_quot(U256::zero(), residue)
 }
 
 // Currently only used by AddWide.
@@ -80,7 +80,7 @@ pub(crate) fn div_256_pow10_q256res(x: U256, pow10: i64) -> Quot256Residue {
     let mut pow10_remaining = pow10;
     let mut total_residue = RESIDUE_EXACT;
     let mut quotient = x;
-    while (pow10_remaining > 0 && !isZero_bool_128(quotient.dw2, quotient.dw3)) {
+    while pow10_remaining > 0 && !isZero_bool_128(quotient.dw2, quotient.dw3) {
         let chunk = pow10_remaining.min(BARRETT_POW10_MAX);
         let qr = divPow10_q256res_256_barrett(
             quotient.dw0,
@@ -94,7 +94,7 @@ pub(crate) fn div_256_pow10_q256res(x: U256, pow10: i64) -> Quot256Residue {
         quotient = quot;
         pow10_remaining -= chunk;
     }
-    while (pow10_remaining > 0) {
+    while pow10_remaining > 0 {
         verify!("", isZero_bool_128(quotient.dw2, quotient.dw3));
         let chunk = pow10_remaining.min(BARRETT_POW10_MAX);
         let qr = divPow10_q128res_128_barrett(quotient.dw0, quotient.dw1, chunk);
@@ -102,17 +102,17 @@ pub(crate) fn div_256_pow10_q256res(x: U256, pow10: i64) -> Quot256Residue {
         quotient = U256::new(qr.quotDw0, qr.quotDw1, 0, 0);
         pow10_remaining -= chunk;
     }
-    return Quot256Residue::from_quot(quotient, total_residue);
+    Quot256Residue::from_quot(quotient, total_residue)
 }
 
 pub(crate) fn div_256_pow10_q128res(x: U256, pow10: i64) -> Quot128Residue {
-    if (pow10 == 0) {
-        if (!isZero_bool_128(x.dw2, x.dw3)) {
+    if pow10 == 0 {
+        if !isZero_bool_128(x.dw2, x.dw3) {
             impossible("div_256_pow10_q128res: pow10 == 0 quotient overflows U128");
         }
         return Quot128Residue::new(x.dw0, x.dw1, RESIDUE_EXACT);
     }
-    if (isZero_bool_128(x.dw2, x.dw3)) {
+    if isZero_bool_128(x.dw2, x.dw3) {
         return div_128_pow10_q128res(fromLoHi_128_64x64(x.dw0, x.dw1), pow10);
     }
     // A single reciprocal-multiply kernel (D47) covers the whole 256-bit-dividend
@@ -120,5 +120,5 @@ pub(crate) fn div_256_pow10_q128res(x: U256, pow10: i64) -> Quot128Residue {
     // split. It is flat in k where the barrett-loop grew with k, so it is a win
     // across the range (and retires the rrmp10-256 machinery). Mirrors the 128-bit
     // recipmul collapse (D45).
-    return divPow10_q128res_256_recipmul(x.dw0, x.dw1, x.dw2, x.dw3, pow10);
+    divPow10_q128res_256_recipmul(x.dw0, x.dw1, x.dw2, x.dw3, pow10)
 }

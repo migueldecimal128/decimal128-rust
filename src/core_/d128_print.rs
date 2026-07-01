@@ -33,20 +33,20 @@ const SMALL_INTEGER_BCE: i64 = (1 << (SMALL_INTEGER_MAXX_POW2 + 1)) - 1;
 
 #[inline(always)]
 fn at(i: i64) -> usize {
-    return (i & ASCII_BCE) as usize;
+    (i & ASCII_BCE) as usize
 }
 
 fn ascii_to_string(ascii: &AsciiBuffer, length: i64) -> String {
-    return core::str::from_utf8(&ascii[..length as usize])
+    core::str::from_utf8(&ascii[..length as usize])
         .unwrap_or("")
-        .to_string();
+        .to_string()
 }
 
 pub(crate) fn d128_format(x: D128, formatStyle: i64) -> String {
     let mut ascii: AsciiBuffer = [0; 64];
     // a minus sign is always written; routines overwrite it for non-negatives.
     ascii[0] = ascii_minus;
-    return if (d128_isFIN(x)) {
+    if d128_isFIN(x) {
         toFiniteString(
             d128_signFlag(x),
             d128_qExp(x),
@@ -56,19 +56,19 @@ pub(crate) fn d128_format(x: D128, formatStyle: i64) -> String {
         )
     } else {
         toNonFiniteString(x, &mut ascii)
-    };
+    }
 }
 
 fn toNonFiniteString(x: D128, ascii: &mut AsciiBuffer) -> String {
     let sign_bit = d128_signBit(x);
-    if (d128_isINF(x)) {
+    if d128_isINF(x) {
         return SPECIAL_VALUE_STRINGS[sign_bit as usize].to_string();
     }
-    let snan_bit: i64 = if (d128_isNotSNAN(x)) { 0 } else { 1 };
+    let snan_bit: i64 = if d128_isNotSNAN(x) { 0 } else { 1 };
     let nan_index = 2 + (snan_bit << 1);
     let nan_str = SPECIAL_VALUE_STRINGS[(nan_index + sign_bit) as usize];
     let nan_payload = d128_nanPayload(x);
-    if (isZero_bool_128(nan_payload.dw0(), nan_payload.dw1())) {
+    if isZero_bool_128(nan_payload.dw0(), nan_payload.dw1()) {
         return nan_str.to_string();
     }
     // mixed-case sNaN/NaN prefix.
@@ -84,7 +84,7 @@ fn toNonFiniteString(x: D128, ascii: &mut AsciiBuffer) -> String {
     let digit_len = digitLen_int_128(nan_payload.dw0(), nan_payload.dw1());
     let total_len = i + digit_len;
     u128ToASCII(digit_len, nan_payload, ascii, i);
-    return ascii_to_string(ascii, total_len);
+    ascii_to_string(ascii, total_len)
 }
 
 pub(crate) fn toFiniteString(
@@ -96,26 +96,26 @@ pub(crate) fn toFiniteString(
 ) -> String {
     let digit_len = digitLen_int_128(u128.dw0(), u128.dw1());
     let e_exp = qExp + digit_len + ((-digit_len) >> 63);
-    if (formatStyle == FORMAT_COEFFICIENT_QEXP) {
+    if formatStyle == FORMAT_COEFFICIENT_QEXP {
         return toCoefficientQExpString(sign, qExp, u128, digit_len, ascii);
     }
-    if (formatStyle != FORMAT_EXPONENTIAL) {
-        if (qExp == 0) {
+    if formatStyle != FORMAT_EXPONENTIAL {
+        if qExp == 0 {
             return toIntegerString(sign, u128, ascii);
         }
-        if (qExp < 0 && e_exp >= MIN_PLAIN_EXPONENT) {
+        if qExp < 0 && e_exp >= MIN_PLAIN_EXPONENT {
             return toDecimalPointString(sign, qExp, u128, digit_len, ascii);
         }
-        if (formatStyle == FORMAT_ENGINEERING) {
+        if formatStyle == FORMAT_ENGINEERING {
             return toEngineeringString(sign, qExp, e_exp, u128, digit_len, ascii);
         }
     }
-    return toExponentialString(sign, qExp, e_exp, u128, digit_len, ascii);
+    toExponentialString(sign, qExp, e_exp, u128, digit_len, ascii)
 }
 
 fn toIntegerString(sign: bool, u128: U128, ascii: &mut AsciiBuffer) -> String {
     let sign_bit: i64 = sign as i64;
-    if (cmp_int_128x128(u128.dw0(), u128.dw1(), SMALL_INTEGER_MAXX, 0) < 0) {
+    if cmp_int_128x128(u128.dw0(), u128.dw1(), SMALL_INTEGER_MAXX, 0) < 0 {
         let raw = (sign_bit << SMALL_INTEGER_MAXX_POW2).wrapping_add(u128.dw0());
         let i = (raw & SMALL_INTEGER_BCE) as usize;
         return SMALL_INTEGER_STRINGS[i].to_string();
@@ -125,7 +125,7 @@ fn toIntegerString(sign: bool, u128: U128, ascii: &mut AsciiBuffer) -> String {
     let sign_len = sign_bit;
     u128ToASCII(digit_len, u128, ascii, sign_len);
     let total_len = sign_len + digit_len;
-    return ascii_to_string(ascii, total_len);
+    ascii_to_string(ascii, total_len)
 }
 
 fn toDecimalPointString(
@@ -142,7 +142,7 @@ fn toDecimalPointString(
     let total_len = sign_len + leading_zero_count + decimal_point_len + digitLen;
     verify!("", ascii[0] == ascii_minus);
 
-    if (leading_zero_count > 0) {
+    if leading_zero_count > 0 {
         ascii[at(sign_len)] = b'0';
         ascii[at(sign_len + 1)] = ascii_dot;
         for idx in (sign_len + 2)..(sign_len + leading_zero_count + 1) {
@@ -153,19 +153,19 @@ fn toDecimalPointString(
     }
 
     let mut i = sign_len;
-    while (i <= leading_zero_count) {
+    while i <= leading_zero_count {
         ascii[at(i)] = b'0';
         i += 1;
     }
     u128ToASCII(digitLen, u128, ascii, sign_len + leading_zero_count);
     let i_dot = total_len - digits_right_of_decimal - 1;
     i = total_len - 1;
-    while (i > i_dot) {
+    while i > i_dot {
         ascii[at(i)] = ascii[at(i - 1)];
         i -= 1;
     }
     ascii[at(i_dot)] = ascii_dot;
-    return ascii_to_string(ascii, total_len);
+    ascii_to_string(ascii, total_len)
 }
 
 fn toExponentialString(
@@ -179,17 +179,17 @@ fn toExponentialString(
     let e_exp_mask = eExp >> 31;
     let e_exp_abs = (eExp ^ e_exp_mask).wrapping_sub(e_exp_mask);
     let sign_len = sign as i64;
-    let decimal_point_len = if (digitLen > 1) { 1 } else { 0 };
+    let decimal_point_len = if digitLen > 1 { 1 } else { 0 };
     let printed_digit_len = digitLen + 1 + ((-digitLen) >> 63);
     let exp_e_len = 1;
     let exp_sign_len = 1;
-    let exp_sign_byte = if (eExp < 0) { ascii_minus } else { ascii_plus };
+    let exp_sign_byte = if eExp < 0 { ascii_minus } else { ascii_plus };
     let exp_digit_len = digitLen_int_32(e_exp_abs).max(1);
     let total_len =
         sign_len + decimal_point_len + printed_digit_len + exp_e_len + exp_sign_len + exp_digit_len;
     verify!("", ascii[0] == ascii_minus);
     u128ToASCII(printed_digit_len, u128, ascii, sign_len + decimal_point_len);
-    if (decimal_point_len > 0) {
+    if decimal_point_len > 0 {
         ascii[at(sign_len)] = ascii[at(sign_len + 1)];
         ascii[at(sign_len + 1)] = ascii_dot;
     }
@@ -197,7 +197,7 @@ fn toExponentialString(
     ascii[at(i_e)] = ascii_E;
     ascii[at(i_e + 1)] = exp_sign_byte;
     renderTailDigitsBeforeIndex(exp_digit_len, e_exp_abs, ascii, total_len);
-    return ascii_to_string(ascii, total_len);
+    ascii_to_string(ascii, total_len)
 }
 
 fn toEngineeringString(
@@ -213,7 +213,7 @@ fn toEngineeringString(
     let is_zero = digitLen == 0;
     let mut zer_exp_adjustment = 0;
     let mut fnz_exp_adjustment = 0;
-    if (is_zero) {
+    if is_zero {
         zer_exp_adjustment = (3 - eExp.rem_euclid(3)) % 3;
     } else {
         // ((eExp >= 0) ? eExp : (eExp % 3 + 3)) % 3 == eExp.rem_euclid(3) for all signs.
@@ -223,7 +223,7 @@ fn toEngineeringString(
 
     let adjusted_exp_mask = adjusted_exp >> 63;
     let adjusted_exp_abs = (adjusted_exp ^ adjusted_exp_mask).wrapping_sub(adjusted_exp_mask);
-    let exp_sign = if (adjusted_exp < 0) {
+    let exp_sign = if adjusted_exp < 0 {
         ascii_minus
     } else {
         ascii_plus
@@ -231,14 +231,14 @@ fn toEngineeringString(
     let exp_sign_len = 1;
     let exp_digit_len = digitLen_int_32(adjusted_exp_abs).max(1);
     let mut i: i64;
-    if (is_zero) {
+    if is_zero {
         ascii[at(sign_len)] = b'0';
         ascii[at(sign_len + 1)] = ascii_dot;
         ascii[at(sign_len + 2)] = b'0';
         ascii[at(sign_len + 3)] = b'0';
         i = sign_len
             + 1
-            + (if (zer_exp_adjustment == 0) {
+            + (if zer_exp_adjustment == 0 {
                 0
             } else {
                 1 + zer_exp_adjustment
@@ -246,7 +246,7 @@ fn toEngineeringString(
     } else {
         let exp_align_zero_count = (1 + fnz_exp_adjustment - digitLen).clamp(0, 2);
         let left_of_radix_point_count = 1 + fnz_exp_adjustment;
-        let decimal_point_len = if (digitLen > left_of_radix_point_count) {
+        let decimal_point_len = if digitLen > left_of_radix_point_count {
             1
         } else {
             0
@@ -256,23 +256,23 @@ fn toEngineeringString(
         u128ToASCII(printed_digit_len, u128, ascii, sign_len + decimal_point_len);
         i = sign_len + decimal_point_len + printed_digit_len;
 
-        if (exp_align_zero_count >= 1) {
-            if (exp_align_zero_count > 1) {
+        if exp_align_zero_count >= 1 {
+            if exp_align_zero_count > 1 {
                 ascii[at(i)] = b'0';
                 i += 1;
             }
             ascii[at(i)] = b'0';
             i += 1;
-        } else if (digitLen > left_of_radix_point_count) {
+        } else if digitLen > left_of_radix_point_count {
             let mut j = 0;
-            while (j < left_of_radix_point_count) {
+            while j < left_of_radix_point_count {
                 ascii[at(sign_len + j)] = ascii[at(sign_len + j + 1)];
                 j += 1;
             }
             ascii[at(sign_len + left_of_radix_point_count)] = ascii_dot;
         }
     }
-    if (adjusted_exp == 0) {
+    if adjusted_exp == 0 {
         return ascii_to_string(ascii, i);
     }
     ascii[at(i)] = ascii_E;
@@ -281,7 +281,7 @@ fn toEngineeringString(
     i += exp_sign_len;
     uIntToASCII(exp_digit_len, adjusted_exp_abs, ascii, i);
     let total_len = i + exp_digit_len;
-    return ascii_to_string(ascii, total_len);
+    ascii_to_string(ascii, total_len)
 }
 
 fn toCoefficientQExpString(
@@ -296,7 +296,7 @@ fn toCoefficientQExpString(
     let printed_digit_len = digitLen.max(1);
     let exp_e_len = 1;
     let exp_sign_len = 1;
-    let exp_sign_byte = if (qExp < 0) { ascii_minus } else { ascii_plus };
+    let exp_sign_byte = if qExp < 0 { ascii_minus } else { ascii_plus };
     let exp_digit_len = digitLen_int_32(q_exp_abs).max(1);
     let total_len = sign_len + printed_digit_len + exp_e_len + exp_sign_len + exp_digit_len;
     verify!("", ascii[0] == ascii_minus);
@@ -309,5 +309,5 @@ fn toCoefficientQExpString(
     i += exp_sign_len;
     u64ToASCII(exp_digit_len, q_exp_abs, ascii, i);
     verify!("", i + exp_digit_len == total_len);
-    return ascii_to_string(ascii, total_len);
+    ascii_to_string(ascii, total_len)
 }

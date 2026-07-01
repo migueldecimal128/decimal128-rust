@@ -6,13 +6,13 @@ use super::*;
 use crate::primitive::*;
 
 pub(crate) fn d128_divide_tte(x: D128, y: D128) -> D128 {
-    return d128_divide_rnd_ctxnull(x, y, Round::TIES_TO_EVEN, None);
+    d128_divide_rnd_ctxnull(x, y, Round::TIES_TO_EVEN, None)
 }
 pub(crate) fn d128_divide_rnd(x: D128, y: D128, rnd: Round) -> D128 {
-    return d128_divide_rnd_ctxnull(x, y, rnd, None);
+    d128_divide_rnd_ctxnull(x, y, rnd, None)
 }
 pub(crate) fn d128_divide_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
-    return d128_divide_rnd_ctxnull(x, y, ctx.round, Some(ctx));
+    d128_divide_rnd_ctxnull(x, y, ctx.round, Some(ctx))
 }
 
 pub(crate) fn d128_divide_rnd_ctxnull(
@@ -22,29 +22,29 @@ pub(crate) fn d128_divide_rnd_ctxnull(
     ctxnull: Option<&Context>,
 ) -> D128 {
     let result_sign = d128_signFlag(x) != d128_signFlag(y);
-    if (bothFinite(x, y)) {
-        if (d128_isNotZER(x) && d128_isNotZER(y)) {
+    if bothFinite(x, y) {
+        if d128_isNotZER(x) && d128_isNotZER(y) {
             return divFnzFnz_rnd_ctx(x, y, result_sign, rounding, ctxnull);
         }
-        if (d128_isZER(x) && d128_isZER(y)) {
+        if d128_isZER(x) && d128_isZER(y) {
             return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::DIV_ZERO_BY_ZERO);
         }
-        if (d128_isZER(x)) {
+        if d128_isZER(x) {
             return d128_zero(result_sign, d128_qExp(x) - d128_qExp(y));
         }
         return ctxSignalDivByZero_ctxnull(ctxnull, result_sign);
     }
-    if (d128_isNAN(x) || d128_isNAN(y)) {
+    if d128_isNAN(x) || d128_isNAN(y) {
         return ctxNanOperand2_ctxnull(ctxnull, x, y);
     }
     verify!("", d128_isINF(x) || d128_isINF(y));
-    if (d128_isINF(x) && d128_isINF(y)) {
+    if d128_isINF(x) && d128_isINF(y) {
         return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::DIV_INF_BY_INF);
     }
-    if (d128_isINF(y)) {
+    if d128_isINF(y) {
         return d128_zero(result_sign, -6176);
     }
-    return d128_infinity(result_sign);
+    d128_infinity(result_sign)
 }
 
 fn divFnzFnz_rnd_ctx(
@@ -62,7 +62,7 @@ fn divFnzFnz_rnd_ctx(
     let m = d128_digitLen(y) - 1;
     let y_coeff = d128_u128(y);
     let q_preferred = d128_qExp(x) - d128_qExp(y);
-    if (y_coeff.dw0() == pow10_128_dw0(m) && y_coeff.dw1() == pow10_128_dw1(m)) {
+    if y_coeff.dw0() == pow10_128_dw0(m) && y_coeff.dw1() == pow10_128_dw1(m) {
         return divPow10Divisor_rnd_ctx(x, resultSign, q_preferred, m, rounding, ctxnull);
     }
 
@@ -73,10 +73,10 @@ fn divFnzFnz_rnd_ctx(
     // divisors (WD/XD) keep the scaled-numerator divide below: there the extra integer
     // divide is pure overhead (the result is rarely exact and the fractional divide is
     // no cheaper). A sub-unit quotient (cx < cy) also falls through.
-    if (m <= 3) {
+    if m <= 3 {
         let cx = d128_u128(x);
         let qr = divRem_q128r64_128x64(cx.dw0(), cx.dw1(), y_coeff.dw0());
-        if (!isZero_bool_128(qr.quotDw0, qr.quotDw1)) {
+        if !isZero_bool_128(qr.quotDw0, qr.quotDw1) {
             return divQuotientFirstFinish_rnd_ctx(
                 qr,
                 y_coeff.dw0(),
@@ -100,13 +100,13 @@ fn divFnzFnz_rnd_ctx(
     let mut q_z = q_preferred - numerator_scale;
     let mut coefficient = quot;
 
-    if (residue == RESIDUE_EXACT && q_z < q_preferred) {
+    if residue == RESIDUE_EXACT && q_z < q_preferred {
         let ss = strip_s128sc_128(coefficient.dw0(), coefficient.dw1(), q_preferred - q_z);
         coefficient = ss.stripped128();
         q_z += ss.stripCount;
     }
 
-    return finalize_128_ctxnull(resultSign, q_z, coefficient, residue, rounding, ctxnull);
+    finalize_128_ctxnull(resultSign, q_z, coefficient, residue, rounding, ctxnull)
 }
 
 // PT fast path: divide by a power of ten (value 10^(m + qExp(y))).
@@ -125,19 +125,19 @@ fn divPow10Divisor_rnd_ctx(
 ) -> D128 {
     let mut q_z = q_preferred - m;
     let mut coefficient = d128_u128(x);
-    if (m > 0) {
+    if m > 0 {
         let ss = strip_s128sc_128(coefficient.dw0(), coefficient.dw1(), m);
         coefficient = ss.stripped128();
         q_z += ss.stripCount;
     }
-    return finalize_128_ctxnull(
+    finalize_128_ctxnull(
         resultSign,
         q_z,
         coefficient,
         RESIDUE_EXACT,
         rounding,
         ctxnull,
-    );
+    )
 }
 
 // Quotient-first divide finish for a CD-width divisor (digitLen(y) <= 4; ET is drawn at
@@ -163,7 +163,7 @@ fn divQuotientFirstFinish_rnd_ctx(
     ctxnull: Option<&Context>,
 ) -> D128 {
     // Exact: qI is already at the preferred exponent -- no strip, no fraction.
-    if (qr.remDw0 == 0) {
+    if qr.remDw0 == 0 {
         return finalize_128_ctxnull(
             resultSign,
             q_preferred,
@@ -176,7 +176,7 @@ fn divQuotientFirstFinish_rnd_ctx(
 
     let q_i_len = digitLen_int_128(qr.quotDw0, qr.quotDw1);
     let frac_scale = 34 - q_i_len;
-    if (frac_scale == 0) {
+    if frac_scale == 0 {
         // qI fills all 34 digits (cy is a single digit), so R0 < cy <= 9 -- within the
         // 64-bit residue classifier's range. The integer remainder is the whole residue.
         let residue = residueFromRemainderDivisor_64(qr.remDw0, cy);
@@ -200,19 +200,19 @@ fn divQuotientFirstFinish_rnd_ctx(
     // A terminating fraction (remF == 0) is exact but frac_scale digits below the preferred
     // exponent with trailing zeros -- strip them back toward preferred (capped at
     // frac_scale). Unlike the integer-exact case above, the fraction did scale.
-    if (frac.residue == RESIDUE_EXACT) {
+    if frac.residue == RESIDUE_EXACT {
         let ss = strip_s128sc_128(coefficient.dw0(), coefficient.dw1(), frac_scale);
         coefficient = ss.stripped128();
         q_z += ss.stripCount;
     }
-    return finalize_128_ctxnull(
+    finalize_128_ctxnull(
         resultSign,
         q_z,
         coefficient,
         frac.residue,
         rounding,
         ctxnull,
-    );
+    )
 }
 
 // MARK: - divideInteger
@@ -221,41 +221,41 @@ fn divQuotientFirstFinish_rnd_ctx(
 // no `_rnd`/`_tte` rung. `_ctxnull` is the general body; `_ctx`/bare forward.
 
 pub(crate) fn d128_divideInteger(x: D128, y: D128) -> D128 {
-    return d128_divideInteger_ctxnull(x, y, None);
+    d128_divideInteger_ctxnull(x, y, None)
 }
 pub(crate) fn d128_divideInteger_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
-    return d128_divideInteger_ctxnull(x, y, Some(ctx));
+    d128_divideInteger_ctxnull(x, y, Some(ctx))
 }
 
 pub(crate) fn d128_divideInteger_ctxnull(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
-    if (bothFinite(x, y)) {
-        if (d128_isNotZER(x) && d128_isNotZER(y)) {
+    if bothFinite(x, y) {
+        if d128_isNotZER(x) && d128_isNotZER(y) {
             return divIntFnzFnz_rnd_ctx(x, y, ctxnull);
         }
         let result_sign = d128_signFlag(x) != d128_signFlag(y);
-        if (d128_isZER(x) && d128_isZER(y)) {
+        if d128_isZER(x) && d128_isZER(y) {
             return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::DIV_ZERO_BY_ZERO);
         }
-        if (d128_isZER(x)) {
+        if d128_isZER(x) {
             // 0 / y -> 0 (qExp = 0, the canonical integer form).
             return d128_zero(result_sign, 0);
         }
         // x is FNZ, y is ZER -> signed infinity.
         return ctxSignalDivByZero_ctxnull(ctxnull, result_sign);
     }
-    if (d128_isNAN(x) || d128_isNAN(y)) {
+    if d128_isNAN(x) || d128_isNAN(y) {
         return ctxNanOperand2_ctxnull(ctxnull, x, y);
     }
     let result_sign = d128_signFlag(x) != d128_signFlag(y);
     verify!("", d128_isINF(x) || d128_isINF(y));
-    if (d128_isINF(x) && d128_isINF(y)) {
+    if d128_isINF(x) && d128_isINF(y) {
         return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::DIV_INF_BY_INF);
     }
-    if (d128_isINF(x)) {
+    if d128_isINF(x) {
         return d128_infinity(result_sign);
     }
     // y is INF, x finite -> 0.
-    return d128_zero(result_sign, 0);
+    d128_zero(result_sign, 0)
 }
 
 fn divIntFnzFnz_rnd_ctx(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
@@ -269,26 +269,26 @@ fn divIntFnzFnz_rnd_ctx(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
     verify!("", q2_q >= 0);
 
     // Normalize toward qExp = 0 using precision headroom.
-    if (q2_q == 0) {
+    if q2_q == 0 {
         return q2;
     }
-    if (d128_isZER(q2)) {
+    if d128_isZER(q2) {
         return d128_zero(d128_signFlag(q2), 0);
     }
     let z_q = q2_q;
     let digit_len = d128_digitLen(q2);
     let headroom = 34 - digit_len;
-    if (headroom < z_q) {
+    if headroom < z_q {
         return ctxSignalInvalidOperation_ctxnull(
             ctxnull,
             InvalidCause::DIV_INT_OVERFLOWS_COEFFICIENT,
         );
     }
-    return decimalFNZ_128(
+    decimalFNZ_128(
         d128_signFlag(q2),
         0,
         mulPow10_128_128(q2.ubdLo64, d128_hi49(q2), z_q),
-    );
+    )
 }
 
 // MARK: - Remainder
@@ -299,19 +299,19 @@ fn divIntFnzFnz_rnd_ctx(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
 // tiesToEven choice in remainderNear.
 
 pub(crate) fn d128_remainderTrunc(x: D128, y: D128) -> D128 {
-    return d128_remainderTrunc_ctxnull(x, y, None);
+    d128_remainderTrunc_ctxnull(x, y, None)
 }
 pub(crate) fn d128_remainderTrunc_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
-    return d128_remainderTrunc_ctxnull(x, y, Some(ctx));
+    d128_remainderTrunc_ctxnull(x, y, Some(ctx))
 }
 
 pub(crate) fn d128_remainderTrunc_ctxnull(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
-    if (bothFinite(x, y)) {
-        if (d128_isNotZER(x) && d128_isNotZER(y)) {
+    if bothFinite(x, y) {
+        if d128_isNotZER(x) && d128_isNotZER(y) {
             let (r, _) = remTruncFnzFnz(x, y, ctxnull);
             return r;
         }
-        if (d128_isZER(x) && d128_isNotZER(y)) {
+        if d128_isZER(x) && d128_isNotZER(y) {
             return d128_zero(d128_signFlag(x), d128_qExp(x).min(d128_qExp(y)));
         }
         return ctxSignalInvalidOperation_ctxnull(
@@ -319,32 +319,32 @@ pub(crate) fn d128_remainderTrunc_ctxnull(x: D128, y: D128, ctxnull: Option<&Con
             InvalidCause::DIV_BY_ZERO_IN_REMAINDER_OP,
         );
     }
-    if (d128_isNAN(x) || d128_isNAN(y)) {
+    if d128_isNAN(x) || d128_isNAN(y) {
         return ctxNanOperand2_ctxnull(ctxnull, x, y);
     }
-    if (d128_isINF(x)) {
+    if d128_isINF(x) {
         return ctxSignalInvalidOperation_ctxnull(
             ctxnull,
             InvalidCause::INF_NUMERATOR_IN_REMAINDER_OP,
         );
     }
     // x is FIN, y is INF: remainder is x.
-    return x;
+    x
 }
 
 pub(crate) fn d128_remainderNear(x: D128, y: D128) -> D128 {
-    return d128_remainderNear_ctxnull(x, y, None);
+    d128_remainderNear_ctxnull(x, y, None)
 }
 pub(crate) fn d128_remainderNear_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
-    return d128_remainderNear_ctxnull(x, y, Some(ctx));
+    d128_remainderNear_ctxnull(x, y, Some(ctx))
 }
 
 pub(crate) fn d128_remainderNear_ctxnull(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
-    if (bothFinite(x, y)) {
-        if (d128_isNotZER(x) && d128_isNotZER(y)) {
+    if bothFinite(x, y) {
+        if d128_isNotZER(x) && d128_isNotZER(y) {
             return remainderNearFnzFnz(x, y, ctxnull);
         }
-        if (d128_isZER(x) && d128_isNotZER(y)) {
+        if d128_isZER(x) && d128_isNotZER(y) {
             return d128_zero(d128_signFlag(x), d128_qExp(x).min(d128_qExp(y)));
         }
         return ctxSignalInvalidOperation_ctxnull(
@@ -352,16 +352,16 @@ pub(crate) fn d128_remainderNear_ctxnull(x: D128, y: D128, ctxnull: Option<&Cont
             InvalidCause::DIV_BY_ZERO_IN_REMAINDER_OP,
         );
     }
-    if (d128_isNAN(x) || d128_isNAN(y)) {
+    if d128_isNAN(x) || d128_isNAN(y) {
         return ctxNanOperand2_ctxnull(ctxnull, x, y);
     }
-    if (d128_isINF(x)) {
+    if d128_isINF(x) {
         return ctxSignalInvalidOperation_ctxnull(
             ctxnull,
             InvalidCause::INF_NUMERATOR_IN_REMAINDER_OP,
         );
     }
-    return x;
+    x
 }
 
 /// Computes `r = x - trunc(x/y)*y` and reports whether the (positive)
@@ -375,7 +375,7 @@ fn remTruncFnzFnz(x: D128, y: D128, ctxnull: Option<&Context>) -> (D128, bool) {
     let n1 = d128_divide_ctx(x, y, &trunc_ctx);
 
     // Overflow detection: a saturated quotient yields a wrong remainder.
-    if (trunc_ctx.isOverflow()) {
+    if trunc_ctx.isOverflow() {
         let nan =
             ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::DIV_INT_OVERFLOWS_COEFFICIENT);
         return (nan, false);
@@ -383,7 +383,7 @@ fn remTruncFnzFnz(x: D128, y: D128, ctxnull: Option<&Context>) -> (D128, bool) {
     verify!("", d128_isFIN(n1));
 
     // Step 2: round n to integral toward zero (n1 may be fractional).
-    let n = if (d128_qExp(n1) < 0) {
+    let n = if d128_qExp(n1) < 0 {
         d128_roundToIntegralTowardZeroSignalInexact_ctxnull(n1, Some(&trunc_ctx))
     } else {
         n1
@@ -391,7 +391,7 @@ fn remTruncFnzFnz(x: D128, y: D128, ctxnull: Option<&Context>) -> (D128, bool) {
     verify!("", d128_qExp(n) >= 0);
 
     // Step 3: parity of the unsigned truncated quotient before negation.
-    let trunc_is_odd = if (d128_isZER(n) || d128_qExp(n) != 0) {
+    let trunc_is_odd = if d128_isZER(n) || d128_qExp(n) != 0 {
         false
     } else {
         (n.ubdLo64 & 1) != 0
@@ -402,23 +402,23 @@ fn remTruncFnzFnz(x: D128, y: D128, ctxnull: Option<&Context>) -> (D128, bool) {
     let r1 = d128_fma_tte(neg_n, y, x);
 
     // Step 5: zero-result coercion (sign of x, qExp = min(qExp(x), qExp(y))).
-    if (d128_isZER(r1)) {
+    if d128_isZER(r1) {
         return (
             d128_zero(d128_signFlag(x), d128_qExp(x).min(d128_qExp(y))),
             trunc_is_odd,
         );
     }
-    return (r1, trunc_is_odd);
+    (r1, trunc_is_odd)
 }
 
 /// Computes `x - round(x/y, tiesToEven) * y`. `|result| <= |y|/2`.
 fn remainderNearFnzFnz(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
     let (r1, trunc_is_odd) = remTruncFnzFnz(x, y, ctxnull);
 
-    if (!d128_isFIN(r1)) {
+    if !d128_isFIN(r1) {
         return r1;
     }
-    if (d128_isZER(r1)) {
+    if d128_isZER(r1) {
         return r1;
     }
 
@@ -426,7 +426,7 @@ fn remainderNearFnzFnz(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
     // flags (Context carries only rounding + flags, so a fresh toward-zero
     // context matches Swift's withRoundingAndNewFlags).
     let trunc_ctx = Context::with_rounding(Round::TOWARD_ZERO);
-    let r2 = if (d128_signFlag(r1)) {
+    let r2 = if d128_signFlag(r1) {
         d128_add_ctx(r1, y, &trunc_ctx)
     } else {
         d128_subtract_ctx(r1, y, &trunc_ctx)
@@ -435,8 +435,8 @@ fn remainderNearFnzFnz(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
     // Pick the smaller magnitude; on a tie pick the even-quotient alternative
     // (r2's quotient parity is opposite trunc_is_odd, so prefer r2 iff odd).
     let cmp = cmpMagFnzFnz(r1, r2);
-    if (cmp > 0 || (cmp == 0 && trunc_is_odd)) {
+    if cmp > 0 || (cmp == 0 && trunc_is_odd) {
         return r2;
     }
-    return r1;
+    r1
 }

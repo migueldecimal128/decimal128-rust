@@ -15,21 +15,21 @@ pub(crate) fn finalize_128_ctxnull(
     ctxnull: Option<&Context>,
 ) -> D128 {
     // Step 1: fast path — EXACT and already in valid decimal128 range.
-    if (residueIn == RESIDUE_EXACT) {
-        if (isCanonical34_128(qExpIn, coeffIn)) {
+    if residueIn == RESIDUE_EXACT {
+        if isCanonical34_128(qExpIn, coeffIn) {
             return D128::from_sign_qexp_coeff(sign, qExpIn, coeffIn);
         }
-        if (isZero_bool_128(coeffIn.dw0(), coeffIn.dw1())) {
+        if isZero_bool_128(coeffIn.dw0(), coeffIn.dw1()) {
             return d128_zero(sign, qExpIn);
         }
     }
 
     // Step 2: zero coefficient not caught by the fast path.
-    if (isZero_bool_128(coeffIn.dw0(), coeffIn.dw1())) {
+    if isZero_bool_128(coeffIn.dw0(), coeffIn.dw1()) {
         return finalizeZero_ctxnull(sign, qExpIn, residueIn, rounding, ctxnull);
     }
 
-    return finalize_128_nonTrivial_ctxnull(sign, qExpIn, coeffIn, residueIn, rounding, ctxnull);
+    finalize_128_nonTrivial_ctxnull(sign, qExpIn, coeffIn, residueIn, rounding, ctxnull)
 }
 
 pub(crate) fn finalize_128_quiet(
@@ -38,27 +38,20 @@ pub(crate) fn finalize_128_quiet(
     coeffIn: U128,
     residueIn: Residue,
 ) -> D128 {
-    if (residueIn == RESIDUE_EXACT) {
-        if (isCanonical34_128(qExpIn, coeffIn)) {
+    if residueIn == RESIDUE_EXACT {
+        if isCanonical34_128(qExpIn, coeffIn) {
             return D128::from_sign_qexp_coeff(sign, qExpIn, coeffIn);
         }
-        if (isZero_bool_128(coeffIn.dw0(), coeffIn.dw1())) {
+        if isZero_bool_128(coeffIn.dw0(), coeffIn.dw1()) {
             return d128_zero(sign, qExpIn);
         }
     }
 
-    if (isZero_bool_128(coeffIn.dw0(), coeffIn.dw1())) {
+    if isZero_bool_128(coeffIn.dw0(), coeffIn.dw1()) {
         return finalizeZero_quiet(sign, qExpIn, residueIn);
     }
 
-    return finalize_128_nonTrivial_ctxnull(
-        sign,
-        qExpIn,
-        coeffIn,
-        residueIn,
-        Round::TIES_TO_EVEN,
-        None,
-    );
+    finalize_128_nonTrivial_ctxnull(sign, qExpIn, coeffIn, residueIn, Round::TIES_TO_EVEN, None)
 }
 
 pub(crate) fn finalizeAddSubFnz_128_ctxnull(
@@ -78,7 +71,7 @@ pub(crate) fn finalizeAddSubFnz_128_ctxnull(
         "",
         cmp_int_128x128_pow10(coeffIn.dw0(), coeffIn.dw1(), 35) < 0
     );
-    if (isZero_bool_128(coeffIn.dw0(), coeffIn.dw1())) {
+    if isZero_bool_128(coeffIn.dw0(), coeffIn.dw1()) {
         return finalizeZero_ctxnull(sign, qExpIn, residueIn, rounding, ctxnull);
     }
     let mut coeff0 = coeffIn.dw0();
@@ -86,14 +79,14 @@ pub(crate) fn finalizeAddSubFnz_128_ctxnull(
     let mut residue = residueIn;
     let mut q_exp = qExpIn;
     // At most one decade over precision.
-    if (cmp_int_128x128_pow10(coeff0, coeff1, 34) >= 0) {
+    if cmp_int_128x128_pow10(coeff0, coeff1, 34) >= 0 {
         let qr = div_128_pow10_q128res(fromLoHi_128_64x64(coeff0, coeff1), 1);
         coeff0 = qr.quotDw0;
         coeff1 = qr.quotDw1;
         residue = residueMerge(qr.residue, residue);
         q_exp += 1;
     }
-    return roundAndPack_128_ctxnull(sign, q_exp, coeff0, coeff1, residue, rounding, ctxnull);
+    roundAndPack_128_ctxnull(sign, q_exp, coeff0, coeff1, residue, rounding, ctxnull)
 }
 
 pub(crate) fn finalizeSwampedFnz_128_ctxnull(
@@ -122,16 +115,16 @@ pub(crate) fn finalizeSwampedFnz_128_ctxnull(
     let mut coeff1 = coeffIn.dw1();
     let mut q_exp = qExpIn;
     let is_odd = (coeff0 & 1) != 0;
-    if (needsRoundUp(rounding, sign, is_odd, residue)) {
+    if needsRoundUp(rounding, sign, is_odd, residue) {
         let incremented = add_128_128x128(coeff0, coeff1, 1, 0);
         coeff0 = incremented.dw0();
         coeff1 = incremented.dw1();
-        if (cmp_int_128x128_pow10(coeff0, coeff1, 34) == 0) {
+        if cmp_int_128x128_pow10(coeff0, coeff1, 34) == 0 {
             // rolled over the decade
             coeff0 = pow10_128_dw0(33);
             coeff1 = pow10_128_dw1(33);
             q_exp += 1;
-            if (q_exp > 6111) {
+            if q_exp > 6111 {
                 // 10^33 cannot absorb the excess exponent within 34 digits, so a
                 // rollover at the max exponent always overflows (never clamps).
                 return finalizeOverflow_ctxnull(sign, rounding, ctxnull);
@@ -143,7 +136,7 @@ pub(crate) fn finalizeSwampedFnz_128_ctxnull(
     if let Some(c) = ctxnull {
         return ctxSignalInexact_ctxnull(c, z);
     }
-    return z;
+    z
 }
 
 fn finalize_128_nonTrivial_ctxnull(
@@ -157,7 +150,7 @@ fn finalize_128_nonTrivial_ctxnull(
     // Step 4: underflow — divert iff range truncation exceeds precision truncation.
     let range_truncation_needed = -6176 - qExpIn;
     let precision_truncation_needed = (digitLen_int_128(coeffIn.dw0(), coeffIn.dw1()) - 34).max(0);
-    if (range_truncation_needed > precision_truncation_needed) {
+    if range_truncation_needed > precision_truncation_needed {
         return finalizeUnderflowRegion_128_ctxnull(
             sign, qExpIn, coeffIn, residueIn, rounding, ctxnull,
         );
@@ -168,7 +161,7 @@ fn finalize_128_nonTrivial_ctxnull(
     let mut coeff0 = coeffIn.dw0();
     let mut coeff1 = coeffIn.dw1();
     let mut q_exp = qExpIn;
-    if (precision_truncation_needed > 0) {
+    if precision_truncation_needed > 0 {
         let qr = div_128_pow10_q128res(coeffIn, precision_truncation_needed);
         coeff0 = qr.quotDw0;
         coeff1 = qr.quotDw1;
@@ -178,7 +171,7 @@ fn finalize_128_nonTrivial_ctxnull(
     }
     verify!("", digitLen_int_128(coeff0, coeff1) <= 34);
 
-    return roundAndPack_128_ctxnull(
+    roundAndPack_128_ctxnull(
         sign,
         q_exp,
         coeff0,
@@ -186,7 +179,7 @@ fn finalize_128_nonTrivial_ctxnull(
         total_residue,
         rounding,
         ctxnull,
-    );
+    )
 }
 
 fn finalizeZero_ctxnull(
@@ -199,8 +192,8 @@ fn finalizeZero_ctxnull(
     verify!("", qExp <= 6111);
     let z: D128;
     let is_odd = false;
-    if (residue != RESIDUE_EXACT && needsRoundUp(rounding, sign, is_odd, residue)) {
-        if (qExp < -6176) {
+    if residue != RESIDUE_EXACT && needsRoundUp(rounding, sign, is_odd, residue) {
+        if qExp < -6176 {
             return finalizeUnderflowRegion_128_ctxnull(
                 sign,
                 qExp,
@@ -215,12 +208,12 @@ fn finalizeZero_ctxnull(
     } else {
         z = d128_zero(sign, qExp);
     }
-    if (residue != RESIDUE_EXACT) {
+    if residue != RESIDUE_EXACT {
         if let Some(c) = ctxnull {
             return ctxSignalInexact_ctxnull(c, z);
         }
     }
-    return z;
+    z
 }
 
 pub(crate) fn finalizeOverflow_ctxnull(
@@ -228,7 +221,7 @@ pub(crate) fn finalizeOverflow_ctxnull(
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> D128 {
-    let z = if (roundingOverflowsToInfinity(rounding, sign)) {
+    let z = if roundingOverflowsToInfinity(rounding, sign) {
         d128_infinity(sign)
     } else {
         maxFiniteMagnitude(sign)
@@ -236,7 +229,7 @@ pub(crate) fn finalizeOverflow_ctxnull(
     if let Some(c) = ctxnull {
         return ctxSignalInexactOverflow_ctxnull(c, z);
     }
-    return z;
+    z
 }
 
 fn finalizeUnderflowRegion_128_ctxnull(
@@ -251,10 +244,10 @@ fn finalizeUnderflowRegion_128_ctxnull(
     verify!("", qExp < -6176);
     let truncation_needed = -6176 - qExp;
     let digit_len = digitLen_int_128(coeff.dw0(), coeff.dw1());
-    if (truncation_needed > digit_len) {
+    if truncation_needed > digit_len {
         return finalizeUnderflowFullySwamped(sign, rounding, ctxnull);
     }
-    if (truncation_needed == digit_len) {
+    if truncation_needed == digit_len {
         let scale_residue = residueFromDecadeWithDigitLen_128(coeff.dw0(), coeff.dw1(), digit_len);
         let total_residue = residueMerge(scale_residue, residue);
         return finalizeUnderflowExactBoundary_ctxnull(sign, total_residue, rounding, ctxnull);
@@ -263,14 +256,14 @@ fn finalizeUnderflowRegion_128_ctxnull(
     let qr = div_128_pow10_q128res(coeff, truncation_needed);
     let scale_residue = qr.residue;
     let total_residue = residueMerge(scale_residue, residue);
-    return finalizeSubnormal_ctxnull(
+    finalizeSubnormal_ctxnull(
         sign,
         qr.quotDw0,
         qr.quotDw1,
         total_residue,
         rounding,
         ctxnull,
-    );
+    )
 }
 
 fn finalizeUnderflowRegion_256_ctxnull(
@@ -284,10 +277,10 @@ fn finalizeUnderflowRegion_256_ctxnull(
     verify!("", qExp < -6176);
     let truncation_needed = -6176 - qExp;
     let digit_len = digitLen_int_256(u256.dw0, u256.dw1, u256.dw2, u256.dw3);
-    if (truncation_needed > digit_len) {
+    if truncation_needed > digit_len {
         return finalizeUnderflowFullySwamped(sign, rounding, ctxnull);
     }
-    if (truncation_needed == digit_len) {
+    if truncation_needed == digit_len {
         let scale_residue = residueFromDecadeWithDigitLen_256(u256, digit_len);
         let total_residue = residueMerge(scale_residue, residue);
         return finalizeUnderflowExactBoundary_ctxnull(sign, total_residue, rounding, ctxnull);
@@ -296,14 +289,14 @@ fn finalizeUnderflowRegion_256_ctxnull(
     let qr = div_256_pow10_q128res(u256, truncation_needed);
     let scale_residue = qr.residue;
     let total_residue = residueMerge(scale_residue, residue);
-    return finalizeSubnormal_ctxnull(
+    finalizeSubnormal_ctxnull(
         sign,
         qr.quotDw0,
         qr.quotDw1,
         total_residue,
         rounding,
         ctxnull,
-    );
+    )
 }
 
 pub(crate) fn finalizeUnderflowFullySwamped(
@@ -312,7 +305,7 @@ pub(crate) fn finalizeUnderflowFullySwamped(
     ctxnull: Option<&Context>,
 ) -> D128 {
     // Fully swamped — zero or min finite, by rounding direction. Always inexact.
-    let z = if (roundingUnderflowsToZero(rounding, sign)) {
+    let z = if roundingUnderflowsToZero(rounding, sign) {
         d128_zero(sign, -6176)
     } else {
         minFiniteMagnitude(sign)
@@ -320,7 +313,7 @@ pub(crate) fn finalizeUnderflowFullySwamped(
     if let Some(c) = ctxnull {
         return ctxSignalInexactUnderflow_ctxnull(c, z);
     }
-    return z;
+    z
 }
 
 fn finalizeUnderflowExactBoundary_ctxnull(
@@ -330,7 +323,7 @@ fn finalizeUnderflowExactBoundary_ctxnull(
     ctxnull: Option<&Context>,
 ) -> D128 {
     let is_odd = false;
-    let z = if (needsRoundUp(rounding, sign, is_odd, residue)) {
+    let z = if needsRoundUp(rounding, sign, is_odd, residue) {
         minFiniteMagnitude(sign)
     } else {
         d128_zero(sign, -6176)
@@ -338,7 +331,7 @@ fn finalizeUnderflowExactBoundary_ctxnull(
     if let Some(c) = ctxnull {
         return ctxSignalInexactUnderflow_ctxnull(c, z);
     }
-    return z;
+    z
 }
 
 fn finalizeSubnormal_ctxnull(
@@ -355,13 +348,13 @@ fn finalizeSubnormal_ctxnull(
     let mut q_exp_t = -6176;
 
     let is_odd = (coeff_t0 & 1) != 0;
-    if (residue != RESIDUE_EXACT && needsRoundUp(rounding, sign, is_odd, residue)) {
+    if residue != RESIDUE_EXACT && needsRoundUp(rounding, sign, is_odd, residue) {
         let rounded = add_128_128x128(coeff_t0, coeff_t1, 1, 0);
         coeff_t0 = rounded.dw0();
         coeff_t1 = rounded.dw1();
         // even after scaling down, the round-up might reach 10^34.
         verify!("", cmp_int_128x128_pow10(coeff_t0, coeff_t1, 34) <= 0);
-        if (cmp_int_128x128_pow10(coeff_t0, coeff_t1, 34) == 0) {
+        if cmp_int_128x128_pow10(coeff_t0, coeff_t1, 34) == 0 {
             coeff_t0 = pow10_128_dw0(33);
             coeff_t1 = pow10_128_dw1(33);
             q_exp_t += 1;
@@ -369,12 +362,12 @@ fn finalizeSubnormal_ctxnull(
     }
     let z = decimalFNZ_64x64(sign, q_exp_t, coeff_t0, coeff_t1);
     // IEEE 754 §7.5: an exact rounded result raises no underflow flag.
-    if (residue != RESIDUE_EXACT) {
+    if residue != RESIDUE_EXACT {
         if let Some(c) = ctxnull {
             return ctxSignalInexactUnderflow_ctxnull(c, z);
         }
     }
-    return z;
+    z
 }
 
 fn roundAndPack_128_ctxnull(
@@ -394,12 +387,12 @@ fn roundAndPack_128_ctxnull(
     // Step 6: rounding.
     let apply_rounding = totalResidue != RESIDUE_EXACT;
     let is_odd = (coeff0 & 1) != 0;
-    if (apply_rounding && needsRoundUp(rounding, sign, is_odd, totalResidue)) {
+    if apply_rounding && needsRoundUp(rounding, sign, is_odd, totalResidue) {
         let incremented = add_128_128x128(coeff0, coeff1, 1, 0);
         coeff0 = incremented.dw0();
         coeff1 = incremented.dw1();
         // step 6.2: rollover
-        if (cmp_int_128x128_pow10(coeff0, coeff1, 34) == 0) {
+        if cmp_int_128x128_pow10(coeff0, coeff1, 34) == 0 {
             coeff0 = pow10_128_dw0(33);
             coeff1 = pow10_128_dw1(33);
             q_exp += 1;
@@ -409,26 +402,26 @@ fn roundAndPack_128_ctxnull(
     // Step 7: final bounds.
     verify!("", q_exp >= -6176);
     verify!("", digitLen_int_128(coeff0, coeff1) <= 34);
-    if (q_exp > 6111) {
+    if q_exp > 6111 {
         let q_excess = q_exp - 6111;
-        if (digitLen_int_128(coeff0, coeff1) + q_excess <= 34) {
+        if digitLen_int_128(coeff0, coeff1) + q_excess <= 34 {
             return finalizeClamping_128(sign, coeff0, coeff1, q_exp);
         } else {
             return finalizeOverflow_ctxnull(sign, rounding, ctxnull);
         }
     }
     let z = decimalFNZ_64x64(sign, q_exp, coeff0, coeff1);
-    if (apply_rounding) {
+    if apply_rounding {
         if let Some(c) = ctxnull {
             return ctxSignalInexact_ctxnull(c, z);
         }
     }
-    return z;
+    z
 }
 
 #[inline(always)]
 pub(crate) fn isCanonical34_128(qExp: i64, coeff: U128) -> bool {
-    return isLt_pow10_34_bool_128(coeff.dw0(), coeff.dw1()) && qExp >= -6176 && qExp <= 6111;
+    isLt_pow10_34_bool_128(coeff.dw0(), coeff.dw1()) && qExp >= -6176 && qExp <= 6111
 }
 
 fn finalizeClamping_128(sign: bool, coeffDw0: i64, coeffDw1: i64, qExp: i64) -> D128 {
@@ -445,7 +438,7 @@ fn finalizeClamping_128(sign: bool, coeffDw0: i64, coeffDw1: i64, qExp: i64) -> 
     );
 
     // Clamping does not signal: the value is numerically equal.
-    return decimalFNZ_64x64(sign, 6111, coeff_scaled.dw0(), coeff_scaled.dw1());
+    decimalFNZ_64x64(sign, 6111, coeff_scaled.dw0(), coeff_scaled.dw1())
 }
 
 #[inline(always)]
@@ -457,7 +450,7 @@ pub(crate) fn finalize_256_ctxnull(
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> D128 {
-    return if (isZero_bool_128(u256In.dw2, u256In.dw3)) {
+    if isZero_bool_128(u256In.dw2, u256In.dw3) {
         finalize_128_ctxnull(
             sign,
             qExpIn,
@@ -468,7 +461,7 @@ pub(crate) fn finalize_256_ctxnull(
         )
     } else {
         finalizeFullWidth_256_ctxnull(sign, qExpIn, u256In, residueIn, rounding, ctxnull)
-    };
+    }
 }
 
 #[inline(never)]
@@ -485,7 +478,7 @@ fn finalizeFullWidth_256_ctxnull(
     let range_truncation_needed = -6176 - qExpIn;
     let precision_truncation_needed =
         (digitLen_int_256(u256In.dw0, u256In.dw1, u256In.dw2, u256In.dw3) - 34).max(0);
-    if (range_truncation_needed > precision_truncation_needed) {
+    if range_truncation_needed > precision_truncation_needed {
         return finalizeUnderflowRegion_256_ctxnull(
             sign, qExpIn, u256In, residueIn, rounding, ctxnull,
         );
@@ -498,7 +491,7 @@ fn finalizeFullWidth_256_ctxnull(
     let q_exp = qExpIn + precision_truncation_needed;
     verify!("", digitLen_int_128(qr.quotDw0, qr.quotDw1) == 34);
 
-    return roundAndPack_128_ctxnull(
+    roundAndPack_128_ctxnull(
         sign,
         q_exp,
         qr.quotDw0,
@@ -506,23 +499,16 @@ fn finalizeFullWidth_256_ctxnull(
         total_residue,
         rounding,
         ctxnull,
-    );
+    )
 }
 
 fn finalizeZero_quiet(sign: bool, qExp: i64, residue: Residue) -> D128 {
     verify!("", qExp <= 6111);
-    if (residue != RESIDUE_GT_HALF) {
+    if residue != RESIDUE_GT_HALF {
         return d128_zero(sign, qExp);
     }
-    if (qExp >= -6176) {
+    if qExp >= -6176 {
         return D128::from_sign_qexp_coeff(sign, qExp, U128(1));
     }
-    return finalizeUnderflowRegion_128_ctxnull(
-        sign,
-        qExp,
-        U128(1),
-        residue,
-        Round::TIES_TO_EVEN,
-        None,
-    );
+    finalizeUnderflowRegion_128_ctxnull(sign, qExp, U128(1), residue, Round::TIES_TO_EVEN, None)
 }

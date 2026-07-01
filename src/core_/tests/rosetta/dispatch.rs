@@ -25,26 +25,26 @@ enum Val {
 impl Val {
     /// `.dec` -> bitwise equality (Rosetta P3); other kinds -> value equality.
     fn equals(&self, other: &Val) -> bool {
-        return match (self, other) {
+        match (self, other) {
             (Val::Dec(a), Val::Dec(b)) => d128_bitwiseEQ(*a, *b),
             (Val::Cmp(a), Val::Cmp(b)) => a == b,
             (Val::Int(a), Val::Int(b)) => a == b,
             (Val::Bool(a), Val::Bool(b)) => a == b,
             (Val::Str(a), Val::Str(b)) => a == b,
             _ => false,
-        };
+        }
     }
 }
 
 impl core::fmt::Display for Val {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        return match self {
+        match self {
             Val::Dec(d) => write!(f, "{}", d128_format(*d, FORMAT_COEFFICIENT_QEXP)),
             Val::Cmp(c) => write!(f, "cmp({c})"),
             Val::Int(n) => write!(f, "{n}"),
             Val::Bool(b) => write!(f, "{b}"),
             Val::Str(s) => write!(f, "{s}"),
-        };
+        }
     }
 }
 
@@ -52,11 +52,11 @@ impl core::fmt::Display for Val {
 
 /// fptest decodes flag-free: `Q`/`S` are the payload-0 NaNs, else parse-or-NaN.
 fn decode_fptest(s: &str) -> D128 {
-    return match s {
+    match s {
         "Q" => D128_QNAN0,
         "S" => D128_SNAN0,
         _ => d128_parseOrNaN(s),
-    };
+    }
 }
 
 /// Intel decodes flag-free: `[hex]` is a BID-128 encoding, else a decimal string.
@@ -64,7 +64,7 @@ fn decode_intel(s: &str) -> D128 {
     if s.starts_with('[') {
         return d128_fromBID(bid128ParseIntelHex(s).expect("bid128 hex"));
     }
-    return d128_parse(s).unwrap_or(D128_QNAN0);
+    d128_parse(s).unwrap_or(D128_QNAN0)
 }
 
 /// Native is hand-authored, so all forms are available: `Q`/`S`, `#`DPD, `[hex]`
@@ -86,7 +86,7 @@ fn decode_native(s: &str) -> D128 {
 }
 
 fn decode_operand(s: &str, source: Source, ctx: &Context) -> D128 {
-    return match source {
+    match source {
         // dectest accumulates parse-time flags on the LIVE ctx in operand order.
         Source::Dectest => {
             if s.starts_with('#') {
@@ -97,13 +97,13 @@ fn decode_operand(s: &str, source: Source, ctx: &Context) -> D128 {
         Source::Fptest => decode_fptest(s),
         Source::Intel => decode_intel(s),
         Source::Native => decode_native(s),
-    };
+    }
 }
 
 /// Expected D128. dectest decodes on a throwaway context so the expected value's
 /// own parse-time flags never pollute the operation's flag check.
 fn decode_expected_dec(s: &str, source: Source) -> D128 {
-    return match source {
+    match source {
         Source::Dectest => {
             if s.starts_with('#') {
                 return d128_fromDPD(dpd128ParseDecTestHex(s).expect("DPD expected parse"));
@@ -113,7 +113,7 @@ fn decode_expected_dec(s: &str, source: Source) -> D128 {
         Source::Fptest => decode_fptest(s),
         Source::Intel => decode_intel(s),
         Source::Native => decode_native(s),
-    };
+    }
 }
 
 // MARK: - Intel expectation-normalize (§8): Intel's NaN-payload / number-cohort
@@ -135,7 +135,7 @@ fn intel_nan_binary(op1: D128, op2: D128, expected: D128) -> D128 {
     if d128_isSNAN(op2) {
         return d128_quieted(op2);
     }
-    return d128_quieted(op1);
+    d128_quieted(op1)
 }
 
 fn intel_nan_ternary(op1: D128, op2: D128, op3: D128, expected: D128) -> D128 {
@@ -170,7 +170,7 @@ fn intel_nan_ternary(op1: D128, op2: D128, op3: D128, expected: D128) -> D128 {
     if d128_isNAN(op2) {
         return d128_quieted(op2);
     }
-    return d128_quieted(op3);
+    d128_quieted(op3)
 }
 
 fn intel_number(op1: D128, op2: D128, expected: D128, is_max: bool) -> D128 {
@@ -202,7 +202,7 @@ fn intel_number(op1: D128, op2: D128, expected: D128, is_max: bool) -> D128 {
         };
         return if keep_first { op1 } else { op2 };
     }
-    return expected;
+    expected
 }
 
 /// Expected for a binary `.dec` op, with the Intel NaN-payload rewrite.
@@ -211,7 +211,7 @@ fn dec_binary_expected(case: &Case, x: D128, y: D128) -> Val {
     if case.source == Source::Intel {
         exp = intel_nan_binary(x, y, exp);
     }
-    return Val::Dec(exp);
+    Val::Dec(exp)
 }
 
 /// Expected for a ternary (fma) `.dec` op, with the Intel NaN-payload rewrite.
@@ -220,7 +220,7 @@ fn dec_ternary_expected(case: &Case, x: D128, y: D128, z: D128) -> Val {
     if case.source == Source::Intel {
         exp = intel_nan_ternary(x, y, z, exp);
     }
-    return Val::Dec(exp);
+    Val::Dec(exp)
 }
 
 /// Expected for a min/max *Number op, with the Intel NaN-payload then
@@ -231,7 +231,7 @@ fn dec_number_expected(case: &Case, x: D128, y: D128, is_max: bool) -> Val {
         exp = intel_nan_binary(x, y, exp);
         exp = intel_number(x, y, exp, is_max);
     }
-    return Val::Dec(exp);
+    Val::Dec(exp)
 }
 
 fn parse_cmp(s: &str) -> i64 {
@@ -250,23 +250,23 @@ fn parse_cmp(s: &str) -> i64 {
             CMP754_GT
         };
     }
-    return match t {
+    match t {
         "-1" => CMP754_LT,
         "0" => CMP754_EQ,
         "1" => CMP754_GT,
         _ => CMP754_UNORDERED, // any NaN form
-    };
+    }
 }
 
 /// Expected `.int` result: the decimal integer in the result column, with
 /// `i64::MIN` as the junk/sentinel fallback.
 fn int_expected(case: &Case) -> Val {
-    return Val::Int(case.result.parse::<i64>().unwrap_or(i64::MIN));
+    Val::Int(case.result.parse::<i64>().unwrap_or(i64::MIN))
 }
 
 fn bool_unary(case: &Case, ctx: &Context, f: fn(D128) -> bool) -> Option<(Val, Val, bool)> {
     let x = decode_operand(&case.operands[0], case.source, ctx);
-    return Some((Val::Bool(f(x)), Val::Bool(case.result == "1"), false));
+    Some((Val::Bool(f(x)), Val::Bool(case.result == "1"), false))
 }
 
 fn bool_binary(
@@ -276,11 +276,11 @@ fn bool_binary(
 ) -> Option<(Val, Val, bool)> {
     let x = decode_operand(&case.operands[0], case.source, ctx);
     let y = decode_operand(&case.operands[1], case.source, ctx);
-    return Some((
+    Some((
         Val::Bool(f(x, y, ctx)),
         Val::Bool(case.result == "1"),
         false,
-    ));
+    ))
 }
 
 fn int_conv(
@@ -289,7 +289,7 @@ fn int_conv(
     f: fn(D128, Option<&Context>) -> i64,
 ) -> Option<(Val, Val, bool)> {
     let x = decode_operand(&case.operands[0], case.source, ctx);
-    return Some((Val::Int(f(x, Some(ctx))), int_expected(case), false));
+    Some((Val::Int(f(x, Some(ctx))), int_expected(case), false))
 }
 
 /// Dispatch one case to the library. Returns `(observed, expected, value_only)`
@@ -300,7 +300,7 @@ fn int_conv(
 /// the flag column.
 fn dispatch(case: &Case, ctx: &Context) -> Option<(Val, Val, bool)> {
     let exp_dec = || Val::Dec(decode_expected_dec(&case.result, case.source));
-    return match case.operation.as_str() {
+    match case.operation.as_str() {
         // D128-returning unary, no ctx (value-only).
         "abs" | "copyabs" => {
             let x = decode_operand(&case.operands[0], case.source, ctx);
@@ -776,7 +776,7 @@ fn dispatch(case: &Case, ctx: &Context) -> Option<(Val, Val, bool)> {
         "isqnan" => bool_unary(case, ctx, d128_isQNAN),
 
         _ => None,
-    };
+    }
 }
 
 // MARK: - Run loop
@@ -890,7 +890,7 @@ pub(super) fn run_all() -> Outcome {
             run_case(&case, &mut out);
         }
     }
-    return out;
+    out
 }
 
 fn run_case(case: &Case, out: &mut Outcome) {
@@ -935,12 +935,12 @@ fn run_case(case: &Case, out: &mut Outcome) {
 }
 
 fn source_tag(source: Source) -> &'static str {
-    return match source {
+    match source {
         Source::Dectest => "dectest",
         Source::Fptest => "fptest",
         Source::Intel => "intel",
         Source::Native => "native",
-    };
+    }
 }
 
 // MARK: - Reconcile. The plain path serves dectest + Intel (value by kind, flags
@@ -956,7 +956,7 @@ fn value_matches(observed: &Val, expected: &Val, invalid: bool) -> bool {
             return true;
         }
     }
-    return observed.equals(expected);
+    observed.equals(expected)
 }
 
 fn reconcile_plain(
@@ -975,13 +975,13 @@ fn reconcile_plain(
     if value_ok && flags_ok {
         return (true, String::new());
     }
-    return (
+    (
         false,
         format!(
             "value obs: {observed}  exp: {expected}  ok={value_ok}\n  flags obs: '{observed_flags}'  exp: '{}'  ok={flags_ok} checked={check_flags}",
             case.expected_flags
         ),
-    );
+    )
 }
 
 /// The d128 trap-handler wrapping bias (3·Emax/2).
@@ -1048,7 +1048,7 @@ fn reconcile_fptest(
             ),
         );
     }
-    return (true, String::new());
+    (true, String::new())
 }
 
 /// The scaleB exponent delta to un-wrap a trap-enabled fptest vector, or None.
@@ -1063,7 +1063,7 @@ fn trap_wrap_delta(case: &Case, observed: D128, ctx: &Context) -> Option<i64> {
     {
         return Some(-TRAP_WRAP_BIAS);
     }
-    return None;
+    None
 }
 
 /// Per-line skips ported verbatim from RosettaDectestSkips.lines. Of the

@@ -10,46 +10,46 @@ use crate::primitive::*;
 // MARK: - roundToIntegral{*} — quiet path
 
 pub(crate) fn d128_roundedToIntegral(x: D128) -> D128 {
-    return roundToIntegral128_ctxnull(x, Round::TIES_TO_EVEN, None, true);
+    roundToIntegral128_ctxnull(x, Round::TIES_TO_EVEN, None, true)
 }
 
 pub(crate) fn d128_roundedToIntegral_rnd(x: D128, rounding: Round) -> D128 {
-    return roundToIntegral128_ctxnull(x, rounding, None, true);
+    roundToIntegral128_ctxnull(x, rounding, None, true)
 }
 
 // IEEE 754-2019 §5.3.1 spec-name forwarders (no flags).
 pub(crate) fn d128_roundToIntegralTiesToEven(x: D128) -> D128 {
-    return d128_roundedToIntegral_rnd(x, Round::TIES_TO_EVEN);
+    d128_roundedToIntegral_rnd(x, Round::TIES_TO_EVEN)
 }
 pub(crate) fn d128_roundToIntegralTiesToAway(x: D128) -> D128 {
-    return d128_roundedToIntegral_rnd(x, Round::TIES_TO_AWAY);
+    d128_roundedToIntegral_rnd(x, Round::TIES_TO_AWAY)
 }
 pub(crate) fn d128_roundToIntegralTowardZero(x: D128) -> D128 {
-    return d128_roundedToIntegral_rnd(x, Round::TOWARD_ZERO);
+    d128_roundedToIntegral_rnd(x, Round::TOWARD_ZERO)
 }
 pub(crate) fn d128_roundToIntegralTowardPositive(x: D128) -> D128 {
-    return d128_roundedToIntegral_rnd(x, Round::TOWARD_POSITIVE);
+    d128_roundedToIntegral_rnd(x, Round::TOWARD_POSITIVE)
 }
 pub(crate) fn d128_roundToIntegralTowardNegative(x: D128) -> D128 {
-    return d128_roundedToIntegral_rnd(x, Round::TOWARD_NEGATIVE);
+    d128_roundedToIntegral_rnd(x, Round::TOWARD_NEGATIVE)
 }
 
 // Context-aware (non-Exact): rounds without signaling `inexact`, but an sNaN
 // operand still lands `invalidOperation` in `ctx`.
 pub(crate) fn d128_roundToIntegralTiesToEven_ctx(x: D128, ctx: &Context) -> D128 {
-    return roundToIntegral128_ctxnull(x, Round::TIES_TO_EVEN, Some(ctx), true);
+    roundToIntegral128_ctxnull(x, Round::TIES_TO_EVEN, Some(ctx), true)
 }
 pub(crate) fn d128_roundToIntegralTiesToAway_ctx(x: D128, ctx: &Context) -> D128 {
-    return roundToIntegral128_ctxnull(x, Round::TIES_TO_AWAY, Some(ctx), true);
+    roundToIntegral128_ctxnull(x, Round::TIES_TO_AWAY, Some(ctx), true)
 }
 pub(crate) fn d128_roundToIntegralTowardZero_ctx(x: D128, ctx: &Context) -> D128 {
-    return roundToIntegral128_ctxnull(x, Round::TOWARD_ZERO, Some(ctx), true);
+    roundToIntegral128_ctxnull(x, Round::TOWARD_ZERO, Some(ctx), true)
 }
 pub(crate) fn d128_roundToIntegralTowardPositive_ctx(x: D128, ctx: &Context) -> D128 {
-    return roundToIntegral128_ctxnull(x, Round::TOWARD_POSITIVE, Some(ctx), true);
+    roundToIntegral128_ctxnull(x, Round::TOWARD_POSITIVE, Some(ctx), true)
 }
 pub(crate) fn d128_roundToIntegralTowardNegative_ctx(x: D128, ctx: &Context) -> D128 {
-    return roundToIntegral128_ctxnull(x, Round::TOWARD_NEGATIVE, Some(ctx), true);
+    roundToIntegral128_ctxnull(x, Round::TOWARD_NEGATIVE, Some(ctx), true)
 }
 
 // SignalInexact (IEEE 754-2019 `roundToIntegralExact`): same rounding, signals
@@ -58,35 +58,35 @@ pub(crate) fn d128_roundToIntegralTiesToEvenSignalInexact_ctxnull(
     x: D128,
     ctxnull: Option<&Context>,
 ) -> D128 {
-    return roundToIntegral128_ctxnull(x, Round::TIES_TO_EVEN, ctxnull, false);
+    roundToIntegral128_ctxnull(x, Round::TIES_TO_EVEN, ctxnull, false)
 }
 pub(crate) fn d128_roundToIntegralTiesToAwaySignalInexact_ctxnull(
     x: D128,
     ctxnull: Option<&Context>,
 ) -> D128 {
-    return roundToIntegral128_ctxnull(x, Round::TIES_TO_AWAY, ctxnull, false);
+    roundToIntegral128_ctxnull(x, Round::TIES_TO_AWAY, ctxnull, false)
 }
 pub(crate) fn d128_roundToIntegralTowardZeroSignalInexact_ctxnull(
     x: D128,
     ctxnull: Option<&Context>,
 ) -> D128 {
-    return roundToIntegral128_ctxnull(x, Round::TOWARD_ZERO, ctxnull, false);
+    roundToIntegral128_ctxnull(x, Round::TOWARD_ZERO, ctxnull, false)
 }
 pub(crate) fn d128_roundToIntegralTowardPositiveSignalInexact_ctxnull(
     x: D128,
     ctxnull: Option<&Context>,
 ) -> D128 {
-    return roundToIntegral128_ctxnull(x, Round::TOWARD_POSITIVE, ctxnull, false);
+    roundToIntegral128_ctxnull(x, Round::TOWARD_POSITIVE, ctxnull, false)
 }
 pub(crate) fn d128_roundToIntegralTowardNegativeSignalInexact_ctxnull(
     x: D128,
     ctxnull: Option<&Context>,
 ) -> D128 {
-    return roundToIntegral128_ctxnull(x, Round::TOWARD_NEGATIVE, ctxnull, false);
+    roundToIntegral128_ctxnull(x, Round::TOWARD_NEGATIVE, ctxnull, false)
 }
 
 pub(crate) fn d128_roundToIntegralSignalInexact(x: D128, ctx: &Context) -> D128 {
-    return roundToIntegral128_ctxnull(x, ctx.round, Some(ctx), false);
+    roundToIntegral128_ctxnull(x, ctx.round, Some(ctx), false)
 }
 
 // MARK: - roundToIntegral core
@@ -98,19 +98,19 @@ fn roundToIntegral128_ctxnull(
     suppressInexact: bool,
 ) -> D128 {
     // NaN: propagate (signaling NaN raises invalid through the channel).
-    if (d128_isNAN(x)) {
+    if d128_isNAN(x) {
         return ctxNanOperand1_ctxnull(ctxnull, x);
     }
 
     // Infinities and already-integral finites (qExp >= 0) return unchanged.
-    if (!d128_isFIN(x) || d128_qExp(x) >= 0) {
+    if !d128_isFIN(x) || d128_qExp(x) >= 0 {
         return x;
     }
 
     let x_sign = d128_signFlag(x);
 
     // Signed zero rounds to a zero with qExp = 0, sign preserved. Exact.
-    if (d128_isZER(x)) {
+    if d128_isZER(x) {
         return d128_zero(x_sign, 0);
     }
 
@@ -119,8 +119,8 @@ fn roundToIntegral128_ctxnull(
     let frac_digit_len = -d128_qExp(x);
 
     // Case A: all digits are fractional (|x| < 1) -> zero or ±1.
-    if (frac_digit_len >= x_digit_len) {
-        let residue = if (frac_digit_len > x_digit_len) {
+    if frac_digit_len >= x_digit_len {
+        let residue = if frac_digit_len > x_digit_len {
             RESIDUE_LT_HALF
         } else {
             let x_u128 = d128_u128(x);
@@ -130,12 +130,12 @@ fn roundToIntegral128_ctxnull(
         };
         let is_odd = false;
         let round_up = needsRoundUp(rounding, x_sign, is_odd, residue);
-        let z = if (round_up) {
+        let z = if round_up {
             decimalFNZ_64x64(x_sign, 0, 1, 0)
         } else {
             d128_zero(x_sign, 0)
         };
-        if (!suppressInexact) {
+        if !suppressInexact {
             if let Some(ctx) = ctxnull {
                 return ctxSignalInexact_ctxnull(ctx, z);
             }
@@ -148,56 +148,56 @@ fn roundToIntegral128_ctxnull(
     let qr = div_128_pow10_q128res(d128_u128(x), frac_digit_len);
     let coeff = fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
     let residue = qr.residue;
-    let ctx_for_finalize: Option<&Context> = if (suppressInexact) { None } else { ctxnull };
-    return finalize_128_ctxnull(x_sign, 0, coeff, residue, rounding, ctx_for_finalize);
+    let ctx_for_finalize: Option<&Context> = if suppressInexact { None } else { ctxnull };
+    finalize_128_ctxnull(x_sign, 0, coeff, residue, rounding, ctx_for_finalize)
 }
 
 // MARK: - convertToInteger64 — quiet + ctx-optional
 
 pub(crate) fn d128_toInt64TiesToEven_ctxnull(x: D128, ctxnull: Option<&Context>) -> i64 {
-    return d128ConvertToInt64_ctxnull(x, Round::TIES_TO_EVEN, true, ctxnull);
+    d128ConvertToInt64_ctxnull(x, Round::TIES_TO_EVEN, true, ctxnull)
 }
 pub(crate) fn d128_toInt64TiesToAway_ctxnull(x: D128, ctxnull: Option<&Context>) -> i64 {
-    return d128ConvertToInt64_ctxnull(x, Round::TIES_TO_AWAY, true, ctxnull);
+    d128ConvertToInt64_ctxnull(x, Round::TIES_TO_AWAY, true, ctxnull)
 }
 pub(crate) fn d128_toInt64TowardZero_ctxnull(x: D128, ctxnull: Option<&Context>) -> i64 {
-    return d128ConvertToInt64_ctxnull(x, Round::TOWARD_ZERO, true, ctxnull);
+    d128ConvertToInt64_ctxnull(x, Round::TOWARD_ZERO, true, ctxnull)
 }
 pub(crate) fn d128_toInt64TowardPositive_ctxnull(x: D128, ctxnull: Option<&Context>) -> i64 {
-    return d128ConvertToInt64_ctxnull(x, Round::TOWARD_POSITIVE, true, ctxnull);
+    d128ConvertToInt64_ctxnull(x, Round::TOWARD_POSITIVE, true, ctxnull)
 }
 pub(crate) fn d128_toInt64TowardNegative_ctxnull(x: D128, ctxnull: Option<&Context>) -> i64 {
-    return d128ConvertToInt64_ctxnull(x, Round::TOWARD_NEGATIVE, true, ctxnull);
+    d128ConvertToInt64_ctxnull(x, Round::TOWARD_NEGATIVE, true, ctxnull)
 }
 pub(crate) fn d128_toInt64TiesToEvenSignalInexact_ctxnull(
     x: D128,
     ctxnull: Option<&Context>,
 ) -> i64 {
-    return d128ConvertToInt64_ctxnull(x, Round::TIES_TO_EVEN, false, ctxnull);
+    d128ConvertToInt64_ctxnull(x, Round::TIES_TO_EVEN, false, ctxnull)
 }
 pub(crate) fn d128_toInt64TiesToAwaySignalInexact_ctxnull(
     x: D128,
     ctxnull: Option<&Context>,
 ) -> i64 {
-    return d128ConvertToInt64_ctxnull(x, Round::TIES_TO_AWAY, false, ctxnull);
+    d128ConvertToInt64_ctxnull(x, Round::TIES_TO_AWAY, false, ctxnull)
 }
 pub(crate) fn d128_toInt64TowardZeroSignalInexact_ctxnull(
     x: D128,
     ctxnull: Option<&Context>,
 ) -> i64 {
-    return d128ConvertToInt64_ctxnull(x, Round::TOWARD_ZERO, false, ctxnull);
+    d128ConvertToInt64_ctxnull(x, Round::TOWARD_ZERO, false, ctxnull)
 }
 pub(crate) fn d128_toInt64TowardPositiveSignalInexact_ctxnull(
     x: D128,
     ctxnull: Option<&Context>,
 ) -> i64 {
-    return d128ConvertToInt64_ctxnull(x, Round::TOWARD_POSITIVE, false, ctxnull);
+    d128ConvertToInt64_ctxnull(x, Round::TOWARD_POSITIVE, false, ctxnull)
 }
 pub(crate) fn d128_toInt64TowardNegativeSignalInexact_ctxnull(
     x: D128,
     ctxnull: Option<&Context>,
 ) -> i64 {
-    return d128ConvertToInt64_ctxnull(x, Round::TOWARD_NEGATIVE, false, ctxnull);
+    d128ConvertToInt64_ctxnull(x, Round::TOWARD_NEGATIVE, false, ctxnull)
 }
 
 // MARK: - convertToInteger64 core
@@ -208,7 +208,7 @@ fn d128ConvertToInt64_ctxnull(
     suppressInexact: bool,
     ctxnull: Option<&Context>,
 ) -> i64 {
-    if (d128_isFIN(x)) {
+    if d128_isFIN(x) {
         // signMask is 0 (positive) or -1 (negative): (u ^ signMask) - signMask
         // negates u iff the sign was set.
         let sign_mask = d128_signMask(x);
@@ -216,29 +216,29 @@ fn d128ConvertToInt64_ctxnull(
         let q_exp = d128_qExp(x);
         let dw0 = x.ubdLo64;
 
-        if (d128_isZER(x)) {
+        if d128_isZER(x) {
             return 0;
         }
 
-        if (q_exp == 0) {
+        if q_exp == 0 {
             // Pure integer. Fits in low 64 bits if u128 < 2^64.
             let coeff = d128_u128(x);
-            if (cmp_int_128x128(coeff.dw0(), coeff.dw1(), 0, 1) < 0) {
+            if cmp_int_128x128(coeff.dw0(), coeff.dw1(), 0, 1) < 0 {
                 let w0 = coeff.dw0();
-                if (w0 >= 0) {
+                if w0 >= 0 {
                     return (w0 ^ sign_mask).wrapping_sub(sign_mask);
                 }
-                if (w0 == i64::MIN && sign) {
+                if w0 == i64::MIN && sign {
                     return i64::MIN;
                 }
             }
             // Falls through to signalInvalid.
-        } else if (q_exp > 0) {
+        } else if q_exp > 0 {
             // Integer with trailing zeros: coefficient × 10^qExp.
             let digit_len = d128_digitLen(x);
-            if (digit_len + q_exp <= 19) {
+            if digit_len + q_exp <= 19 {
                 let scaled = dw0.wrapping_mul(pow10_128_dw0(q_exp));
-                if (scaled >= 0) {
+                if scaled >= 0 {
                     return (scaled ^ sign_mask).wrapping_sub(sign_mask);
                 }
             }
@@ -248,9 +248,9 @@ fn d128ConvertToInt64_ctxnull(
             let x_digit_len = d128_digitLen(x);
             let frac_digit_len = -q_exp;
 
-            if (frac_digit_len >= x_digit_len) {
+            if frac_digit_len >= x_digit_len {
                 // All digits fractional: |x| < 1.
-                let residue = if (frac_digit_len > x_digit_len) {
+                let residue = if frac_digit_len > x_digit_len {
                     RESIDUE_LT_HALF
                 } else {
                     let x_u128 = d128_u128(x);
@@ -261,8 +261,8 @@ fn d128ConvertToInt64_ctxnull(
                 };
                 let is_odd = false;
                 let round_up = needsRoundUp(rounding, sign, is_odd, residue);
-                let ret = if (!round_up) { 0 } else { (sign_mask << 1) | 1 };
-                if (!suppressInexact) {
+                let ret = if !round_up { 0 } else { (sign_mask << 1) | 1 };
+                if !suppressInexact {
                     if let Some(ctx) = ctxnull {
                         let _ = ctxSignalInexact_ctxnull(ctx, x);
                     }
@@ -272,21 +272,21 @@ fn d128ConvertToInt64_ctxnull(
 
             // Mixed integer and fractional digits.
             let int_digit_len = x_digit_len - frac_digit_len;
-            if (int_digit_len <= 19) {
+            if int_digit_len <= 19 {
                 let qr = div_128_pow10_q128res(d128_u128(x), frac_digit_len);
                 let residue = qr.residue;
                 verify!("", qr.quotDw1 == 0);
                 let r0_initial = qr.quotDw0;
                 let is_odd = (r0_initial & 1) != 0;
                 let round_up = needsRoundUp(rounding, sign, is_odd, residue);
-                let r0 = if (round_up) {
+                let r0 = if round_up {
                     r0_initial.wrapping_add(1)
                 } else {
                     r0_initial
                 };
-                if (r0 >= 0 || (r0 == i64::MIN && sign)) {
+                if r0 >= 0 || (r0 == i64::MIN && sign) {
                     let ret = (r0 ^ sign_mask).wrapping_sub(sign_mask);
-                    if (!suppressInexact && residue != RESIDUE_EXACT) {
+                    if !suppressInexact && residue != RESIDUE_EXACT {
                         if let Some(ctx) = ctxnull {
                             let _ = ctxSignalInexact_ctxnull(ctx, x);
                         }
@@ -300,5 +300,5 @@ fn d128ConvertToInt64_ctxnull(
 
     // signalInvalid: NaN, Infinity, or out-of-range finite.
     let _ = ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::CONVERT_NON_FINITE_TO_INTEGER);
-    return i64::MIN;
+    i64::MIN
 }

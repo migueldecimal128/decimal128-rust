@@ -19,10 +19,10 @@ struct Env {
 
 impl Env {
     fn new() -> Env {
-        return Env {
+        Env {
             precision: 34,
             rounding: Some(Round::TIES_TO_EVEN),
-        };
+        }
     }
 }
 
@@ -30,20 +30,20 @@ impl Env {
 /// modes this library does not implement (`up`, `05up`, `half_down`); cases
 /// under such a directive are dropped.
 fn rounding_from_name(name: &str) -> Option<Round> {
-    return match name {
+    match name {
         "half_even" => Some(Round::TIES_TO_EVEN),
         "half_up" => Some(Round::TIES_TO_AWAY),
         "ceiling" => Some(Round::TOWARD_POSITIVE),
         "floor" => Some(Round::TOWARD_NEGATIVE),
         "down" => Some(Round::TOWARD_ZERO),
         _ => None, // up / 05up / half_down (and any unknown): skip
-    };
+    }
 }
 
 /// dectest condition token -> the exception letter it contributes, or `None`
 /// for the recognized-but-unmapped conditions (clamped, rounded, subnormal, …).
 fn condition_letter(c: &str) -> Option<char> {
-    return match c {
+    match c {
         "invalid_operation"
         | "division_undefined"
         | "division_impossible"
@@ -53,7 +53,7 @@ fn condition_letter(c: &str) -> Option<char> {
         "underflow" => Some('u'),
         "inexact" => Some('x'),
         _ => None,
-    };
+    }
 }
 
 /// Build the canonical `xuozi`-ordered expected-flag string from the RHS tokens.
@@ -85,7 +85,7 @@ fn expected_flags(rhs: &str) -> String {
     if i {
         s.push('i');
     }
-    return s;
+    s
 }
 
 /// Parse a whole dectest file's contents into in-scope cases.
@@ -124,7 +124,7 @@ pub(super) fn parse(input: &str) -> Vec<Case> {
             out.push(case);
         }
     }
-    return out;
+    out
 }
 
 fn apply_directive(env: &mut Env, line: &str) {
@@ -162,7 +162,7 @@ fn parse_case(line: &str, rounding: Round) -> Option<Case> {
     let rhs_trim = rhs.trim();
     let result = extract_operands(rhs_trim, 1).into_iter().next()?;
 
-    return Some(Case {
+    Some(Case {
         source: Source::Dectest,
         text: line.to_string(),
         operation,
@@ -171,17 +171,17 @@ fn parse_case(line: &str, rounding: Round) -> Option<Case> {
         expected_flags: expected_flags(rhs_trim),
         rounding,
         traps: String::new(),
-    });
+    })
 }
 
 // MARK: - Text helpers (port of the relevant DectestCase tokenizers)
 
 /// Strip a trailing `--` comment, leftmost `--` wins.
 fn strip_comment(line: &str) -> &str {
-    return match line.find("--") {
+    match line.find("--") {
         Some(i) => &line[..i],
         None => line,
-    };
+    }
 }
 
 /// Split `s` on whitespace into at most `limit` tokens; the final token retains
@@ -213,7 +213,7 @@ fn split_whitespace_limit(s: &str, limit: usize) -> Vec<String> {
         let tail: String = chars[i..n].iter().collect();
         result.push(tail.trim().to_string());
     }
-    return result;
+    result
 }
 
 /// Extract up to `max` operands from a whitespace-separated string. Tokens may
@@ -236,7 +236,7 @@ fn extract_operands(text: &str, max: usize) -> Vec<String> {
         result.push(token);
         i = next;
     }
-    return result;
+    result
 }
 
 fn parse_quoted_token(chars: &[char], start: usize) -> (String, usize) {

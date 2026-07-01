@@ -6,7 +6,7 @@ use crate::primitive::*;
 
 /// Build a finite-nonzero D128 = coeff * 10^qExp.
 fn fnz(sign: bool, q_exp: i64, coeff: u128) -> D128 {
-    return decimalFNZ_128(sign, q_exp, U128(coeff));
+    decimalFNZ_128(sign, q_exp, U128(coeff))
 }
 
 fn assert_fnz(d: D128, sign: bool, q_exp: i64, coeff: u128) {

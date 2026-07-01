@@ -7,11 +7,11 @@
 use crate::core_::*;
 
 fn p(s: &str) -> D128 {
-    return d128_parse(s).unwrap();
+    d128_parse(s).unwrap()
 }
 
 fn rint(x: D128) -> D128 {
-    return d128_roundToIntegralTiesToEven(x);
+    d128_roundToIntegralTiesToEven(x)
 }
 
 #[test]

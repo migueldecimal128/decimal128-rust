@@ -13,7 +13,7 @@ pub(crate) struct Flags {
 impl Flags {
     #[inline(always)]
     pub(crate) fn new() -> Flags {
-        return Flags { bits: 0 };
+        Flags { bits: 0 }
     }
 
     #[inline(always)]
@@ -33,14 +33,14 @@ impl Flags {
 
     #[inline(always)]
     pub(crate) fn isSet(self, exception: Exception754) -> bool {
-        return (self.bits & exception.mask()) != 0;
+        (self.bits & exception.mask()) != 0
     }
 
     /// Raw flag word; provided for fast "any flags set?" checks and for
     /// serialization in test harnesses.
     #[inline(always)]
     pub(crate) fn raw(self) -> i64 {
-        return self.bits;
+        self.bits
     }
 
     /// Canonical `xuozi`-ordered letter rendering of the signaled exceptions —
@@ -48,21 +48,21 @@ impl Flags {
     #[cfg(feature = "std")]
     pub(crate) fn exceptionLetters(self) -> String {
         let mut s = String::new();
-        if (self.isSet(Exception754::INEXACT)) {
+        if self.isSet(Exception754::INEXACT) {
             s.push('x');
         }
-        if (self.isSet(Exception754::UNDERFLOW)) {
+        if self.isSet(Exception754::UNDERFLOW) {
             s.push('u');
         }
-        if (self.isSet(Exception754::OVERFLOW)) {
+        if self.isSet(Exception754::OVERFLOW) {
             s.push('o');
         }
-        if (self.isSet(Exception754::DIVISION_BY_ZERO)) {
+        if self.isSet(Exception754::DIVISION_BY_ZERO) {
             s.push('z');
         }
-        if (self.isSet(Exception754::INVALID_OPERATION)) {
+        if self.isSet(Exception754::INVALID_OPERATION) {
             s.push('i');
         }
-        return s;
+        s
     }
 }

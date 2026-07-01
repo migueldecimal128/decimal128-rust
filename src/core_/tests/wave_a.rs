@@ -6,7 +6,7 @@ use crate::core_::*;
 use crate::primitive::*;
 
 fn u256_of_pow10(k: i64) -> U256 {
-    return if k <= 38 {
+    if k <= 38 {
         U256::from_lo(pow10U128(k).0)
     } else {
         let i = k - 39;
@@ -16,7 +16,7 @@ fn u256_of_pow10(k: i64) -> U256 {
             pow10_256_dw2(i),
             pow10_256_dw3(i),
         )
-    };
+    }
 }
 
 #[test]
@@ -45,14 +45,14 @@ fn flags_set_clear() {
 }
 
 fn expected_round_up(r: Round, sign: bool, is_odd: bool, residue: i64) -> bool {
-    return match r.code {
+    match r.code {
         0 => residue == 3 || (residue == 2 && is_odd), // ties to even
         1 => residue >= 2,                             // ties to away
         2 => false,                                    // toward zero
         3 => residue != 0 && !sign,                    // toward +inf
         4 => residue != 0 && sign,                     // toward -inf
         _ => false,
-    };
+    }
 }
 
 #[test]

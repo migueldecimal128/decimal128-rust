@@ -7,7 +7,7 @@ use crate::core_::*;
 use crate::primitive::*;
 
 fn u256_of_pow10(k: i64) -> U256 {
-    return if k <= 38 {
+    if k <= 38 {
         U256::from_lo(pow10U128(k).0)
     } else {
         let i = k - 39;
@@ -17,7 +17,7 @@ fn u256_of_pow10(k: i64) -> U256 {
             pow10_256_dw2(i),
             pow10_256_dw3(i),
         )
-    };
+    }
 }
 
 #[test]

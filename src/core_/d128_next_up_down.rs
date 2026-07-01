@@ -8,28 +8,28 @@ use super::*;
 use crate::primitive::*;
 
 pub(crate) fn d128_nextUp_ctxnull(x: D128, ctxnull: Option<&Context>) -> D128 {
-    return nextUpOrDown_ctxnull(x, true, ctxnull);
+    nextUpOrDown_ctxnull(x, true, ctxnull)
 }
 
 pub(crate) fn d128_nextDown_ctxnull(x: D128, ctxnull: Option<&Context>) -> D128 {
-    return nextUpOrDown_ctxnull(x, false, ctxnull);
+    nextUpOrDown_ctxnull(x, false, ctxnull)
 }
 
 fn nextUpOrDown_ctxnull(x: D128, isUp: bool, ctxnull: Option<&Context>) -> D128 {
     let sign_x = d128_signFlag(x);
-    if (d128_isFIN(x)) {
-        if (d128_isZER(x)) {
+    if d128_isFIN(x) {
+        if d128_isZER(x) {
             // nextUp(±0) -> +minFinite; nextDown(±0) -> -minFinite.
             return minFiniteMagnitude(!isUp);
         }
         // Walk "toward zero" when sign matches direction, else "away".
-        if (sign_x == isUp) {
+        if sign_x == isUp {
             return nextFnzTowardZero(x);
         }
         return nextFnzAwayFromZero(x);
     }
-    if (d128_isINF(x)) {
-        if (sign_x == isUp) {
+    if d128_isINF(x) {
+        if sign_x == isUp {
             // -∞ nextUp / +∞ nextDown -> maxFinite of that sign.
             return maxFiniteMagnitude(sign_x);
         }
@@ -37,10 +37,10 @@ fn nextUpOrDown_ctxnull(x: D128, isUp: bool, ctxnull: Option<&Context>) -> D128 
     }
     // NaN: qNaN as-is; sNaN quieted (and signaled under ctx).
     verify!("", d128_isNAN(x));
-    if (d128_isQNAN(x)) {
+    if d128_isQNAN(x) {
         return x;
     }
-    return ctxSignalSNanOperandFound_ctxnull(ctxnull, x);
+    ctxSignalSNanOperandFound_ctxnull(ctxnull, x)
 }
 
 /// Walk one ulp away from zero (increase magnitude).
@@ -52,7 +52,7 @@ fn nextFnzAwayFromZero(x: D128) -> D128 {
 
     // Promote to full precision so the ±1 step is at the smallest ulp permitted.
     let headroom = (34 - d128_digitLen(x)).min(q_exp - (-6176));
-    if (headroom > 0) {
+    if headroom > 0 {
         coeff = mulPow10_128_128(coeff.dw0(), coeff.dw1(), headroom);
         q_exp -= headroom;
     }
@@ -60,14 +60,14 @@ fn nextFnzAwayFromZero(x: D128) -> D128 {
     coeff = add_128_128x128(coeff.dw0(), coeff.dw1(), 1, 0);
 
     // Carry across the decade boundary: 10^34 -> 10^33 with qExp+1.
-    if (cmp_int_128x128_pow10(coeff.dw0(), coeff.dw1(), 34) == 0) {
+    if cmp_int_128x128_pow10(coeff.dw0(), coeff.dw1(), 34) == 0 {
         coeff = fromLoHi_128_64x64(pow10_128_dw0(33), pow10_128_dw1(33));
         q_exp += 1;
-        if (q_exp > 6111) {
+        if q_exp > 6111 {
             return d128_infinity(sign_x);
         }
     }
-    return decimalFNZ_128(sign_x, q_exp, coeff);
+    decimalFNZ_128(sign_x, q_exp, coeff)
 }
 
 /// Walk one ulp toward zero (decrease magnitude).
@@ -78,21 +78,21 @@ fn nextFnzTowardZero(x: D128) -> D128 {
     let mut coeff = d128_u128(x);
 
     let headroom = (34 - d128_digitLen(x)).min(q_exp - (-6176));
-    if (headroom > 0) {
+    if headroom > 0 {
         coeff = mulPow10_128_128(coeff.dw0(), coeff.dw1(), headroom);
         q_exp -= headroom;
     }
 
     // If coefficient is exactly 10^33 with exponent room, drop a decade to the
     // full 34-digit form before decrementing.
-    if (cmp_int_128x128_pow10(coeff.dw0(), coeff.dw1(), 33) == 0 && q_exp > -6176) {
+    if cmp_int_128x128_pow10(coeff.dw0(), coeff.dw1(), 33) == 0 && q_exp > -6176 {
         coeff = fromLoHi_128_64x64(pow10_128_dw0(34), pow10_128_dw1(34));
         q_exp -= 1;
     }
     coeff = sub_128_128x128(coeff.dw0(), coeff.dw1(), 1, 0);
     // Stepping from the smallest subnormal lands on zero.
-    if (isZero_bool_128(coeff.dw0(), coeff.dw1())) {
+    if isZero_bool_128(coeff.dw0(), coeff.dw1()) {
         return d128_zero(sign_x, q_exp);
     }
-    return decimalFNZ_128(sign_x, q_exp, coeff);
+    decimalFNZ_128(sign_x, q_exp, coeff)
 }

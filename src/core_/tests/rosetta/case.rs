@@ -59,5 +59,5 @@ pub(super) fn flag_letters_canonical(letters: &str) -> String {
     if i {
         s.push('i');
     }
-    return s;
+    s
 }

@@ -7,40 +7,40 @@ use super::*;
 
 #[inline(always)]
 fn flagSNan(x: D128, y: D128, ctx: &Context) {
-    if (d128_isSNAN(x) || d128_isSNAN(y)) {
+    if d128_isSNAN(x) || d128_isSNAN(y) {
         ctx.set_exception(Exception754::INVALID_OPERATION);
     }
 }
 
 pub(crate) fn d128_minimum_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
     flagSNan(x, y, ctx);
-    return d128_minimum(x, y);
+    d128_minimum(x, y)
 }
 pub(crate) fn d128_maximum_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
     flagSNan(x, y, ctx);
-    return d128_maximum(x, y);
+    d128_maximum(x, y)
 }
 pub(crate) fn d128_minimumNumber_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
     flagSNan(x, y, ctx);
-    return d128_minimumNumber(x, y);
+    d128_minimumNumber(x, y)
 }
 pub(crate) fn d128_maximumNumber_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
     flagSNan(x, y, ctx);
-    return d128_maximumNumber(x, y);
+    d128_maximumNumber(x, y)
 }
 pub(crate) fn d128_minimumMagnitude_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
     flagSNan(x, y, ctx);
-    return d128_minimumMagnitude(x, y);
+    d128_minimumMagnitude(x, y)
 }
 pub(crate) fn d128_maximumMagnitude_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
     flagSNan(x, y, ctx);
-    return d128_maximumMagnitude(x, y);
+    d128_maximumMagnitude(x, y)
 }
 pub(crate) fn d128_minimumMagnitudeNumber_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
     flagSNan(x, y, ctx);
-    return d128_minimumMagnitudeNumber(x, y);
+    d128_minimumMagnitudeNumber(x, y)
 }
 pub(crate) fn d128_maximumMagnitudeNumber_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
     flagSNan(x, y, ctx);
-    return d128_maximumMagnitudeNumber(x, y);
+    d128_maximumMagnitudeNumber(x, y)
 }

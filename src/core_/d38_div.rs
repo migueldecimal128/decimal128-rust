@@ -9,7 +9,7 @@ use crate::primitive::{U256, mulPow10_256_128, residueFromRemainderDivisor_128};
 
 pub(crate) fn d38_divide(x: D38, y: D38) -> D38 {
     verify!("", !d38_isZero(y));
-    if (d38_isZero(x)) {
+    if d38_isZero(x) {
         return D38_ZERO;
     }
     let z_sign = d38_signFlag(x) != d38_signFlag(y);
@@ -26,5 +26,5 @@ pub(crate) fn d38_divide(x: D38, y: D38) -> D38 {
 
     // x/y = quotient * 10^(qExp(x) - qExp(y) - numeratorScale).
     let q_exp = d38_qExp(x) - d38_qExp(y) - numerator_scale;
-    return finalize38_256(z_sign, q_exp, quot, residue);
+    finalize38_256(z_sign, q_exp, quot, residue)
 }

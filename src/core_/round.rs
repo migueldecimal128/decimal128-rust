@@ -18,33 +18,33 @@ impl Round {
 
     #[inline(always)]
     pub(crate) fn from_code(code: i64) -> Round {
-        return Round { code };
+        Round { code }
     }
 
     pub(crate) fn description(self) -> &'static str {
-        if (self == Round::TIES_TO_EVEN) {
+        if self == Round::TIES_TO_EVEN {
             return "tiesToEven";
         }
-        if (self == Round::TIES_TO_AWAY) {
+        if self == Round::TIES_TO_AWAY {
             return "tiesToAway";
         }
-        if (self == Round::TOWARD_ZERO) {
+        if self == Round::TOWARD_ZERO {
             return "towardZero";
         }
-        if (self == Round::TOWARD_POSITIVE) {
+        if self == Round::TOWARD_POSITIVE {
             return "towardPositive";
         }
-        if (self == Round::TOWARD_NEGATIVE) {
+        if self == Round::TOWARD_NEGATIVE {
             return "towardNegative";
         }
-        return "<< INVALID Round >>";
+        "<< INVALID Round >>"
     }
 }
 
 const ULP_BIAS_MAP: i64 = 0b0_00000000_00001110_00000000_00001100_00001000;
 
 pub(crate) fn needsRoundUp(rounding: Round, sign: bool, isOdd: bool, residue: Residue) -> bool {
-    return ulpBias(forMagnitude(rounding, sign), isOdd, residue) != 0;
+    ulpBias(forMagnitude(rounding, sign), isOdd, residue) != 0
 }
 
 #[inline(always)]
@@ -55,7 +55,7 @@ fn ulpBias(rounding: Round, isOdd: bool, residue: Residue) -> i64 {
     // bias_map_even_odd is a non-negative packed bit table and bit_index < 64,
     // so the shift extracts the logical bit without a bounds trap.
     let rounding_map_shifted = bias_map_even_odd >> bit_index;
-    return rounding_map_shifted & 1;
+    rounding_map_shifted & 1
 }
 
 /// Maps a (signed-space) rounding direction to the equivalent direction for
@@ -67,7 +67,7 @@ fn forMagnitude(rounding: Round, sign: bool) -> Round {
     let index = ((sign as i64) << 3) | rounding.code;
     let shift = index << 2; // index * 4
     let result = (magnitude_map >> shift) & 0xF;
-    return Round::from_code(result);
+    Round::from_code(result)
 }
 
 /// Whether overflow under this rounding direction produces infinity (vs. the
@@ -76,7 +76,7 @@ pub(crate) fn roundingOverflowsToInfinity(rounding: Round, sign: bool) -> bool {
     let table: i64 = 0x21033;
     let sign_bit = sign as i64;
     let shift = (rounding.code << 2) + sign_bit;
-    return ((table >> shift) & 1) != 0;
+    ((table >> shift) & 1) != 0
 }
 
 /// Whether underflow under this rounding direction collapses to zero (vs. the
@@ -85,5 +85,5 @@ pub(crate) fn roundingUnderflowsToZero(rounding: Round, sign: bool) -> bool {
     let table: i64 = 0x12333;
     let sign_bit = sign as i64;
     let shift = (rounding.code << 2) + sign_bit;
-    return ((table >> shift) & 1) != 0;
+    ((table >> shift) & 1) != 0
 }
