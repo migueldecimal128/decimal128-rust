@@ -7,6 +7,7 @@
 // std-gated: the schedule / cash-flow APIs use `Vec` (Finance.md §5.3).
 
 use super::*;
+use crate::verify::demand;
 
 #[inline]
 fn fin_one() -> D128 {
@@ -66,9 +67,13 @@ pub(crate) fn d128_amortizationSchedule_tte(
     periodicRate: D128,
     numPayments: i64,
 ) -> Vec<AmortizationRow> {
+    demand(
+        "amortizationSchedule: numPayments exceeds 100000",
+        numPayments <= 100_000,
+    );
     let payment = d128_mortgagePayment_tte(principal, periodicRate, numPayments);
     let half_cent = d128_parse("0.005").unwrap();
-    let mut rows: Vec<AmortizationRow> = Vec::new();
+    let mut rows: Vec<AmortizationRow> = Vec::with_capacity(numPayments.max(0) as usize);
     let mut balance = principal;
     let mut p = 1;
     while p <= numPayments {
