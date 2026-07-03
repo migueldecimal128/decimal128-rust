@@ -9,7 +9,7 @@
 // short of 2^k keeps the half-ulp bit as the LSB. M is up to 256 bits (two u128
 // limbs mHi:mLo); tables are 1-based (index 0 unused).
 
-use super::div_pow10_recipmul256_tables::{RMP10_256_MHI, RMP10_256_MLO, RMP10_256_S256};
+use super::div_pow10_recipmul256_tables::{RMP10_256_M, RMP10_256_S256};
 use super::quot128_residue::Quot128Residue;
 use super::residue::{RESIDUE_EXACT, RESIDUE_GT_HALF, RESIDUE_HALF, RESIDUE_LT_HALF, Residue};
 use super::u128::U128;
@@ -70,6 +70,26 @@ fn mul512_256x256(a: [u64; 4], m: [u64; 4]) -> [u64; 8] {
     r
 }
 
+// Dword accessors over the interleaved RMP10_256_M table (D50): M for index k is
+// the u128 pair (M[k<<1], M[(k<<1)|1]); dw0/dw1 are the low-128 halves, dw2/dw3
+// the high-128 halves. Mirrors the pow10_256_dw0..dw3 surface.
+#[inline(always)]
+fn rmp10_256_dw0(k: i64) -> i64 {
+    RMP10_256_M[(k << 1) as usize] as i64
+}
+#[inline(always)]
+fn rmp10_256_dw1(k: i64) -> i64 {
+    (RMP10_256_M[(k << 1) as usize] >> 64) as i64
+}
+#[inline(always)]
+fn rmp10_256_dw2(k: i64) -> i64 {
+    RMP10_256_M[((k << 1) | 1) as usize] as i64
+}
+#[inline(always)]
+fn rmp10_256_dw3(k: i64) -> i64 {
+    (RMP10_256_M[((k << 1) | 1) as usize] >> 64) as i64
+}
+
 pub(crate) fn divPow10_q128res_256_recipmul(
     xDw0: i64,
     xDw1: i64,
@@ -79,8 +99,13 @@ pub(crate) fn divPow10_q128res_256_recipmul(
 ) -> Quot128Residue {
     if pow10 > 0 && pow10 <= 77 {
         let k = pow10 as usize;
-        let m_lo = RMP10_256_MLO[k];
-        let m_hi = RMP10_256_MHI[k];
+        let m0 = rmp10_256_dw0(pow10);
+        let m1 = rmp10_256_dw1(pow10);
+        let m2 = rmp10_256_dw2(pow10);
+        let m3 = rmp10_256_dw3(pow10);
+        // M = m_hi:m_lo, reconstructed from the four ascending dwords.
+        let m_lo = (m0 as u64 as u128) | ((m1 as u64 as u128) << 64);
+        let m_hi = (m2 as u64 as u128) | ((m3 as u64 as u128) << 64);
         let s256 = RMP10_256_S256[k] as u32; // = S - 256, in 0..127
 
         let x_lo = ((xDw1 as u64 as u128) << 64) | (xDw0 as u64 as u128);
@@ -107,12 +132,7 @@ pub(crate) fn divPow10_q128res_256_recipmul(
                 a_hi as u64,
                 (a_hi >> 64) as u64,
             ],
-            [
-                m_lo as u64,
-                (m_lo >> 64) as u64,
-                m_hi as u64,
-                (m_hi >> 64) as u64,
-            ],
+            [m0 as u64, m1 as u64, m2 as u64, m3 as u64],
         );
         let p_lo_lo = (r[0] as u128) | ((r[1] as u128) << 64);
         let p_lo_hi = (r[2] as u128) | ((r[3] as u128) << 64);

@@ -61,9 +61,21 @@ static RMP10_128_S128: [u8; 39] = [
     34, 34, 36, 38, 41, 42, 41, 44, 44, 46, 49, 50, 50,
 ];
 
+// Dword accessors over the RMP10_128_M table (native-128: one u128 slot per k);
+// dw0/dw1 are the low/high 64 bits of the 5^k reciprocal M. Mirrors rmp10_256_dw*.
+#[inline(always)]
+fn rmp10_128_dw0(k: i64) -> i64 {
+    RMP10_128_M[k as usize] as i64
+}
+#[inline(always)]
+fn rmp10_128_dw1(k: i64) -> i64 {
+    (RMP10_128_M[k as usize] >> 64) as i64
+}
+
 pub(crate) fn divPow10_q128res_128_recipmul(xDw0: i64, xDw1: i64, pow10: i64) -> Quot128Residue {
     if pow10 > 0 && pow10 <= 38 {
-        let m = RMP10_128_M[pow10 as usize];
+        let m =
+            ((rmp10_128_dw1(pow10) as u64 as u128) << 64) | (rmp10_128_dw0(pow10) as u64 as u128);
         let s128 = RMP10_128_S128[pow10 as usize] as u32; // = S - 128
 
         let x = ((xDw1 as u64 as u128) << 64) | (xDw0 as u64 as u128);
