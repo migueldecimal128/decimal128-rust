@@ -12,8 +12,8 @@ use super::d128_strip_trailing_zeros::d128_stripTrailingZeros;
 use super::finalize::finalize_256_ctxnull;
 use super::invalid_cause::InvalidCause;
 use super::round::Round;
-use super::u256_div::u256DivRem128;
 use super::u256_sqrt::sqrtFloorScaled;
+use crate::primitive::u256DivRem128;
 use crate::primitive::{RESIDUE_EXACT, U128, U256, isZero_bool_128};
 
 pub(crate) fn d128_sqrt_tte(x: D128) -> D128 {

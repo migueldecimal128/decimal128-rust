@@ -2,7 +2,7 @@
 // Scales the coefficient into a 75-76 digit integer R whose exact floor root is
 // 38 digits, then rounds from the exact remainder.
 
-use super::u256_div::u256DivRem128;
+use crate::primitive::u256DivRem128;
 use crate::primitive::{
     RESIDUE_EXACT, RESIDUE_GT_HALF, RESIDUE_LT_HALF, Residue, U128, U256, add_256_256x256,
     bitLen_int_256, isZero_bool_128, mul_256_256x256, mulPow10_256_128, shr1_256_256,

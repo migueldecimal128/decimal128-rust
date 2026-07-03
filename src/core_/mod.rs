@@ -70,8 +70,6 @@ mod magnitude_limits;
 mod parse_status;
 mod residue;
 mod round;
-mod u256_div;
-mod u256_div_mg;
 mod u256_sqrt;
 
 #[cfg(test)]
@@ -129,6 +127,4 @@ pub(crate) use magnitude_limits::*;
 pub(crate) use parse_status::*;
 pub(crate) use residue::*;
 pub(crate) use round::*;
-pub(crate) use u256_div::*;
-pub(crate) use u256_div_mg::*;
 pub(crate) use u256_sqrt::*;

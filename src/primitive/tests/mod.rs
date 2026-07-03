@@ -5,6 +5,7 @@
 
 mod recipmul;
 mod recipmul256;
+mod u256_div;
 mod wave1;
 mod wave2;
 mod wave3;

@@ -4,7 +4,7 @@
 
 use super::d38::{D38, D38_ZERO, d38_digitLen, d38_isZero, d38_qExp, d38_signFlag};
 use super::d38_finalize::finalize38_256;
-use super::u256_div::u256DivRem128;
+use crate::primitive::u256DivRem128;
 use crate::primitive::{U256, mulPow10_256_128, residueFromRemainderDivisor_128};
 
 pub(crate) fn d38_divide(x: D38, y: D38) -> D38 {
