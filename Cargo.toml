@@ -31,3 +31,8 @@ rust_decimal = { version = "1", default-features = false, features = ["std"] }
 [[bench]]
 name = "compare"
 harness = false
+
+# telco benchmark (moved off src/bin/ auto-discovery to the benchmark/ layout).
+[[bin]]
+name = "telco_d128"
+path = "benchmark/telco/telco_d128.rs"
