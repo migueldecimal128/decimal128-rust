@@ -285,11 +285,11 @@ pub(crate) fn dpdEncodeDeclet(n: i64) -> i64 {
 
 // MARK: - Convenience surface
 
-pub(crate) fn d128_fromDPD(dpd: U128) -> D128 {
+pub(crate) fn d128_from_dpd128(dpd: U128) -> D128 {
     dpd128Decode(dpd.dw1(), dpd.dw0())
 }
 
-pub(crate) fn d128_toDPD(x: D128) -> U128 {
+pub(crate) fn d128_to_dpd128(x: D128) -> U128 {
     dpd128Encode(x)
 }
 

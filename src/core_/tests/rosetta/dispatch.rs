@@ -62,7 +62,7 @@ fn decode_fptest(s: &str) -> D128 {
 /// Intel decodes flag-free: `[hex]` is a BID-128 encoding, else a decimal string.
 fn decode_intel(s: &str) -> D128 {
     if s.starts_with('[') {
-        return d128_fromBID(bid128ParseIntelHex(s).expect("bid128 hex"));
+        return d128_from_bid128(bid128ParseIntelHex(s).expect("bid128 hex"));
     }
     d128_parse(s).unwrap_or(D128_QNAN0)
 }
@@ -75,10 +75,10 @@ fn decode_native(s: &str) -> D128 {
         "S" => D128_SNAN0,
         _ => {
             if s.starts_with('#') {
-                return d128_fromDPD(dpd128ParseDecTestHex(s).expect("native DPD"));
+                return d128_from_dpd128(dpd128ParseDecTestHex(s).expect("native DPD"));
             }
             if s.starts_with('[') {
-                return d128_fromBID(bid128ParseIntelHex(s).expect("native bid128 hex"));
+                return d128_from_bid128(bid128ParseIntelHex(s).expect("native bid128 hex"));
             }
             d128_parse(s).expect("native operand/result parse")
         }
@@ -90,7 +90,7 @@ fn decode_operand(s: &str, source: Source, ctx: &Context) -> D128 {
         // dectest accumulates parse-time flags on the LIVE ctx in operand order.
         Source::Dectest => {
             if s.starts_with('#') {
-                return d128_fromDPD(dpd128ParseDecTestHex(s).expect("DPD operand parse"));
+                return d128_from_dpd128(dpd128ParseDecTestHex(s).expect("DPD operand parse"));
             }
             d128_parse_ctx(s, ctx).unwrap_or(D128_QNAN0)
         }
@@ -106,7 +106,7 @@ fn decode_expected_dec(s: &str, source: Source) -> D128 {
     match source {
         Source::Dectest => {
             if s.starts_with('#') {
-                return d128_fromDPD(dpd128ParseDecTestHex(s).expect("DPD expected parse"));
+                return d128_from_dpd128(dpd128ParseDecTestHex(s).expect("DPD expected parse"));
             }
             d128_parse_ctx(s, &Context::new()).unwrap_or(D128_QNAN0)
         }

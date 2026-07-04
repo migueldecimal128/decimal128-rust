@@ -57,10 +57,10 @@ fn print_parse_roundtrip() {
 }
 
 fn rt_bid(d: D128) {
-    assert!(d128_bitwiseEQ(d128_fromBID(d128_toBID(d)), d));
+    assert!(d128_bitwiseEQ(d128_from_bid128(d128_to_bid128(d)), d));
 }
 fn rt_dpd(d: D128) {
-    assert!(d128_bitwiseEQ(d128_fromDPD(d128_toDPD(d)), d));
+    assert!(d128_bitwiseEQ(d128_from_dpd128(d128_to_dpd128(d)), d));
 }
 
 #[test]
@@ -89,8 +89,8 @@ fn serde_roundtrips() {
         rt_dpd(d);
         // BID and DPD encode different bit patterns but decode to the same value.
         assert!(d128_bitwiseEQ(
-            d128_fromBID(d128_toBID(d)),
-            d128_fromDPD(d128_toDPD(d))
+            d128_from_bid128(d128_to_bid128(d)),
+            d128_from_dpd128(d128_to_dpd128(d))
         ));
     }
 }
@@ -127,8 +127,8 @@ fn serde_value_via_string() {
     // Decode a BID/DPD encoding of a parsed value and confirm it prints back.
     for s in ["3.14159", "-2.5", "1000000", "42"] {
         let d = p(s);
-        let from_bid = d128_fromBID(d128_toBID(d));
-        let from_dpd = d128_fromDPD(d128_toDPD(d));
+        let from_bid = d128_from_bid128(d128_to_bid128(d));
+        let from_dpd = d128_from_dpd128(d128_to_dpd128(d));
         assert_eq!(d128_format(from_bid, FORMAT_AUTO), s);
         assert_eq!(d128_format(from_dpd, FORMAT_AUTO), s);
     }

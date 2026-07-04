@@ -113,11 +113,11 @@ pub(crate) fn bid128Decode(bidHi: i64, bidLo: i64) -> D128 {
     decimalFNZ_64x64(sign, q_exp, dw0_bits, dw1_bits)
 }
 
-pub(crate) fn d128_fromBID(bid: U128) -> D128 {
+pub(crate) fn d128_from_bid128(bid: U128) -> D128 {
     bid128Decode(bid.dw1(), bid.dw0())
 }
 
-pub(crate) fn d128_toBID(x: D128) -> U128 {
+pub(crate) fn d128_to_bid128(x: D128) -> U128 {
     bid128Encode(x)
 }
 
