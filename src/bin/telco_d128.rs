@@ -21,7 +21,13 @@ fn main() -> io::Result<()> {
     let ctx_half_even = DecimalContext::with_rounding(Rounding::ToNearestOrEven);
     let ctx_toward_zero = DecimalContext::with_rounding(Rounding::TowardZero);
 
-    let mut filein = String::from("telco.testb");
+    // Default input: the 1e6 primary workload from the decimal128-resources
+    // submodule, resolved from the crate root (cwd-independent). Override with a
+    // path argument.
+    let mut filein = format!(
+        "{}/resources/telco/expon180.1e6b",
+        env!("CARGO_MANIFEST_DIR")
+    );
     let mut fileou = String::from("telco.outrs");
     let mut calc = true;
     let mut tax = true;
