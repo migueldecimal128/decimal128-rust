@@ -50,7 +50,7 @@ fn logDispatch(x: D128, isLog10: bool, rounding: Round, ctxnull: Option<&Context
         }
         if isLog10 && isExactPowerOf10(x) {
             // log10(10^n) = n exactly — no rounding, no inexact flag.
-            return d128_fromInt(d128_sciExp(x));
+            return d128_fromInt64(d128_sciExp(x));
         }
         return logImplFNZ(x, isLog10, rounding, ctxnull);
     }
@@ -125,8 +125,8 @@ pub(crate) fn logMagnitudeD38(xd: D38, isLog10: bool) -> D38 {
     };
     let mut r = padeEval(z_arg, p_weights, &padeLogQWeights);
     r = d38_multiply(r, z_arg); // log(c'^(1/2^N)) ≈ z·P(z)/Q(z)
-    let two_pow_n = d38_fromInt(1i64 << sqrt_count); // 2^N
-    let e_val = d38_fromInt(e_exp);
+    let two_pow_n = d38_fromInt32(1i64 << sqrt_count); // 2^N
+    let e_val = d38_fromInt32(e_exp);
 
     if isLog10 {
         // log10(x) = 2^N·r + log10(k) + e

@@ -42,7 +42,7 @@ pub(crate) fn d128_exp10_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&
 fn expDispatch(x: D128, isExp10: bool, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     if d128_isFIN(x) {
         if d128_isZER(x) {
-            return d128_fromInt(1); // exp(±0) = 1 exactly
+            return d128_fromInt64(1); // exp(±0) = 1 exactly
         }
         return if isExp10 {
             exp10ImplFNZ(x, rounding, ctxnull)

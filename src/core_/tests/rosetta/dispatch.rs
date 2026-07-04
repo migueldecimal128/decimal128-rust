@@ -184,7 +184,7 @@ fn intel_number(op1: D128, op2: D128, expected: D128, is_max: bool) -> D128 {
             return op1;
         }
     }
-    let zero = d128_fromInt(0);
+    let zero = d128_fromInt64(0);
     if !x_nan
         && !y_nan
         && d128_compare(op1, op2) == CMP754_EQ

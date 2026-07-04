@@ -33,13 +33,13 @@ fn finite_field_roundtrip() {
 
 #[test]
 fn from_int() {
-    let z = d128_fromInt(0);
+    let z = d128_fromInt64(0);
     assert!(d128_isZER(z) && !d128_signFlag(z));
-    let p = d128_fromInt(5);
+    let p = d128_fromInt64(5);
     assert!(d128_u128(p).0 == 5 && !d128_signFlag(p) && d128_qExp(p) == 0);
-    let n = d128_fromInt(-5);
+    let n = d128_fromInt64(-5);
     assert!(d128_u128(n).0 == 5 && d128_signFlag(n) && d128_qExp(n) == 0);
-    assert!(d128_bitwiseEQ(d128_fromUInt(7), d128_fromInt(7)));
+    assert!(d128_bitwiseEQ(d128_fromUInt64(7), d128_fromInt64(7)));
 }
 
 #[test]

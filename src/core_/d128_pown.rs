@@ -33,7 +33,7 @@ pub(crate) fn d128_pown_rnd_ctxnull(
     if d128_isNAN(x) {
         // pown(x, 0) is 1 unless x is a signaling NaN.
         if n == 0 && d128_isQNAN(x) {
-            return d128_fromInt(1);
+            return d128_fromInt64(1);
         }
         return ctxNanOperand1_ctxnull(ctxnull, x);
     }
@@ -51,7 +51,7 @@ fn pownINF(x: D128, n: i64) -> D128 {
     if n < 0 {
         return d128_zero(result_sign, 0);
     }
-    d128_fromInt(1)
+    d128_fromInt64(1)
 }
 
 fn pownZER(x: D128, n: i64, ctxnull: Option<&Context>) -> D128 {
@@ -65,14 +65,14 @@ fn pownZER(x: D128, n: i64, ctxnull: Option<&Context>) -> D128 {
     if n < 0 {
         return ctxSignalDivByZero_ctxnull(ctxnull, result_sign);
     }
-    d128_fromInt(1)
+    d128_fromInt64(1)
 }
 
 // MARK: - finite non-zero magnitude
 
 fn pownFNZ(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     if n == 0 {
-        return d128_fromInt(1);
+        return d128_fromInt64(1);
     }
     if n == 1 {
         return x;
@@ -84,13 +84,13 @@ fn pownFNZ(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D128 
     let negative = d128_signFlag(x) && (n & 1) != 0;
 
     // |x| == 1: result is ±1 carrying the preferred exponent n·Q(x), clamped to [-33, 0].
-    if cmpMagFnzFnz(x, d128_fromInt(1)) == 0 {
+    if cmpMagFnzFnz(x, d128_fromInt64(1)) == 0 {
         let result_q_exp = (n * d128_qExp(x)).clamp(-33, 0);
         return d128_oneWithQExp(negative, result_q_exp);
     }
 
     // |x| == 10: an exact power of ten, carrying the preferred cohort exponent.
-    if cmpMagFnzFnz(x, d128_fromInt(10)) == 0 {
+    if cmpMagFnzFnz(x, d128_fromInt64(10)) == 0 {
         if n > 6144 {
             return finalizeOverflow_ctxnull(negative, rounding, ctxnull);
         }
@@ -111,9 +111,9 @@ fn pownFNZ(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D128 
         let estimated_result_exp = d128_sciExp(x) * abs_pow;
         if estimated_result_exp < 6100 {
             let raised = pownFNZ(x, abs_pow, rounding, ctxnull);
-            return d128_divide_rnd_ctxnull(d128_fromInt(1), raised, rounding, ctxnull);
+            return d128_divide_rnd_ctxnull(d128_fromInt64(1), raised, rounding, ctxnull);
         }
-        let reciprocal = d128_divide_rnd_ctxnull(d128_fromInt(1), x, rounding, ctxnull);
+        let reciprocal = d128_divide_rnd_ctxnull(d128_fromInt64(1), x, rounding, ctxnull);
         return pownFNZ(reciprocal, abs_pow, rounding, ctxnull);
     }
 

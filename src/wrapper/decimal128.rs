@@ -13,7 +13,7 @@ use super::{DecimalContext, IeeeClass, Rounding};
 use crate::core_::{
     CMP754_EQ, CMP754_GT, CMP754_LT, D128, D128_POS_INFINITY, D128_QNAN0, D128_SNAN0, D128_ZERO,
     d128_add_tte, d128_compare, d128_copySign, d128_divide_tte, d128_divideInteger, d128_fma_tte,
-    d128_fromInt, d128_fromUInt, d128_isEqual, d128_logB_ctxnull, d128_multiply_tte, d128_negate,
+    d128_fromInt64, d128_fromUInt64, d128_isEqual, d128_logB_ctxnull, d128_multiply_tte, d128_negate,
     d128_nextDown_ctxnull, d128_nextUp_ctxnull, d128_quantize_ctxnull, d128_remainderNear,
     d128_remainderTrunc, d128_roundToIntegralTiesToEven, d128_scaleB_ctxnull,
     d128_stripTrailingZeros, d128_subtract_tte,
@@ -120,22 +120,22 @@ impl Default for Decimal128 {
 
 impl From<i64> for Decimal128 {
     fn from(n: i64) -> Decimal128 {
-        Decimal128::from_core(d128_fromInt(n))
+        Decimal128::from_core(d128_fromInt64(n))
     }
 }
 impl From<i32> for Decimal128 {
     fn from(n: i32) -> Decimal128 {
-        Decimal128::from_core(d128_fromInt(n as i64))
+        Decimal128::from_core(d128_fromInt64(n as i64))
     }
 }
 impl From<u64> for Decimal128 {
     fn from(n: u64) -> Decimal128 {
-        Decimal128::from_core(d128_fromUInt(n))
+        Decimal128::from_core(d128_fromUInt64(n))
     }
 }
 impl From<u32> for Decimal128 {
     fn from(n: u32) -> Decimal128 {
-        Decimal128::from_core(d128_fromUInt(n as u64))
+        Decimal128::from_core(d128_fromUInt64(n as u64))
     }
 }
 

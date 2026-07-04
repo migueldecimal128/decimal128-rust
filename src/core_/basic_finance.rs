@@ -11,7 +11,7 @@ use crate::verify::demand;
 
 #[inline]
 fn fin_one() -> D128 {
-    d128_fromInt(1)
+    d128_fromInt64(1)
 }
 
 // MARK: - Simple & compound interest
@@ -28,7 +28,7 @@ pub(crate) fn d128_compoundInterest_tte(principal: D128, rate: D128, numPeriods:
 
 /// Effective annual rate: (1 + nominalRate / timesPerYear)^timesPerYear − 1.
 pub(crate) fn d128_effectiveAnnualRate_tte(nominalRate: D128, timesPerYear: i64) -> D128 {
-    let per_period = d128_divide_tte(nominalRate, d128_fromInt(timesPerYear));
+    let per_period = d128_divide_tte(nominalRate, d128_fromInt64(timesPerYear));
     d128_subtract_tte(d128_compound_tte(per_period, timesPerYear), fin_one())
 }
 
@@ -42,7 +42,7 @@ pub(crate) fn d128_mortgagePayment_tte(
     numPayments: i64,
 ) -> D128 {
     if d128_isZER(periodicRate) {
-        return d128_divide_tte(principal, d128_fromInt(numPayments));
+        return d128_divide_tte(principal, d128_fromInt64(numPayments));
     }
     let factor = d128_compound_tte(periodicRate, numPayments); // (1+r)^n
     let num = d128_multiply_tte(d128_multiply_tte(principal, periodicRate), factor);
@@ -104,7 +104,7 @@ pub(crate) fn d128_presentValueAnnuity_tte(
     numPeriods: i64,
 ) -> D128 {
     if d128_isZER(periodicRate) {
-        return d128_multiply_tte(payment, d128_fromInt(numPeriods));
+        return d128_multiply_tte(payment, d128_fromInt64(numPeriods));
     }
     let discount = d128_divide_tte(fin_one(), d128_compound_tte(periodicRate, numPeriods));
     let one_minus = d128_subtract_tte(fin_one(), discount);
@@ -118,7 +118,7 @@ pub(crate) fn d128_futureValueAnnuity_tte(
     numPeriods: i64,
 ) -> D128 {
     if d128_isZER(periodicRate) {
-        return d128_multiply_tte(payment, d128_fromInt(numPeriods));
+        return d128_multiply_tte(payment, d128_fromInt64(numPeriods));
     }
     let growth = d128_subtract_tte(d128_compound_tte(periodicRate, numPeriods), fin_one());
     d128_divide_tte(d128_multiply_tte(payment, growth), periodicRate)
@@ -183,7 +183,7 @@ pub(crate) fn d128_irr_tte(cashFlows: &[D128], guess: D128, tolerance: D128, max
             npv_val = d128_add_tte(npv_val, d128_divide_tte(cf, divisor));
             if t > 0 {
                 // derivative term: −t · CF_t / (divisor · (1+r))
-                let cf_t = d128_multiply_tte(cf, d128_fromInt(t));
+                let cf_t = d128_multiply_tte(cf, d128_fromInt64(t));
                 let denom = d128_multiply_tte(divisor, one_plus_r);
                 npv_deriv = d128_subtract_tte(npv_deriv, d128_divide_tte(cf_t, denom));
             }

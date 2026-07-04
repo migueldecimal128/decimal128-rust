@@ -35,12 +35,12 @@ pub(crate) fn d128_pow_rnd_ctxnull(
             return d128_pown_rnd_ctxnull(x, n, rounding, ctxnull);
         }
         // |y| too large for pown: only a magnitude-1 base stays finite.
-        if d128_isFNZ(x) && cmpMagFnzFnz(x, d128_fromInt(1)) == 0 {
+        if d128_isFNZ(x) && cmpMagFnzFnz(x, d128_fromInt64(1)) == 0 {
             let neg = d128_signFlag(x) && d128_isOddIntegral(y);
             return if neg {
-                d128_fromInt(-1)
+                d128_fromInt64(-1)
             } else {
-                d128_fromInt(1)
+                d128_fromInt64(1)
             };
         }
         // else fall through: a huge integer y overflows/underflows in the matrix.
@@ -52,9 +52,9 @@ pub(crate) fn d128_pow_rnd_ctxnull(
         if d128_isFNZ(x)
             && !d128_signFlag(x)
             && d128_isQNAN(y)
-            && cmpMagFnzFnz(x, d128_fromInt(1)) == 0
+            && cmpMagFnzFnz(x, d128_fromInt64(1)) == 0
         {
-            return d128_fromInt(1);
+            return d128_fromInt64(1);
         }
         return ctxNanOperand2_ctxnull(ctxnull, x, y);
     }
@@ -104,8 +104,8 @@ fn powInfFnz(y: D128) -> D128 {
 
 // pow(x, ±∞), x finite non-zero or ±∞.
 fn powFnzInf(x: D128, y: D128) -> D128 {
-    if d128_isFNZ(x) && cmpMagFnzFnz(x, d128_fromInt(1)) == 0 {
-        return d128_fromInt(1); // pow(±1, ±∞) = 1
+    if d128_isFNZ(x) && cmpMagFnzFnz(x, d128_fromInt64(1)) == 0 {
+        return d128_fromInt64(1); // pow(±1, ±∞) = 1
     }
     let x_less_than_one = d128_isFNZ(x) && d128_sciExp(x) < 0;
     let y_neg = d128_signFlag(y);
@@ -149,7 +149,7 @@ fn powPreferredQExp(x: D128, y: D128, yd: D38) -> i64 {
     if d128_sciExp(y) >= 5 {
         return if d128_signFlag(y) { Q_TINY } else { Q_MAX };
     }
-    let prod = d38_multiply(yd, d38_fromInt(q_x));
+    let prod = d38_multiply(yd, d38_fromInt32(q_x));
     let floored = d38_roundToIntegralTowardNegative(prod);
     let l = d38_toLongOrMin(floored);
     l.clamp(Q_TINY, Q_MAX)

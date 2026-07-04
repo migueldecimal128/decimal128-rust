@@ -84,14 +84,14 @@ fn rootnFNZ(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D128
             i += 1;
         }
         if n < 0 {
-            z = d128_divide_rnd_ctxnull(d128_fromInt(1), z, rounding, ctxnull);
+            z = d128_divide_rnd_ctxnull(d128_fromInt64(1), z, rounding, ctxnull);
         }
         return z;
     }
 
     // General case: |x|^(1/n), with the sign restored for odd n.
     let abs_x = d128_abs(x);
-    let n_reciprocal = d128_divide_tte(d128_fromInt(1), d128_fromInt(n));
+    let n_reciprocal = d128_divide_tte(d128_fromInt64(1), d128_fromInt64(n));
     let z = d128_pow_rnd_ctxnull(abs_x, n_reciprocal, rounding, ctxnull);
     if d128_signFlag(x) { d128_negate(z) } else { z }
 }

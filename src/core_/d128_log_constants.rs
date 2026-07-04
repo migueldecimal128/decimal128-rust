@@ -11,7 +11,7 @@ pub(crate) const D38_ONE: D38 = D38::from_raw(0, 0x1, 0); // 1
 pub(crate) const Z_THRESHOLD: D38 = D38::from_raw(-4, 0x2, 0); // 0.02
 
 /// D38 from a signed integer (exact, qExp 0).
-pub(crate) fn d38_fromInt(n: i64) -> D38 {
+pub(crate) fn d38_fromInt32(n: i64) -> D38 {
     let mag = n.unsigned_abs();
     D38::from_sign_qexp(n < 0, 0, mag as i64, 0)
 }

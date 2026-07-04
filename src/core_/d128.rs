@@ -353,7 +353,7 @@ pub(crate) fn d128_bitwiseEQ(x: D128, y: D128) -> bool {
 }
 
 #[inline(always)]
-pub(crate) fn d128_fromInt(n: i64) -> D128 {
+pub(crate) fn d128_fromInt64(n: i64) -> D128 {
     let mask = n >> 63;
     let abs = (n ^ mask).wrapping_sub(mask);
     let sign_bit = mask & (1i64 << 49);
@@ -361,6 +361,6 @@ pub(crate) fn d128_fromInt(n: i64) -> D128 {
 }
 
 #[inline(always)]
-pub(crate) fn d128_fromUInt(u: u64) -> D128 {
+pub(crate) fn d128_fromUInt64(u: u64) -> D128 {
     D128::new(u as i64, 0)
 }
