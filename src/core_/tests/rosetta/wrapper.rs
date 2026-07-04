@@ -32,7 +32,7 @@ const FAILURE_CAP: usize = 25;
 // MARK: - Run
 
 pub(super) fn run_all_wrapper() -> Outcome {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/resources");
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("resources/rosetta");
     let mut out = Outcome::default();
 
     let dectest_dir = root.join("dectest");

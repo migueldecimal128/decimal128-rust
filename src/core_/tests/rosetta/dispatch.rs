@@ -838,7 +838,7 @@ pub(super) const CORPUS_FILES: &[&str] = &[
 ];
 
 pub(super) fn run_all() -> Outcome {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/resources");
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("resources/rosetta");
     let mut out = Outcome {
         passed: 0,
         failed: 0,
