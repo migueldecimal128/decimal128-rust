@@ -10,19 +10,19 @@ use crate::primitive::U128;
 
 impl Decimal128 {
     /// Decode from a Binary-Integer-Decimal (BID) 128-bit pattern.
-    pub fn from_bid_bits(bits: u128) -> Decimal128 {
+    pub fn from_bid128(bits: u128) -> Decimal128 {
         Decimal128::from_core(d128_from_bid128(U128(bits)))
     }
     /// The value's BID 128-bit pattern.
-    pub fn bid_bits(self) -> u128 {
+    pub fn to_bid128(self) -> u128 {
         d128_to_bid128(self.core()).0
     }
     /// Decode from a Densely-Packed-Decimal (DPD) 128-bit pattern.
-    pub fn from_dpd_bits(bits: u128) -> Decimal128 {
+    pub fn from_dpd128(bits: u128) -> Decimal128 {
         Decimal128::from_core(d128_from_dpd128(U128(bits)))
     }
     /// The value's DPD 128-bit pattern.
-    pub fn dpd_bits(self) -> u128 {
+    pub fn to_dpd128(self) -> u128 {
         d128_to_dpd128(self.core()).0
     }
 }

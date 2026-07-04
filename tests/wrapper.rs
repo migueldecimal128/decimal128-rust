@@ -219,17 +219,17 @@ fn comparison_and_predicates() {
 #[test]
 fn interchange_roundtrip() {
     for &v in &[d(0), d(5), d(-5), d(1000), Decimal128::INFINITY] {
-        assert_eq!(Decimal128::from_bid_bits(v.bid_bits()), v);
-        assert_eq!(Decimal128::from_dpd_bits(v.dpd_bits()), v);
+        assert_eq!(Decimal128::from_bid128(v.to_bid128()), v);
+        assert_eq!(Decimal128::from_dpd128(v.to_dpd128()), v);
     }
     // NaN survives the round-trip (compare via bits, since NaN != NaN).
     let nan = Decimal128::NAN;
     assert_eq!(
-        Decimal128::from_bid_bits(nan.bid_bits()).bid_bits(),
-        nan.bid_bits()
+        Decimal128::from_bid128(nan.to_bid128()).to_bid128(),
+        nan.to_bid128()
     );
     // BID and DPD encode the same value with different bit patterns.
-    assert_ne!(d(5).bid_bits(), d(5).dpd_bits());
+    assert_ne!(d(5).to_bid128(), d(5).to_dpd128());
 }
 
 #[test]

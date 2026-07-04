@@ -3,7 +3,7 @@
 // access), reusing the neutral case parsers; only the dispatch + comparison
 // differ. The real proof that the wrapper transduces the validated engine.
 //
-//   - operands  -> public construction: from_bid/dpd_bits for hex, ctx.parse_or_nan
+//   - operands  -> public construction: from_bid128/from_dpd128 for hex, ctx.parse_or_nan
 //                  for dectest decimals (round + flag on parse), Decimal128::parse
 //                  elsewhere, + Q/S NaN literals.
 //   - operation -> public Decimal128 methods, flag-tracked via DecimalContext.
@@ -450,10 +450,10 @@ fn decode(s: &str, pctx: Option<&DecimalContext>) -> Option<Decimal128> {
         return Some(Decimal128::SIGNALING_NAN);
     }
     if let Some(rest) = s.strip_prefix('#') {
-        return hex_to_u128(rest).map(Decimal128::from_dpd_bits);
+        return hex_to_u128(rest).map(Decimal128::from_dpd128);
     }
     if s.starts_with('[') {
-        return bid_hex_to_u128(s).map(Decimal128::from_bid_bits);
+        return bid_hex_to_u128(s).map(Decimal128::from_bid128);
     }
     let t = strip_quotes(s);
     match pctx {
@@ -509,7 +509,7 @@ fn compare_dec(
             out.skipped += 1;
             return;
         };
-        if actual.bid_bits() == want.bid_bits() {
+        if actual.to_bid128() == want.to_bid128() {
             true
         } else if case.source == Source::Intel && (actual.is_nan() || want.is_nan()) {
             out.skipped += 1; // Intel NaN-payload convention (D128-level reconcile)
@@ -616,7 +616,7 @@ fn compare_cmp(
         DecimalComparison::Unordered
     } else if let Some(rest) = exp.strip_prefix('#') {
         match hex_to_u128(rest) {
-            Some(p) if Decimal128::from_dpd_bits(p).is_nan() => DecimalComparison::Unordered,
+            Some(p) if Decimal128::from_dpd128(p).is_nan() => DecimalComparison::Unordered,
             _ => {
                 out.skipped += 1;
                 return;
