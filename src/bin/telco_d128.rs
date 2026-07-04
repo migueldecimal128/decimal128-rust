@@ -113,7 +113,11 @@ fn main() -> io::Result<()> {
 
     println!("-- telco Rust benchmark result --");
     println!("   {} numbers read from '{}'", numbers, filein);
-    println!("   Time per number: {:7.3}us [{}]", total_us / numbers as f64, numbers);
+    println!(
+        "   Time per number: {:7.3}us [{}]",
+        total_us / numbers as f64,
+        numbers
+    );
     println!("--");
     println!("   sumT = {}", sum_t);
     println!("   sumB = {}", sum_b);

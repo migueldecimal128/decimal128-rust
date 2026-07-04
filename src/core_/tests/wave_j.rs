@@ -72,7 +72,10 @@ fn pown_exact() {
     assert!(d128_bitwiseEQ(d128_pown_tte(p("2"), 1), p("2")));
     assert!(d128_bitwiseEQ(d128_pown_tte(p("7"), 0), d128_fromInt64(1)));
     assert!(d128_bitwiseEQ(d128_pown_tte(p("3"), 3), d128_fromInt64(27)));
-    assert!(d128_bitwiseEQ(d128_pown_tte(p("-2"), 3), d128_fromInt64(-8)));
+    assert!(d128_bitwiseEQ(
+        d128_pown_tte(p("-2"), 3),
+        d128_fromInt64(-8)
+    ));
     assert!(d128_bitwiseEQ(d128_pown_tte(p("-2"), 2), d128_fromInt64(4)));
     assert!(d128_bitwiseEQ(
         d128_pown_tte(p("10"), 3),
@@ -133,9 +136,18 @@ fn pow_cases() {
 #[test]
 fn rootn_cases() {
     // Power-of-two n: repeated correctly-rounded sqrt — exact for perfect powers.
-    assert!(d128_bitwiseEQ(d128_rootn_tte(p("16"), 4), d128_fromInt64(2)));
-    assert!(d128_bitwiseEQ(d128_rootn_tte(p("256"), 8), d128_fromInt64(2)));
-    assert!(d128_bitwiseEQ(d128_rootn_tte(p("81"), 2), d128_fromInt64(9)));
+    assert!(d128_bitwiseEQ(
+        d128_rootn_tte(p("16"), 4),
+        d128_fromInt64(2)
+    ));
+    assert!(d128_bitwiseEQ(
+        d128_rootn_tte(p("256"), 8),
+        d128_fromInt64(2)
+    ));
+    assert!(d128_bitwiseEQ(
+        d128_rootn_tte(p("81"), 2),
+        d128_fromInt64(9)
+    ));
     assert!(d128_isEqual(d128_rootn_tte(p("16"), -4), p("0.5")));
     assert!(d128_isEqual(d128_rootn_tte(p("2"), -1), p("0.5")));
     // Odd n via the general path: cube root of a perfect cube, sign restored.
