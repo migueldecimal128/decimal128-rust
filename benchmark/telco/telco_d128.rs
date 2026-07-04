@@ -28,7 +28,10 @@ fn main() -> io::Result<()> {
         "{}/resources/telco/expon180.1e6b",
         env!("CARGO_MANIFEST_DIR")
     );
-    let mut fileou = String::from("telco.outrs");
+    let mut fileou = std::env::temp_dir()
+        .join("benchmark/telco/out/rust/telco.out")
+        .to_string_lossy()
+        .into_owned();
     let mut calc = true;
     let mut tax = true;
 
@@ -62,6 +65,9 @@ fn main() -> io::Result<()> {
     let inp_file = File::open(&filein)?;
     let mut reader = BufReader::new(inp_file);
 
+    if let Some(parent) = Path::new(&fileou).parent() {
+        std::fs::create_dir_all(parent)?;
+    }
     let oup_file = File::create(&fileou)?;
     let mut writer = BufWriter::new(oup_file);
 
