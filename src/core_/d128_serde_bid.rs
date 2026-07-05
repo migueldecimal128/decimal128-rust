@@ -16,6 +16,10 @@ const COEFF_MAX_LO: i64 = 0x378D_8E63_FFFF_FFFF;
 const PAYLOAD_MAX_HI: i64 = 0x0000_314D_C644_8D93;
 const PAYLOAD_MAX_LO: i64 = 0x38C1_5B09_FFFF_FFFF;
 
+// decimal64 canonical maxima, each fitting one 64-bit word.
+const COEFF64_MAX: i64 = 9_999_999_999_999_999; // 10^16 - 1
+const PAYLOAD64_MAX: i64 = 999_999_999_999_999; // 10^15 - 1
+
 pub(crate) fn bid128Encode(d: D128) -> U128 {
     let coeff: U128 = if d128_isFIN(d) {
         d128_u128(d)
@@ -119,6 +123,68 @@ pub(crate) fn d128_from_bid128(bid: U128) -> D128 {
 
 pub(crate) fn d128_to_bid128(x: D128) -> U128 {
     bid128Encode(x)
+}
+
+// Decode a D128 from a 64-bit BID-encoded decimal64 value (IEEE 754-2019
+// §3.5.2). Every decimal64 value is a strict subset of decimal128, so this decode
+// is exact and lossless — no rounding, no context, no signaling. The coefficient
+// (<= 16 digits, < 2^54) and NaN payload (<= 15 digits) each fit one word, so
+// unlike bid128Decode this is entirely single-word. Non-canonical finite
+// coefficients (> 10^16 - 1) are treated as zero; non-canonical NaN payloads
+// (>= 10^15) are canonicalized to zero.
+pub(crate) fn bid64Decode(bid64: i64) -> D128 {
+    let bias = 398;
+    let w5 = 13; // combination field width
+    let t = 50; // trailing significand width
+
+    let sign = ushr_64_64(bid64, 63) != 0;
+    let combination = ushr_64_64(bid64, t) & 0x1FFF;
+    let coeff_t = bid64 & ((1i64 << t) - 1); // lower 50 bits of T
+
+    let top2 = combination >> (w5 - 2);
+    let top4 = combination >> (w5 - 4);
+    let top5 = combination >> (w5 - 5);
+
+    let coeff_prefix: i64;
+    let q_exp: i64;
+
+    if top2 != 0b11 {
+        // Case A: biased exponent in top 10 bits, coeff prefix in low 3 bits.
+        let biased_exponent_e = combination >> 3;
+        q_exp = biased_exponent_e - bias;
+        coeff_prefix = combination & 0x07;
+    } else if top4 != 0b1111 {
+        // Case B: biased exponent in middle 10 bits, coeff prefix = 8 + low bit.
+        let biased_exponent_e = (combination >> 1) & ((1 << 10) - 1);
+        q_exp = biased_exponent_e - bias;
+        coeff_prefix = 8 + (combination & 1);
+    } else if top5 == 0b11110 {
+        return d128_infinity(sign);
+    } else {
+        verify!("", top5 == 0b11111);
+        let is_signaling = ((combination >> (w5 - 6)) & 1) != 0;
+        let payload_canon: i64 = if ucmp_int_64x64(coeff_t, PAYLOAD64_MAX) > 0 {
+            0
+        } else {
+            coeff_t
+        };
+        return d128_nan_64x64(sign, is_signaling, payload_canon, 0);
+    }
+
+    // Finite: coefficient = prefix (bits 53..50) | T; fits one word, upper word 0.
+    let coeff = (coeff_prefix << t) | coeff_t;
+
+    // Non-canonical finite coefficient (> 10^16 - 1) is treated as zero.
+    if coeff == 0 || ucmp_int_64x64(coeff, COEFF64_MAX) > 0 {
+        return d128_zero(sign, q_exp);
+    }
+    decimalFNZ_64x64(sign, q_exp, coeff, 0)
+}
+
+// Decode a D128 from a 64-bit BID-encoded decimal64 value. The scalar carries the
+// raw bits as i64, mirroring the i64 halves of the bid128 seam.
+pub(crate) fn d128_from_bid64(bid64: i64) -> D128 {
+    bid64Decode(bid64)
 }
 
 // MARK: - Intel BID test-vector hex parser

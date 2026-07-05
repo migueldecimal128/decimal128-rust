@@ -133,3 +133,162 @@ fn serde_value_via_string() {
         assert_eq!(d128_format(from_dpd, FORMAT_AUTO), s);
     }
 }
+
+// Decode tests for the decimal64 (BID) decoder d128_from_bid64. decimal64 is a
+// strict subset of decimal128, so decoding a 64-bit BID word is exact: the result
+// must equal the same value built from the Core factories. Decode-only scope.
+#[test]
+fn bid64_decode() {
+    fn check(bits: u64, expected: D128, label: &str) {
+        let decoded = d128_from_bid64(bits as i64);
+        assert!(d128_bitwiseEQ(decoded, expected), "bid64 decode [{label}]");
+    }
+
+    // Case A finite (leading digit 0..7)
+    check(
+        0x31C0_0000_0000_0001,
+        decimalFNZ_64x64(false, 0, 1, 0),
+        "one",
+    );
+    check(
+        0xB1C0_0000_0000_0001,
+        decimalFNZ_64x64(true, 0, 1, 0),
+        "negOne",
+    );
+    check(
+        0x31C0_0000_0000_0064,
+        decimalFNZ_64x64(false, 0, 100, 0),
+        "hundred_q0",
+    );
+    check(
+        0x3180_0000_0000_0064,
+        decimalFNZ_64x64(false, -2, 100, 0),
+        "oneDotZeroZero",
+    );
+    check(
+        0x31C0_0000_0000_0007,
+        decimalFNZ_64x64(false, 0, 7, 0),
+        "seven",
+    );
+
+    // Case B (leading digit 8): combination 6940 -> prefix 8, coeff = 8*2^50 + 5.
+    check(
+        (6940u64 << 50) | 5,
+        decimalFNZ_64x64(false, 0, (8i64 << 50) | 5, 0),
+        "caseB_prefix8",
+    );
+
+    // Non-canonical finite (prefix 9, coeff > 10^16-1) canonicalizes to zero.
+    check(
+        6941u64 << 50,
+        d128_zero(false, 0),
+        "caseB_prefix9_noncanonical",
+    );
+
+    check(0x31C0_0000_0000_0000, d128_zero(false, 0), "posZero_q0");
+
+    // specials
+    check(0x7800_0000_0000_0000, d128_infinity(false), "posInfinity");
+    check(0xF800_0000_0000_0000, d128_infinity(true), "negInfinity");
+    check(
+        0x7C00_0000_0000_0000,
+        d128_nan_64x64(false, false, 0, 0),
+        "posQNaN",
+    );
+    check(
+        0x7E00_0000_0000_0000,
+        d128_nan_64x64(false, true, 0, 0),
+        "posSNaN",
+    );
+    check(
+        0xFC00_0000_0000_0000,
+        d128_nan_64x64(true, false, 0, 0),
+        "negQNaN",
+    );
+
+    // NaN payloads
+    check(
+        0x7C00_0000_0000_3039,
+        d128_nan_64x64(false, false, 12345, 0),
+        "qnan_payload_12345",
+    );
+    check(
+        0x7E00_0000_0000_3039,
+        d128_nan_64x64(false, true, 12345, 0),
+        "snan_payload_12345",
+    );
+    // 15-digit max canonical payload (10^15-1); non-canonical (10^15) -> zero.
+    check(
+        0x7C00_0000_0000_0000 | 999_999_999_999_999,
+        d128_nan_64x64(false, false, 999_999_999_999_999, 0),
+        "qnan_payload_max15",
+    );
+    check(
+        0x7C00_0000_0000_0000 | 1_000_000_000_000_000,
+        d128_nan_64x64(false, false, 0, 0),
+        "qnan_payload_noncanonical",
+    );
+}
+
+// Validates d128_from_bid64 against the Intel readtest.in reference
+// bid64_to_bid128 conversion vectors (exact widening). Two NaN classes are
+// skipped: sNaN inputs (convertFormat quiets + signals INVALID -> nonzero flags)
+// and quiet-NaN payloads that libbid left-justifies (x10^18; we preserve the raw
+// payload). Raw NaN-payload decode is covered by bid64_decode above.
+#[cfg(feature = "std")]
+#[test]
+fn bid64_to_bid128_oracle() {
+    // operands whose expected result left-justifies the NaN payload (libbid bug).
+    let skip: [&str; 7] = [
+        "7c00000000000001",
+        "7c00000100000000",
+        "7c00003b9aca0000",
+        "7cf0000000000001",
+        "fc00000000000001",
+        "fc00000100000000",
+        "fcf0000000000001",
+    ];
+
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("resources/rosetta/intel/readtest.in");
+    let text = std::fs::read_to_string(&path).expect("read readtest.in");
+
+    let mut checked = 0;
+    for raw in text.lines() {
+        let line = raw.split("--").next().unwrap_or(raw);
+        let f: Vec<&str> = line.split_whitespace().collect();
+        if f.len() < 5 || f[0] != "bid64_to_bid128" {
+            continue;
+        }
+        // (1) convertFormat signaled (sNaN -> qNaN + invalid): raw decode differs.
+        if u32::from_str_radix(f[4], 16).unwrap_or(0) != 0 {
+            continue;
+        }
+        let op16 = f[2].trim_start_matches('[').trim_end_matches(']');
+        // (2) libbid NaN-payload left-justify bug: preserve raw payload instead.
+        if skip.contains(&op16) {
+            continue;
+        }
+        let res32 = f[3].trim_start_matches('[').trim_end_matches(']');
+        let bid64 = match u64::from_str_radix(op16, 16) {
+            Ok(v) => v,
+            Err(_) => continue,
+        };
+        let res = match u128::from_str_radix(res32, 16) {
+            Ok(v) => v,
+            Err(_) => continue,
+        };
+        let expected = d128_from_bid128(U128(res));
+        let decoded = d128_from_bid64(bid64 as i64);
+        assert!(
+            d128_bitwiseEQ(decoded, expected),
+            "bid64_to_bid128 mismatch: {line}"
+        );
+        checked += 1;
+    }
+    // 173 lines - 14 sNaN (flag 01) - 7 skipCases = 152 exact widening vectors.
+    assert!(
+        checked >= 150,
+        "expected ~152 bid64_to_bid128 vectors, only checked {checked}"
+    );
+}
