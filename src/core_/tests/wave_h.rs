@@ -230,6 +230,146 @@ fn bid64_decode() {
     );
 }
 
+// Decode tests for the decimal64 (DPD) decoder d128_from_dpd64. decimal64 is a
+// strict subset of decimal128, so decoding a 64-bit DPD word is exact: the result
+// must equal the same value built from the Core factories. Decode-only scope.
+#[test]
+fn dpd64_decode() {
+    fn check(bits: u64, expected: D128, label: &str) {
+        let decoded = d128_from_dpd64(bits as i64);
+        assert!(d128_bitwiseEQ(decoded, expected), "dpd64 decode [{label}]");
+    }
+
+    // Case A finite (leading digit 0..7)
+    check(
+        0x2238_0000_0000_0001,
+        decimalFNZ_64x64(false, 0, 1, 0),
+        "one",
+    );
+    check(
+        0xA238_0000_0000_0001,
+        decimalFNZ_64x64(true, 0, 1, 0),
+        "negOne",
+    );
+    check(
+        0x2238_0000_0000_0007,
+        decimalFNZ_64x64(false, 0, 7, 0),
+        "seven",
+    );
+    check(
+        0x2238_0000_0000_0400,
+        decimalFNZ_64x64(false, 0, 1000, 0),
+        "thousand",
+    );
+    check(
+        0x2230_0000_0000_0080,
+        decimalFNZ_64x64(false, -2, 100, 0),
+        "oneDotZeroZero",
+    );
+    // leading digit d0 folds in at 10^15.
+    check(
+        0x2638_0000_0000_0000,
+        decimalFNZ_64x64(false, 0, 1_000_000_000_000_000, 0),
+        "tenToThe15_leadingDigit",
+    );
+
+    // Case B (leading digit 9)
+    check(
+        0x6E38_0000_0000_0000,
+        decimalFNZ_64x64(false, 0, 9_000_000_000_000_000, 0),
+        "caseB_nineLeading",
+    );
+
+    // zeros
+    check(0x2238_0000_0000_0000, d128_zero(false, 0), "posZero_q0");
+    check(0xA238_0000_0000_0000, d128_zero(true, 0), "negZero_q0");
+
+    // specials
+    check(0x7800_0000_0000_0000, d128_infinity(false), "posInfinity");
+    check(0xF800_0000_0000_0000, d128_infinity(true), "negInfinity");
+    check(
+        0x7C00_0000_0000_0000,
+        d128_nan_64x64(false, false, 0, 0),
+        "posQNaN",
+    );
+    check(
+        0x7E00_0000_0000_0000,
+        d128_nan_64x64(false, true, 0, 0),
+        "posSNaN",
+    );
+    check(
+        0xFC00_0000_0000_0000,
+        d128_nan_64x64(true, false, 0, 0),
+        "negQNaN",
+    );
+
+    // NaN payloads (DPD declets)
+    check(
+        0x7C00_0000_0000_0005,
+        d128_nan_64x64(false, false, 5, 0),
+        "qnan_payload_5",
+    );
+    check(
+        0x7C00_0000_0000_0400,
+        d128_nan_64x64(false, false, 1000, 0),
+        "qnan_payload_1000",
+    );
+    check(
+        0x7E00_0000_0000_0005,
+        d128_nan_64x64(false, true, 5, 0),
+        "snan_payload_5",
+    );
+}
+
+// Telco corpus cross-check for d128_from_dpd64: telco.testr holds each duration
+// as a dpd64 word; telco.testb holds the SAME durations as plain big-endian
+// uint64 integers. Every record must decode to FNZ(false, 0, duration). Both the
+// 10-record smoke files and the 1e6 primary workload are checked (the latter is
+// skipped if absent). Files carry a trailing partial byte; only whole 8-byte
+// records are read.
+#[cfg(feature = "std")]
+#[test]
+fn dpd64_telco_cross_check() {
+    fn cross_check(r_path: &std::path::Path, b_path: &std::path::Path) -> usize {
+        let r_bytes = std::fs::read(r_path).expect("read testr");
+        let b_bytes = std::fs::read(b_path).expect("read testb");
+        let records = r_bytes.len() / 8;
+        assert_eq!(
+            records,
+            b_bytes.len() / 8,
+            "testr/testb record count mismatch"
+        );
+        let mut checked = 0;
+        for i in 0..records {
+            let off = i * 8;
+            let dpd = u64::from_be_bytes(r_bytes[off..off + 8].try_into().unwrap());
+            let dur = u64::from_be_bytes(b_bytes[off..off + 8].try_into().unwrap());
+            let decoded = d128_from_dpd64(dpd as i64);
+            let expected = decimalFNZ_64x64(false, 0, dur as i64, 0);
+            assert!(
+                d128_bitwiseEQ(decoded, expected),
+                "dpd64 telco mismatch at record {i}: dpd={dpd:#018x} dur={dur}"
+            );
+            checked += 1;
+        }
+        checked
+    }
+
+    let base = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("resources/telco");
+
+    // 10-record smoke files (always present).
+    let n = cross_check(&base.join("telco.testr"), &base.join("telco.testb"));
+    assert_eq!(n, 10, "expected 10 telco smoke records");
+
+    // 1e6 primary workload (skip if the big files are absent).
+    let big_r = base.join("expon180.1e6r");
+    let big_b = base.join("expon180.1e6b");
+    if big_r.exists() && big_b.exists() {
+        let m = cross_check(&big_r, &big_b);
+        assert_eq!(m, 1_000_000, "expected 1e6 telco records");
+    }
+}
+
 // Validates d128_from_bid64 against the Intel readtest.in reference
 // bid64_to_bid128 conversion vectors (exact widening). Two NaN classes are
 // skipped: sNaN inputs (convertFormat quiets + signals INVALID -> nonzero flags)

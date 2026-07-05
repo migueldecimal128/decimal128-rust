@@ -76,6 +76,74 @@ pub(crate) fn dpd128Decode(dpdHi: i64, dpdLo: i64) -> D128 {
     decimalFNZ_64x64(sign, q_exp, coeff_lo, coeff_hi)
 }
 
+// Decode a D128 from a 64-bit DPD-encoded decimal64 value (IEEE 754-2019
+// Table 3.6). Every decimal64 value is a strict subset of decimal128, so this
+// decode is exact and lossless — no rounding, no context, no signaling. The
+// combination decode is identical to dpd128Decode, only narrower (w=8, w5=13,
+// t=50, bias=398). The coefficient (<= 16 digits, < 2^54) and NaN payload
+// (<= 15 digits) each fit one word, so unlike dpd128Decode this is single-word:
+// the leading digit d0 folds into the 6th declet slot at multiplier 10^15, and
+// binFromDecletsUpTo7 decodes d0 + the 5 trailing declets in one pass. DPD
+// declets always decode <= 999, so no canonicalization check is needed.
+pub(crate) fn dpd64Decode(dpd64: i64) -> D128 {
+    let bias = 398;
+    let w = 8; // exponent continuation width
+    let w5 = 13; // combination field width
+    let t = 50; // trailing significand width (5 declets)
+
+    let sign = ushr_64_64(dpd64, 63) != 0;
+    let combination = ushr_64_64(dpd64, t) & 0x1FFF;
+    let coeff_t = dpd64 & ((1i64 << t) - 1); // low 50 bits: 5 declets
+    let exp_continuation = combination & 0xFF;
+
+    let d0: i64;
+    let q_exp: i64;
+    let mut is_nan = false;
+
+    let top2 = combination >> (w5 - 2);
+    let top4 = combination >> (w5 - 4);
+    let top5 = combination >> (w5 - 5);
+
+    if top2 != 0b11 {
+        let exp_msb = top2;
+        let biased_exponent = (exp_msb << w) | exp_continuation;
+        q_exp = biased_exponent - bias;
+        d0 = (combination >> w) & 0b111;
+    } else if top4 != 0b1111 {
+        let exp_msb = (combination >> (w5 - 4)) & 0b11;
+        let biased_exponent = (exp_msb << w) | exp_continuation;
+        q_exp = biased_exponent - bias;
+        d0 = 8 + ((combination >> w) & 0b1);
+    } else if top5 == 0b11110 {
+        return d128_infinity(sign);
+    } else {
+        verify!("", top5 == 0b11111);
+        is_nan = true;
+        d0 = 0;
+        q_exp = 0;
+    }
+
+    // Fold d0 into the 6th declet slot (multiplier 10^15): dpdDecodeDeclet(d)==d
+    // for a single digit 0..9, so binFromDecletsUpTo7 decodes d0 + the 5 trailing
+    // declets. For NaN, d0=0 and coeff_t alone is the raw payload.
+    let coeff = binFromDecletsUpTo7((d0 << 50) | coeff_t);
+
+    if is_nan {
+        let is_signaling = ((combination >> (w5 - 6)) & 1) != 0;
+        return d128_nan_64x64(sign, is_signaling, coeff, 0);
+    }
+    if coeff == 0 {
+        return d128_zero(sign, q_exp);
+    }
+    decimalFNZ_64x64(sign, q_exp, coeff, 0)
+}
+
+// Decode a D128 from a 64-bit DPD-encoded decimal64 value. The scalar carries the
+// raw bits as i64, mirroring the i64 halves of the dpd128 seam.
+pub(crate) fn d128_from_dpd64(dpd64: i64) -> D128 {
+    dpd64Decode(dpd64)
+}
+
 // MARK: - Encode
 
 pub(crate) fn dpd128Encode(d: D128) -> U128 {
