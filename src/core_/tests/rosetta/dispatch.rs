@@ -187,11 +187,11 @@ fn intel_number(op1: D128, op2: D128, expected: D128, is_max: bool) -> D128 {
     let zero = d128_fromInt64(0);
     if !x_nan
         && !y_nan
-        && d128_compare(op1, op2) == CMP754_EQ
-        && d128_compare(op1, zero) != CMP754_EQ
+        && d128_comparePartial(op1, op2) == CMP754_EQ
+        && d128_comparePartial(op1, zero) != CMP754_EQ
         && !d128_bitwiseEQ(op1, op2)
     {
-        let negative = d128_compare(op1, zero) == CMP754_LT;
+        let negative = d128_comparePartial(op1, zero) == CMP754_LT;
         let want_larger_exponent = if is_max { !negative } else { negative };
         let e1 = d128_quantumInt_ctxnull(op1, None);
         let e2 = d128_quantumInt_ctxnull(op2, None);
@@ -392,7 +392,7 @@ fn dispatch(case: &Case, ctx: &Context) -> Option<(Val, Val, bool)> {
             let x = decode_operand(&case.operands[0], case.source, ctx);
             let y = decode_operand(&case.operands[1], case.source, ctx);
             Some((
-                Val::Cmp(d128_compare_ctx(x, y, ctx)),
+                Val::Cmp(d128_comparePartial_ctx(x, y, ctx)),
                 Val::Cmp(parse_cmp(&case.result)),
                 false,
             ))
@@ -401,7 +401,7 @@ fn dispatch(case: &Case, ctx: &Context) -> Option<(Val, Val, bool)> {
             let x = decode_operand(&case.operands[0], case.source, ctx);
             let y = decode_operand(&case.operands[1], case.source, ctx);
             Some((
-                Val::Cmp(d128_compareSignaling_ctx(x, y, ctx)),
+                Val::Cmp(d128_comparePartialSignaling_ctx(x, y, ctx)),
                 Val::Cmp(parse_cmp(&case.result)),
                 false,
             ))

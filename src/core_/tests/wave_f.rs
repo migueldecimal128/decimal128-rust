@@ -101,14 +101,14 @@ fn multiply_inexact_flag() {
 
 #[test]
 fn compare_ordering() {
-    assert!(d128_compare(fnz(false, -1, 15), fnz(false, -1, 25)) == CMP754_LT);
-    assert!(d128_compare(fnz(false, -1, 25), fnz(false, -1, 15)) == CMP754_GT);
-    assert!(d128_compare(fnz(false, -1, 15), fnz(false, -1, 15)) == CMP754_EQ);
+    assert!(d128_comparePartial(fnz(false, -1, 15), fnz(false, -1, 25)) == CMP754_LT);
+    assert!(d128_comparePartial(fnz(false, -1, 25), fnz(false, -1, 15)) == CMP754_GT);
+    assert!(d128_comparePartial(fnz(false, -1, 15), fnz(false, -1, 15)) == CMP754_EQ);
     // same value, different qExp: 1.0 (10e-1) == 1 (1e0)
-    assert!(d128_compare(fnz(false, -1, 10), fnz(false, 0, 1)) == CMP754_EQ);
+    assert!(d128_comparePartial(fnz(false, -1, 10), fnz(false, 0, 1)) == CMP754_EQ);
     // negatives order opposite to magnitude.
-    assert!(d128_compare(fnz(true, 0, 5), fnz(true, 0, 3)) == CMP754_LT);
-    assert!(d128_compare(fnz(true, 0, 5), fnz(false, 0, 3)) == CMP754_LT);
+    assert!(d128_comparePartial(fnz(true, 0, 5), fnz(true, 0, 3)) == CMP754_LT);
+    assert!(d128_comparePartial(fnz(true, 0, 5), fnz(false, 0, 3)) == CMP754_LT);
     // predicates.
     assert!(d128_isLess(fnz(false, 0, 1), fnz(false, 0, 2)));
     assert!(d128_isGreaterEqual(fnz(false, 0, 2), fnz(false, 0, 2)));
@@ -118,9 +118,9 @@ fn compare_ordering() {
 fn compare_zero_and_signed_zero() {
     let pz = d128_zero(false, 0);
     let nz = d128_zero(true, 0);
-    assert!(d128_compare(pz, nz) == CMP754_EQ); // +0 == -0
-    assert!(d128_compare(pz, fnz(false, 0, 1)) == CMP754_LT);
-    assert!(d128_compare(fnz(true, 0, 1), pz) == CMP754_LT);
+    assert!(d128_comparePartial(pz, nz) == CMP754_EQ); // +0 == -0
+    assert!(d128_comparePartial(pz, fnz(false, 0, 1)) == CMP754_LT);
+    assert!(d128_comparePartial(fnz(true, 0, 1), pz) == CMP754_LT);
 }
 
 #[test]
@@ -130,7 +130,7 @@ fn nan_propagation_and_compare() {
     assert!(d128_isNAN(d128_multiply_tte(fnz(false, 0, 5), D128_QNAN0)));
     assert!(d128_isNAN(d128_subtract_tte(D128_QNAN0, D128_QNAN0)));
     // compare with NaN -> unordered.
-    assert!(d128_compare(D128_QNAN0, fnz(false, 0, 5)) == CMP754_UNORDERED);
+    assert!(d128_comparePartial(D128_QNAN0, fnz(false, 0, 5)) == CMP754_UNORDERED);
     assert!(d128_isUnordered(fnz(false, 0, 5), D128_QNAN0));
     assert!(!d128_isLess(D128_QNAN0, fnz(false, 0, 5)));
 }
@@ -159,6 +159,6 @@ fn infinity_arithmetic() {
     let neg_inf = d128_multiply_tte(D128_NEG_INFINITY, fnz(false, 0, 2));
     assert!(d128_isINF(neg_inf) && d128_signFlag(neg_inf));
     // compare: -inf < finite < +inf.
-    assert!(d128_compare(D128_NEG_INFINITY, d128_zero(false, 0)) == CMP754_LT);
-    assert!(d128_compare(D128_POS_INFINITY, D128_NEG_INFINITY) == CMP754_GT);
+    assert!(d128_comparePartial(D128_NEG_INFINITY, d128_zero(false, 0)) == CMP754_LT);
+    assert!(d128_comparePartial(D128_POS_INFINITY, D128_NEG_INFINITY) == CMP754_GT);
 }

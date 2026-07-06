@@ -5,9 +5,9 @@
 
 use super::{Decimal128, DecimalComparison, DecimalContext};
 use crate::core_::{
-    compareTotalOrder, compareTotalOrderMag, d128_compare, d128_compare_ctx,
-    d128_compareSignaling_ctx, d128_isEqual, d128_isLess, d128_isLessEqual, d128_isTotallyOrdered,
-    d128_isTotallyOrderedMag, d128_isUnordered,
+    compareTotalOrder, compareTotalOrderMag, d128_comparePartial, d128_comparePartial_ctx,
+    d128_comparePartialSignaling_ctx, d128_isEqual, d128_isLess, d128_isLessEqual,
+    d128_isTotallyOrdered, d128_isTotallyOrderedMag, d128_isUnordered,
 };
 
 /// A total-order signum (−1/0/+1) → comparison (never `Unordered`).
@@ -24,7 +24,7 @@ fn signum_to_comparison(signum: i64) -> DecimalComparison {
 impl Decimal128 {
     /// Quiet three-way compare (a signaling NaN signals to a process sink).
     pub fn compared(self, other: Decimal128) -> DecimalComparison {
-        DecimalComparison::from_code(d128_compare(self.core(), other.core()))
+        DecimalComparison::from_code(d128_comparePartial(self.core(), other.core()))
     }
 
     /// IEEE §5.10 total ordering (never `Unordered`).
@@ -70,13 +70,17 @@ impl DecimalContext {
     /// (`invalidOperation` on a signaling-NaN operand) into this context. NaN
     /// operands yield `Unordered`.
     pub fn compare(&self, a: Decimal128, b: Decimal128) -> DecimalComparison {
-        DecimalComparison::from_code(d128_compare_ctx(a.core(), b.core(), self.core()))
+        DecimalComparison::from_code(d128_comparePartial_ctx(a.core(), b.core(), self.core()))
     }
 
     /// The signaling IEEE 754 comparison of `a` to `b`: *any* NaN operand (quiet
     /// or signaling) raises `invalidOperation` into this context. Returns
     /// `Unordered` for NaN.
     pub fn compare_signaling(&self, a: Decimal128, b: Decimal128) -> DecimalComparison {
-        DecimalComparison::from_code(d128_compareSignaling_ctx(a.core(), b.core(), self.core()))
+        DecimalComparison::from_code(d128_comparePartialSignaling_ctx(
+            a.core(),
+            b.core(),
+            self.core(),
+        ))
     }
 }

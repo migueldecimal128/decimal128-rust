@@ -7,7 +7,7 @@ use crate::primitive::*;
 
 // MARK: - Tri-state cores
 
-fn compareQuiet754(x: D128, y: D128) -> Comparison754 {
+fn comparePartialQuiet754(x: D128, y: D128) -> Comparison754 {
     if bothFinite(x, y) {
         return compareFinFin(x, y);
     }
@@ -17,7 +17,7 @@ fn compareQuiet754(x: D128, y: D128) -> Comparison754 {
     compareNonFinite(x, y)
 }
 
-fn compareSignaling754(x: D128, y: D128) -> Comparison754 {
+fn comparePartialSignaling754(x: D128, y: D128) -> Comparison754 {
     if bothFinite(x, y) {
         return compareFinFin(x, y);
     }
@@ -30,12 +30,12 @@ fn compareSignaling754(x: D128, y: D128) -> Comparison754 {
 
 // MARK: - Int boundary
 
-pub(crate) fn d128_compare(x: D128, y: D128) -> i64 {
-    compareQuiet754(x, y).rawValue()
+pub(crate) fn d128_comparePartial(x: D128, y: D128) -> i64 {
+    comparePartialQuiet754(x, y).rawValue()
 }
 
-pub(crate) fn d128_compareSignaling(x: D128, y: D128) -> i64 {
-    compareSignaling754(x, y).rawValue()
+pub(crate) fn d128_comparePartialSignaling(x: D128, y: D128) -> i64 {
+    comparePartialSignaling754(x, y).rawValue()
 }
 
 // MARK: - Magnitude compare (FNZ vs FNZ)
@@ -178,75 +178,75 @@ fn compareNonFinite(x: D128, y: D128) -> Comparison754 {
 // MARK: - Quiet Boolean predicates (11)
 
 pub(crate) fn d128_isEqual(x: D128, y: D128) -> bool {
-    compareQuiet754(x, y) == Comparison754::EQ
+    comparePartialQuiet754(x, y) == Comparison754::EQ
 }
 pub(crate) fn d128_isNotEqual(x: D128, y: D128) -> bool {
-    compareQuiet754(x, y) != Comparison754::EQ
+    comparePartialQuiet754(x, y) != Comparison754::EQ
 }
 pub(crate) fn d128_isLess(x: D128, y: D128) -> bool {
-    compareQuiet754(x, y) == Comparison754::LT
+    comparePartialQuiet754(x, y) == Comparison754::LT
 }
 pub(crate) fn d128_isLessEqual(x: D128, y: D128) -> bool {
-    let r = compareQuiet754(x, y);
+    let r = comparePartialQuiet754(x, y);
     r == Comparison754::LT || r == Comparison754::EQ
 }
 pub(crate) fn d128_isGreater(x: D128, y: D128) -> bool {
-    compareQuiet754(x, y) == Comparison754::GT
+    comparePartialQuiet754(x, y) == Comparison754::GT
 }
 pub(crate) fn d128_isGreaterEqual(x: D128, y: D128) -> bool {
-    let r = compareQuiet754(x, y);
+    let r = comparePartialQuiet754(x, y);
     r == Comparison754::GT || r == Comparison754::EQ
 }
 pub(crate) fn d128_isUnordered(x: D128, y: D128) -> bool {
-    compareQuiet754(x, y) == Comparison754::UNORDERED
+    comparePartialQuiet754(x, y) == Comparison754::UNORDERED
 }
 pub(crate) fn d128_isOrdered(x: D128, y: D128) -> bool {
-    compareQuiet754(x, y) != Comparison754::UNORDERED
+    comparePartialQuiet754(x, y) != Comparison754::UNORDERED
 }
 pub(crate) fn d128_isNotGreater(x: D128, y: D128) -> bool {
-    compareQuiet754(x, y) != Comparison754::GT
+    comparePartialQuiet754(x, y) != Comparison754::GT
 }
 pub(crate) fn d128_isNotLess(x: D128, y: D128) -> bool {
-    compareQuiet754(x, y) != Comparison754::LT
+    comparePartialQuiet754(x, y) != Comparison754::LT
 }
 pub(crate) fn d128_isGreaterUnordered(x: D128, y: D128) -> bool {
-    let r = compareQuiet754(x, y);
+    let r = comparePartialQuiet754(x, y);
     r == Comparison754::GT || r == Comparison754::UNORDERED
 }
 pub(crate) fn d128_isLessUnordered(x: D128, y: D128) -> bool {
-    let r = compareQuiet754(x, y);
+    let r = comparePartialQuiet754(x, y);
     r == Comparison754::LT || r == Comparison754::UNORDERED
 }
 
 // MARK: - Signaling Boolean predicates (11) — same values under the quiet path
 
 pub(crate) fn d128_isEqualSignaling(x: D128, y: D128) -> bool {
-    compareSignaling754(x, y) == Comparison754::EQ
+    comparePartialSignaling754(x, y) == Comparison754::EQ
 }
 pub(crate) fn d128_isLessSignaling(x: D128, y: D128) -> bool {
-    compareSignaling754(x, y) == Comparison754::LT
+    comparePartialSignaling754(x, y) == Comparison754::LT
 }
 pub(crate) fn d128_isLessEqualSignaling(x: D128, y: D128) -> bool {
-    let r = compareSignaling754(x, y);
+    let r = comparePartialSignaling754(x, y);
     r == Comparison754::LT || r == Comparison754::EQ
 }
 pub(crate) fn d128_isGreaterSignaling(x: D128, y: D128) -> bool {
-    compareSignaling754(x, y) == Comparison754::GT
+    comparePartialSignaling754(x, y) == Comparison754::GT
 }
 pub(crate) fn d128_isGreaterEqualSignaling(x: D128, y: D128) -> bool {
-    let r = compareSignaling754(x, y);
+    let r = comparePartialSignaling754(x, y);
     r == Comparison754::GT || r == Comparison754::EQ
 }
 pub(crate) fn d128_isNotGreaterSignaling(x: D128, y: D128) -> bool {
-    compareSignaling754(x, y) != Comparison754::GT
+    comparePartialSignaling754(x, y) != Comparison754::GT
 }
 pub(crate) fn d128_isNotLessSignaling(x: D128, y: D128) -> bool {
-    compareSignaling754(x, y) != Comparison754::LT
+    comparePartialSignaling754(x, y) != Comparison754::LT
 }
 
 // MARK: - Context-aware tri-state cores
 
-fn compareQuiet754_ctx(x: D128, y: D128, ctx: &Context) -> Comparison754 {
+fn comparePartialQuiet754_ctx(x: D128, y: D128, ctx: &Context) -> Comparison754 {
     if bothFinite(x, y) {
         return compareFinFin(x, y);
     }
@@ -259,7 +259,7 @@ fn compareQuiet754_ctx(x: D128, y: D128, ctx: &Context) -> Comparison754 {
     compareNonFinite(x, y)
 }
 
-fn compareSignaling754_ctx(x: D128, y: D128, ctx: &Context) -> Comparison754 {
+fn comparePartialSignaling754_ctx(x: D128, y: D128, ctx: &Context) -> Comparison754 {
     if bothFinite(x, y) {
         return compareFinFin(x, y);
     }
@@ -275,85 +275,85 @@ fn compareSignaling754_ctx(x: D128, y: D128, ctx: &Context) -> Comparison754 {
     compareNonFinite(x, y)
 }
 
-pub(crate) fn d128_compare_ctx(x: D128, y: D128, ctx: &Context) -> i64 {
-    compareQuiet754_ctx(x, y, ctx).rawValue()
+pub(crate) fn d128_comparePartial_ctx(x: D128, y: D128, ctx: &Context) -> i64 {
+    comparePartialQuiet754_ctx(x, y, ctx).rawValue()
 }
-pub(crate) fn d128_compareSignaling_ctx(x: D128, y: D128, ctx: &Context) -> i64 {
-    compareSignaling754_ctx(x, y, ctx).rawValue()
+pub(crate) fn d128_comparePartialSignaling_ctx(x: D128, y: D128, ctx: &Context) -> i64 {
+    comparePartialSignaling754_ctx(x, y, ctx).rawValue()
 }
 
 // MARK: - Quiet/Signaling Boolean predicates (ctx)
 
 pub(crate) fn d128_isEqual_ctx(x: D128, y: D128, ctx: &Context) -> bool {
-    compareQuiet754_ctx(x, y, ctx) == Comparison754::EQ
+    comparePartialQuiet754_ctx(x, y, ctx) == Comparison754::EQ
 }
 pub(crate) fn d128_isLess_ctx(x: D128, y: D128, ctx: &Context) -> bool {
-    compareQuiet754_ctx(x, y, ctx) == Comparison754::LT
+    comparePartialQuiet754_ctx(x, y, ctx) == Comparison754::LT
 }
 pub(crate) fn d128_isLessEqual_ctx(x: D128, y: D128, ctx: &Context) -> bool {
-    let r = compareQuiet754_ctx(x, y, ctx);
+    let r = comparePartialQuiet754_ctx(x, y, ctx);
     r == Comparison754::LT || r == Comparison754::EQ
 }
 pub(crate) fn d128_isGreater_ctx(x: D128, y: D128, ctx: &Context) -> bool {
-    compareQuiet754_ctx(x, y, ctx) == Comparison754::GT
+    comparePartialQuiet754_ctx(x, y, ctx) == Comparison754::GT
 }
 pub(crate) fn d128_isGreaterEqual_ctx(x: D128, y: D128, ctx: &Context) -> bool {
-    let r = compareQuiet754_ctx(x, y, ctx);
+    let r = comparePartialQuiet754_ctx(x, y, ctx);
     r == Comparison754::GT || r == Comparison754::EQ
 }
 pub(crate) fn d128_isUnordered_ctx(x: D128, y: D128, ctx: &Context) -> bool {
-    compareQuiet754_ctx(x, y, ctx) == Comparison754::UNORDERED
+    comparePartialQuiet754_ctx(x, y, ctx) == Comparison754::UNORDERED
 }
 pub(crate) fn d128_isEqualSignaling_ctx(x: D128, y: D128, ctx: &Context) -> bool {
-    compareSignaling754_ctx(x, y, ctx) == Comparison754::EQ
+    comparePartialSignaling754_ctx(x, y, ctx) == Comparison754::EQ
 }
 pub(crate) fn d128_isLessSignaling_ctx(x: D128, y: D128, ctx: &Context) -> bool {
-    compareSignaling754_ctx(x, y, ctx) == Comparison754::LT
+    comparePartialSignaling754_ctx(x, y, ctx) == Comparison754::LT
 }
 pub(crate) fn d128_isGreaterSignaling_ctx(x: D128, y: D128, ctx: &Context) -> bool {
-    compareSignaling754_ctx(x, y, ctx) == Comparison754::GT
+    comparePartialSignaling754_ctx(x, y, ctx) == Comparison754::GT
 }
 
 // Remaining 22+22 predicate fill-in (the Intel corpus exercises the full set).
 pub(crate) fn d128_isNotEqual_ctx(x: D128, y: D128, ctx: &Context) -> bool {
-    compareQuiet754_ctx(x, y, ctx) != Comparison754::EQ
+    comparePartialQuiet754_ctx(x, y, ctx) != Comparison754::EQ
 }
 pub(crate) fn d128_isNotGreater_ctx(x: D128, y: D128, ctx: &Context) -> bool {
-    compareQuiet754_ctx(x, y, ctx) != Comparison754::GT
+    comparePartialQuiet754_ctx(x, y, ctx) != Comparison754::GT
 }
 pub(crate) fn d128_isNotLess_ctx(x: D128, y: D128, ctx: &Context) -> bool {
-    compareQuiet754_ctx(x, y, ctx) != Comparison754::LT
+    comparePartialQuiet754_ctx(x, y, ctx) != Comparison754::LT
 }
 pub(crate) fn d128_isOrdered_ctx(x: D128, y: D128, ctx: &Context) -> bool {
-    compareQuiet754_ctx(x, y, ctx) != Comparison754::UNORDERED
+    comparePartialQuiet754_ctx(x, y, ctx) != Comparison754::UNORDERED
 }
 pub(crate) fn d128_isGreaterUnordered_ctx(x: D128, y: D128, ctx: &Context) -> bool {
-    let r = compareQuiet754_ctx(x, y, ctx);
+    let r = comparePartialQuiet754_ctx(x, y, ctx);
     r == Comparison754::GT || r == Comparison754::UNORDERED
 }
 pub(crate) fn d128_isLessUnordered_ctx(x: D128, y: D128, ctx: &Context) -> bool {
-    let r = compareQuiet754_ctx(x, y, ctx);
+    let r = comparePartialQuiet754_ctx(x, y, ctx);
     r == Comparison754::LT || r == Comparison754::UNORDERED
 }
 pub(crate) fn d128_isLessEqualSignaling_ctx(x: D128, y: D128, ctx: &Context) -> bool {
-    let r = compareSignaling754_ctx(x, y, ctx);
+    let r = comparePartialSignaling754_ctx(x, y, ctx);
     r == Comparison754::LT || r == Comparison754::EQ
 }
 pub(crate) fn d128_isGreaterEqualSignaling_ctx(x: D128, y: D128, ctx: &Context) -> bool {
-    let r = compareSignaling754_ctx(x, y, ctx);
+    let r = comparePartialSignaling754_ctx(x, y, ctx);
     r == Comparison754::GT || r == Comparison754::EQ
 }
 pub(crate) fn d128_isGreaterUnorderedSignaling_ctx(x: D128, y: D128, ctx: &Context) -> bool {
-    let r = compareSignaling754_ctx(x, y, ctx);
+    let r = comparePartialSignaling754_ctx(x, y, ctx);
     r == Comparison754::GT || r == Comparison754::UNORDERED
 }
 pub(crate) fn d128_isLessUnorderedSignaling_ctx(x: D128, y: D128, ctx: &Context) -> bool {
-    let r = compareSignaling754_ctx(x, y, ctx);
+    let r = comparePartialSignaling754_ctx(x, y, ctx);
     r == Comparison754::LT || r == Comparison754::UNORDERED
 }
 pub(crate) fn d128_isNotGreaterSignaling_ctx(x: D128, y: D128, ctx: &Context) -> bool {
-    compareSignaling754_ctx(x, y, ctx) != Comparison754::GT
+    comparePartialSignaling754_ctx(x, y, ctx) != Comparison754::GT
 }
 pub(crate) fn d128_isNotLessSignaling_ctx(x: D128, y: D128, ctx: &Context) -> bool {
-    compareSignaling754_ctx(x, y, ctx) != Comparison754::LT
+    comparePartialSignaling754_ctx(x, y, ctx) != Comparison754::LT
 }
