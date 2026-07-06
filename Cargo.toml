@@ -33,6 +33,9 @@ name = "compare"
 harness = false
 
 # telco benchmark (moved off src/bin/ auto-discovery to the benchmark/ layout).
+# Inherently std (file I/O + Display formatting), so it is skipped under
+# --no-default-features rather than failing to compile.
 [[bin]]
 name = "telco_d128"
 path = "benchmark/telco/telco_d128.rs"
+required-features = ["std"]
