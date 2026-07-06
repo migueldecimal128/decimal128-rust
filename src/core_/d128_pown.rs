@@ -120,29 +120,52 @@ fn pownFNZ(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D128 
     pownFNZ_powGE3(x, n, rounding, ctxnull)
 }
 
+// Quantum-exponent guard band on the running D38 ladder value. D38 is a bare
+// finite carrier — it has no infinity, and it traps if the quantum exponent
+// leaves i64 — so the ladder guards qExp instead of relying on saturation. A
+// D38 coefficient is at most 38 digits, so a value with qExp > OVER has
+// magnitude ≥ 10^6200 and one with qExp < UNDER has magnitude < 10^-6213 — both
+// unrepresentable in every decimal128 cohort — hence clamping here never drops a
+// representable result. The ladder magnitude is monotonic (grows for |x|>1,
+// shrinks for |x|<1), so the first band crossing is terminal → the
+// correctly-signed overflow / underflow.
+const POWN_QEXP_OVER: i64 = 6200;
+const POWN_QEXP_UNDER: i64 = -6250;
+
 fn pownFNZ_powGE3(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     verify!("", n >= 3);
     let result_sign = d128_signFlag(x) && (n & 1) != 0;
-    let estimated_result_exp = d128_sciExp(x) * n;
-    if estimated_result_exp > 6200 {
-        return finalizeOverflow_ctxnull(result_sign, rounding, ctxnull);
-    }
-    if estimated_result_exp < -6250 {
-        return finalizeUnderflowFullySwamped(result_sign, rounding, ctxnull);
-    }
-    // Left-to-right binary exponentiation; the result sign falls out of the
+    // Left-to-right binary exponentiation in the 38-digit D38 domain (4 guard
+    // digits over decimal128), lowered to the result with a single final round —
+    // the round-once discipline of `pow`. Each square/multiply rounds only to 38
+    // digits (round-half-even), so the ladder no longer accumulates a decimal128
+    // rounding at every step, and the caller's rounding mode is applied exactly
+    // once (no directed-mode double rounding). The sign falls out of the
     // multiplies, so no separate sign bookkeeping in the loop.
-    let m = x;
+    let m = D38::from_sign_qexp(d128_signFlag(x), d128_qExp(x), x.ubdLo64, d128_hi49(x));
     let mut z = m;
     let mut bit = 1i64 << (62 - n.leading_zeros() as i64);
     while bit != 0 {
-        z = d128_square_rnd_ctxnull(z, rounding, ctxnull);
+        z = d38_square(z);
         if (n & bit) != 0 {
-            z = d128_multiply_rnd_ctxnull(z, m, rounding, ctxnull);
+            z = d38_multiply(z, m);
+        }
+        if d38_qExp(z) > POWN_QEXP_OVER {
+            return finalizeOverflow_ctxnull(result_sign, rounding, ctxnull);
+        }
+        if d38_qExp(z) < POWN_QEXP_UNDER {
+            return finalizeUnderflowFullySwamped(result_sign, rounding, ctxnull);
         }
         bit >>= 1;
     }
-    z
+    finalize_128_ctxnull(
+        d38_signFlag(z),
+        d38_qExp(z),
+        d38_u128(z),
+        RESIDUE_EXACT,
+        rounding,
+        ctxnull,
+    )
 }
 
 // MARK: - exact builders
