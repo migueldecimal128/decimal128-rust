@@ -345,7 +345,14 @@ fn dpd64_telco_cross_check() {
             let dpd = u64::from_be_bytes(r_bytes[off..off + 8].try_into().unwrap());
             let dur = u64::from_be_bytes(b_bytes[off..off + 8].try_into().unwrap());
             let decoded = d128_from_dpd64(dpd as i64);
-            let expected = decimalFNZ_64x64(false, 0, dur as i64, 0);
+            // The 1e6 telco workload contains zero durations; decimalFNZ_64x64 is
+            // finite-NON-zero (its verify build panics on a zero coefficient), so
+            // build the zero encoding via d128_zero instead.
+            let expected = if dur == 0 {
+                d128_zero(false, 0)
+            } else {
+                decimalFNZ_64x64(false, 0, dur as i64, 0)
+            };
             assert!(
                 d128_bitwiseEQ(decoded, expected),
                 "dpd64 telco mismatch at record {i}: dpd={dpd:#018x} dur={dur}"
