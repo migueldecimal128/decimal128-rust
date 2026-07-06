@@ -93,18 +93,18 @@ fn main() -> io::Result<()> {
                 // Truncate basic tax to 2 decimal places (round toward zero)
                 let b = p * basetax;
                 let b = ctx_toward_zero.quantized_to(b, quantum_hundredth);
-                sum_b = sum_b + b;
-                t = t + b;
+                sum_b += b;
+                t += b;
 
                 if calltype != 0 {
                     // Truncate distance tax to 2 decimal places (round toward zero)
                     let d = p * disttax;
                     let d = ctx_toward_zero.quantized_to(d, quantum_hundredth);
-                    sum_d = sum_d + d;
-                    t = t + d;
+                    sum_d += d;
+                    t += d;
                 }
             }
-            sum_t = sum_t + t;
+            sum_t += t;
             t.to_string()
         } else {
             String::from("0.77")
