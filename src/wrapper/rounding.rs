@@ -23,9 +23,9 @@ use crate::core_::{
 pub enum Rounding {
     /// Round to nearest, ties to even — the default (matches `f64`).
     #[default]
-    ToNearestOrEven = 0,
+    TiesToEven = 0,
     /// Round to nearest, ties away from zero.
-    ToNearestOrAwayFromZero = 1,
+    TiesToAway = 1,
     /// Round toward zero (truncate).
     TowardZero = 2,
     /// Round toward +∞ (ceiling).
@@ -42,11 +42,11 @@ impl Rounding {
 
     pub(crate) fn from_core(round: Round) -> Rounding {
         match round.code {
-            1 => Rounding::ToNearestOrAwayFromZero,
+            1 => Rounding::TiesToAway,
             2 => Rounding::TowardZero,
             3 => Rounding::TowardPositive,
             4 => Rounding::TowardNegative,
-            _ => Rounding::ToNearestOrEven,
+            _ => Rounding::TiesToEven,
         }
     }
 }
@@ -91,8 +91,8 @@ impl Rounding {
     /// Quiet — raises no flags.
     pub fn round_to_integral(self, x: Decimal128) -> Decimal128 {
         let r = match self {
-            Rounding::ToNearestOrEven => d128_roundToIntegralTiesToEven(x.core()),
-            Rounding::ToNearestOrAwayFromZero => d128_roundToIntegralTiesToAway(x.core()),
+            Rounding::TiesToEven => d128_roundToIntegralTiesToEven(x.core()),
+            Rounding::TiesToAway => d128_roundToIntegralTiesToAway(x.core()),
             Rounding::TowardZero => d128_roundToIntegralTowardZero(x.core()),
             Rounding::TowardPositive => d128_roundToIntegralTowardPositive(x.core()),
             Rounding::TowardNegative => d128_roundToIntegralTowardNegative(x.core()),
@@ -105,8 +105,8 @@ impl Rounding {
     /// sentinel.
     pub fn to_int64(self, x: Decimal128) -> i64 {
         match self {
-            Rounding::ToNearestOrEven => d128_toInt64TiesToEven_ctxnull(x.core(), None),
-            Rounding::ToNearestOrAwayFromZero => d128_toInt64TiesToAway_ctxnull(x.core(), None),
+            Rounding::TiesToEven => d128_toInt64TiesToEven_ctxnull(x.core(), None),
+            Rounding::TiesToAway => d128_toInt64TiesToAway_ctxnull(x.core(), None),
             Rounding::TowardZero => d128_toInt64TowardZero_ctxnull(x.core(), None),
             Rounding::TowardPositive => d128_toInt64TowardPositive_ctxnull(x.core(), None),
             Rounding::TowardNegative => d128_toInt64TowardNegative_ctxnull(x.core(), None),
@@ -119,12 +119,8 @@ impl Rounding {
     /// [`DecimalContext::to_int64_signaling_inexact`] to capture it.
     pub fn to_int64_signaling_inexact(self, x: Decimal128) -> i64 {
         match self {
-            Rounding::ToNearestOrEven => {
-                d128_toInt64TiesToEvenSignalInexact_ctxnull(x.core(), None)
-            }
-            Rounding::ToNearestOrAwayFromZero => {
-                d128_toInt64TiesToAwaySignalInexact_ctxnull(x.core(), None)
-            }
+            Rounding::TiesToEven => d128_toInt64TiesToEvenSignalInexact_ctxnull(x.core(), None),
+            Rounding::TiesToAway => d128_toInt64TiesToAwaySignalInexact_ctxnull(x.core(), None),
             Rounding::TowardZero => d128_toInt64TowardZeroSignalInexact_ctxnull(x.core(), None),
             Rounding::TowardPositive => {
                 d128_toInt64TowardPositiveSignalInexact_ctxnull(x.core(), None)

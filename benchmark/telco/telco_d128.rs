@@ -18,7 +18,7 @@ fn main() -> io::Result<()> {
     let disttax = Decimal128::parse("0.0341").unwrap();
     let quantum_hundredth = Decimal128::parse("0.01").unwrap();
 
-    let ctx_half_even = DecimalContext::with_rounding(Rounding::ToNearestOrEven);
+    let ctx_half_even = DecimalContext::with_rounding(Rounding::TiesToEven);
     let ctx_toward_zero = DecimalContext::with_rounding(Rounding::TowardZero);
 
     // Default input: the 1e6 primary workload from the decimal128-resources

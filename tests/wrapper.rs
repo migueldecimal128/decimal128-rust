@@ -159,7 +159,7 @@ fn quantum_and_conversion() {
     // Bare to_int64 truncates toward zero; directed forms live on Rounding.
     assert_eq!(d(7).to_int64(), 7);
     let one_point_five = d(15).scaled_by_power_of_10(-1);
-    assert_eq!(Rounding::ToNearestOrEven.to_int64(one_point_five), 2);
+    assert_eq!(Rounding::TiesToEven.to_int64(one_point_five), 2);
     assert_eq!(Rounding::TowardZero.to_int64(one_point_five), 1);
 
     // The context's signaling-inexact form raises inexact (rounds by ctx).
@@ -410,7 +410,7 @@ fn sign_construction() {
 
 #[test]
 fn rounding_default_and_eq() {
-    assert_eq!(Rounding::default(), Rounding::ToNearestOrEven);
+    assert_eq!(Rounding::default(), Rounding::TiesToEven);
     assert_ne!(Rounding::TowardZero, Rounding::TowardPositive);
 }
 
@@ -457,7 +457,7 @@ fn flags_bitset() {
 #[test]
 fn context_rounding_and_flags() {
     let mut ctx = DecimalContext::new();
-    assert_eq!(ctx.rounding(), Rounding::ToNearestOrEven);
+    assert_eq!(ctx.rounding(), Rounding::TiesToEven);
     assert!(ctx.raised_flags().is_empty());
 
     ctx.set_rounding(Rounding::TowardZero);

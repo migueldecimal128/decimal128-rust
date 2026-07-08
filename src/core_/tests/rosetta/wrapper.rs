@@ -165,10 +165,10 @@ fn plan(case: &Case, ctx: &DecimalContext) -> Plan {
             ctx.round_to_integral(x)
         }),
         "round_integral_nearest_even" => un(case, pc, false, DecimalStyle::Automatic, |x| {
-            Rounding::ToNearestOrEven.round_to_integral(x)
+            Rounding::TiesToEven.round_to_integral(x)
         }),
         "round_integral_nearest_away" => un(case, pc, false, DecimalStyle::Automatic, |x| {
-            Rounding::ToNearestOrAwayFromZero.round_to_integral(x)
+            Rounding::TiesToAway.round_to_integral(x)
         }),
         "round_integral_zero" => un(case, pc, false, DecimalStyle::Automatic, |x| {
             Rounding::TowardZero.round_to_integral(x)
@@ -399,8 +399,8 @@ fn predicate_bool(c: DecimalComparison, op: &str) -> bool {
 /// name (§11.2.3), or `None` for any other op.
 fn to_int64_direction(op: &str) -> Option<Rounding> {
     match op {
-        "to_int64_rnint" | "to_int64_xrnint" => Some(Rounding::ToNearestOrEven),
-        "to_int64_rninta" | "to_int64_xrninta" => Some(Rounding::ToNearestOrAwayFromZero),
+        "to_int64_rnint" | "to_int64_xrnint" => Some(Rounding::TiesToEven),
+        "to_int64_rninta" | "to_int64_xrninta" => Some(Rounding::TiesToAway),
         "to_int64_ceil" | "to_int64_xceil" => Some(Rounding::TowardPositive),
         "to_int64_floor" | "to_int64_xfloor" => Some(Rounding::TowardNegative),
         "to_int64_int" | "to_int64_xint" => Some(Rounding::TowardZero),

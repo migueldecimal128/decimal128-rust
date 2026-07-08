@@ -212,8 +212,8 @@ impl DecimalContext {
     pub fn to_int64(&self, x: Decimal128) -> i64 {
         let c = Some(self.core());
         match self.rounding() {
-            Rounding::ToNearestOrEven => d128_toInt64TiesToEven_ctxnull(x.core(), c),
-            Rounding::ToNearestOrAwayFromZero => d128_toInt64TiesToAway_ctxnull(x.core(), c),
+            Rounding::TiesToEven => d128_toInt64TiesToEven_ctxnull(x.core(), c),
+            Rounding::TiesToAway => d128_toInt64TiesToAway_ctxnull(x.core(), c),
             Rounding::TowardZero => d128_toInt64TowardZero_ctxnull(x.core(), c),
             Rounding::TowardPositive => d128_toInt64TowardPositive_ctxnull(x.core(), c),
             Rounding::TowardNegative => d128_toInt64TowardNegative_ctxnull(x.core(), c),
@@ -226,10 +226,8 @@ impl DecimalContext {
     pub fn to_int64_signaling_inexact(&self, x: Decimal128) -> i64 {
         let c = Some(self.core());
         match self.rounding() {
-            Rounding::ToNearestOrEven => d128_toInt64TiesToEvenSignalInexact_ctxnull(x.core(), c),
-            Rounding::ToNearestOrAwayFromZero => {
-                d128_toInt64TiesToAwaySignalInexact_ctxnull(x.core(), c)
-            }
+            Rounding::TiesToEven => d128_toInt64TiesToEvenSignalInexact_ctxnull(x.core(), c),
+            Rounding::TiesToAway => d128_toInt64TiesToAwaySignalInexact_ctxnull(x.core(), c),
             Rounding::TowardZero => d128_toInt64TowardZeroSignalInexact_ctxnull(x.core(), c),
             Rounding::TowardPositive => {
                 d128_toInt64TowardPositiveSignalInexact_ctxnull(x.core(), c)
