@@ -357,3 +357,12 @@ pub(crate) fn d128_isNotGreaterSignaling_ctx(x: D128, y: D128, ctx: &Context) ->
 pub(crate) fn d128_isNotLessSignaling_ctx(x: D128, y: D128, ctx: &Context) -> bool {
     comparePartialSignaling754_ctx(x, y, ctx) != Comparison754::LT
 }
+pub(crate) fn d128_isNotEqualSignaling_ctx(x: D128, y: D128, ctx: &Context) -> bool {
+    comparePartialSignaling754_ctx(x, y, ctx) != Comparison754::EQ
+}
+pub(crate) fn d128_isUnorderedSignaling_ctx(x: D128, y: D128, ctx: &Context) -> bool {
+    comparePartialSignaling754_ctx(x, y, ctx) == Comparison754::UNORDERED
+}
+pub(crate) fn d128_isOrderedSignaling_ctx(x: D128, y: D128, ctx: &Context) -> bool {
+    comparePartialSignaling754_ctx(x, y, ctx) != Comparison754::UNORDERED
+}
