@@ -302,3 +302,39 @@ fn d128ConvertToInt64_ctxnull(
     let _ = ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::CONVERT_NON_FINITE_TO_INTEGER);
     i64::MIN
 }
+
+// MARK: - fits{Int64,UInt64} — range predicates
+
+// `d128_fitsInt64` / `d128_fitsUInt64` report whether `x` is finite and lies
+// within the target integer type's range, so a `convertToInt64` / `UInt64`
+// cannot overflow. The comparison is on the *real* value against the closed
+// interval [MIN, MAX]. Because MIN and MAX are integers, `MIN <= x <= MAX`
+// implies both `floor(x)` and `ceil(x)` are in range, so the converted result
+// stays in range under *every* rounding direction — no rounding parameter is
+// needed. A value strictly between MAX and MAX+1 therefore reports `false` even
+// though truncation alone would fit: the conservative, rounding-independent
+// guarantee. NaN / infinity report `false`; `d128_fitsUInt64` also rejects
+// negatives.
+
+/// `true` iff `x` is finite and `i64::MIN <= x <= i64::MAX`.
+pub(crate) fn d128_fitsInt64(x: D128) -> bool {
+    if !d128_isFinite(x) {
+        return false;
+    }
+    let lo = d128_fromInt64(i64::MIN);
+    let hi = d128_fromInt64(i64::MAX);
+    d128_isLessEqual(lo, x) && d128_isLessEqual(x, hi)
+}
+
+/// `true` iff `x` is finite, non-negative in value, and `x <= u64::MAX`.
+/// Non-negativity is `isZero || !isNegative` (cheap bit tests — no compare
+/// against a constructed zero), so negative zero (`-0`) fits (it converts to
+/// `0`); only a negative *nonzero* value is rejected.
+pub(crate) fn d128_fitsUInt64(x: D128) -> bool {
+    if !d128_isFinite(x) {
+        return false;
+    }
+    let non_negative = d128_isZER(x) || !d128_isNegative(x);
+    let hi = d128_fromUInt64(u64::MAX);
+    non_negative && d128_isLessEqual(x, hi)
+}

@@ -171,3 +171,51 @@ fn divide_integer_and_remainder() {
     assert!(d128_bitwiseEQ(d128_remainderNear(p("7"), p("2")), p("-1")));
     assert!(d128_bitwiseEQ(d128_remainderNear(p("10"), p("3")), p("1")));
 }
+
+#[test]
+fn fits_int64_boundary() {
+    // In range: interior, signed zeros, small fractionals, tiny magnitude,
+    // and the exact Int64 endpoints.
+    assert!(d128_fitsInt64(p("0")));
+    assert!(d128_fitsInt64(p("-0")));
+    assert!(d128_fitsInt64(p("1")));
+    assert!(d128_fitsInt64(p("-1")));
+    assert!(d128_fitsInt64(p("3.7")));
+    assert!(d128_fitsInt64(p("-3.7")));
+    assert!(d128_fitsInt64(p("1E-10")));
+    assert!(d128_fitsInt64(p("9223372036854775807"))); // i64::MAX
+    assert!(d128_fitsInt64(p("-9223372036854775808"))); // i64::MIN
+
+    // Out of range: just past each endpoint, a value strictly between MAX and
+    // MAX+1 (rounding-independent guarantee rejects it), UInt64.max, huge,
+    // and every non-finite.
+    assert!(!d128_fitsInt64(p("9223372036854775808"))); // i64::MAX + 1
+    assert!(!d128_fitsInt64(p("-9223372036854775809"))); // i64::MIN - 1
+    assert!(!d128_fitsInt64(p("9223372036854775807.5")));
+    assert!(!d128_fitsInt64(p("18446744073709551615"))); // u64::MAX
+    assert!(!d128_fitsInt64(p("1E100")));
+    assert!(!d128_fitsInt64(p("NaN")));
+    assert!(!d128_fitsInt64(p("Infinity")));
+    assert!(!d128_fitsInt64(p("-Infinity")));
+}
+
+#[test]
+fn fits_uint64_boundary() {
+    // In range: zero, negative zero (converts to 0 — MUST fit), positive
+    // interior/fractional, and the whole positive Int64 range up to u64::MAX.
+    assert!(d128_fitsUInt64(p("0")));
+    assert!(d128_fitsUInt64(p("-0"))); // -0 fits (converts to 0)
+    assert!(d128_fitsUInt64(p("1")));
+    assert!(d128_fitsUInt64(p("3.7")));
+    assert!(d128_fitsUInt64(p("9223372036854775808"))); // > i64::MAX, < u64::MAX
+    assert!(d128_fitsUInt64(p("18446744073709551615"))); // u64::MAX
+
+    // Out of range: any negative nonzero (including a small fractional),
+    // just past u64::MAX, a value between MAX and MAX+1, and non-finites.
+    assert!(!d128_fitsUInt64(p("-1")));
+    assert!(!d128_fitsUInt64(p("-0.3"))); // negative nonzero MUST NOT fit
+    assert!(!d128_fitsUInt64(p("18446744073709551616"))); // u64::MAX + 1
+    assert!(!d128_fitsUInt64(p("18446744073709551615.5")));
+    assert!(!d128_fitsUInt64(p("NaN")));
+    assert!(!d128_fitsUInt64(p("Infinity")));
+}
