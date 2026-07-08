@@ -11,14 +11,13 @@ use crate::core_::{
     Context, d128_add_ctx, d128_divide_ctx, d128_divideInteger_ctx, d128_fma_ctx,
     d128_logB_ctxnull, d128_maximumMagnitudeNumber_ctx, d128_maximumNumber_ctx,
     d128_minimumMagnitudeNumber_ctx, d128_minimumNumber_ctx, d128_multiply_ctx, d128_parse_ctx,
-    d128_quantize_ctxnull, d128_quantumInt_ctxnull, d128_remainderNear_ctx,
-    d128_remainderTrunc_ctx, d128_roundToIntegralSignalInexact, d128_scaleB_ctxnull,
-    d128_stripTrailingZeros_ctx, d128_subtract_ctx, d128_toInt64TiesToAway_ctxnull,
-    d128_toInt64TiesToAwaySignalInexact_ctxnull, d128_toInt64TiesToEven_ctxnull,
-    d128_toInt64TiesToEvenSignalInexact_ctxnull, d128_toInt64TowardNegative_ctxnull,
-    d128_toInt64TowardNegativeSignalInexact_ctxnull, d128_toInt64TowardPositive_ctxnull,
-    d128_toInt64TowardPositiveSignalInexact_ctxnull, d128_toInt64TowardZero_ctxnull,
-    d128_toInt64TowardZeroSignalInexact_ctxnull,
+    d128_quantize_ctx, d128_quantumInt_ctxnull, d128_remainderNear_ctx, d128_remainderTrunc_ctx,
+    d128_roundToIntegralSignalInexact, d128_scaleB_ctxnull, d128_stripTrailingZeros_ctx,
+    d128_subtract_ctx, d128_toInt64TiesToAway_ctxnull, d128_toInt64TiesToAwaySignalInexact_ctxnull,
+    d128_toInt64TiesToEven_ctxnull, d128_toInt64TiesToEvenSignalInexact_ctxnull,
+    d128_toInt64TowardNegative_ctxnull, d128_toInt64TowardNegativeSignalInexact_ctxnull,
+    d128_toInt64TowardPositive_ctxnull, d128_toInt64TowardPositiveSignalInexact_ctxnull,
+    d128_toInt64TowardZero_ctxnull, d128_toInt64TowardZeroSignalInexact_ctxnull,
 };
 
 /// A rounding direction and a flag sink that `*_context` operations accumulate
@@ -158,11 +157,7 @@ impl DecimalContext {
     /// `x` re-expressed to share `other`'s quantum (IEEE `quantize`),
     /// flag-tracked through this context.
     pub fn quantized_to(&self, x: Decimal128, other: Decimal128) -> Decimal128 {
-        Decimal128::from_core(d128_quantize_ctxnull(
-            x.core(),
-            other.core(),
-            Some(self.core()),
-        ))
+        Decimal128::from_core(d128_quantize_ctx(x.core(), other.core(), self.core()))
     }
 
     /// `x`'s quantum exponent `q` (its quantum is `1×10^q`). NaN/∞ raise

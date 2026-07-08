@@ -467,11 +467,7 @@ fn dispatch(case: &Case, ctx: &Context) -> Option<(Val, Val, bool)> {
         "quantize" => {
             let x = decode_operand(&case.operands[0], case.source, ctx);
             let y = decode_operand(&case.operands[1], case.source, ctx);
-            Some((
-                Val::Dec(d128_quantize_ctxnull(x, y, Some(ctx))),
-                exp_dec(),
-                false,
-            ))
+            Some((Val::Dec(d128_quantize_ctx(x, y, ctx)), exp_dec(), false))
         }
         "divideint" => {
             let x = decode_operand(&case.operands[0], case.source, ctx);

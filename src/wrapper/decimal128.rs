@@ -14,9 +14,9 @@ use crate::core_::{
     CMP754_EQ, CMP754_GT, CMP754_LT, D128, D128_POS_INFINITY, D128_QNAN0, D128_SNAN0, D128_ZERO,
     d128_add_tte, d128_comparePartial, d128_copySign, d128_divide_tte, d128_divideInteger,
     d128_fma_tte, d128_fromInt64, d128_fromUInt64, d128_isEqual, d128_logB_ctxnull,
-    d128_multiply_tte, d128_negate, d128_nextDown_ctxnull, d128_nextUp_ctxnull,
-    d128_quantize_ctxnull, d128_remainderNear, d128_remainderTrunc, d128_roundToIntegralTiesToEven,
-    d128_scaleB_ctxnull, d128_stripTrailingZeros, d128_subtract_tte,
+    d128_multiply_tte, d128_negate, d128_nextDown_ctxnull, d128_nextUp_ctxnull, d128_quantize_tte,
+    d128_remainderNear, d128_remainderTrunc, d128_roundToIntegralTiesToEven, d128_scaleB_ctxnull,
+    d128_stripTrailingZeros, d128_subtract_tte,
 };
 use crate::core_::{
     d128_abs, d128_ieeeClass, d128_isCanonical, d128_isFinite, d128_isINF, d128_isNAN,
@@ -258,7 +258,7 @@ impl Decimal128 {
 
     /// `self` rescaled to the quantum (exponent) of `other`.
     pub fn quantized_to(self, other: Decimal128) -> Decimal128 {
-        Decimal128::from_core(d128_quantize_ctxnull(self.core, other.core, None))
+        Decimal128::from_core(d128_quantize_tte(self.core, other.core))
     }
 
     /// The smallest representable value greater than `self` (IEEE `nextUp`).

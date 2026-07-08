@@ -5,14 +5,15 @@
 use super::Decimal128;
 use crate::core_::Round;
 use crate::core_::{
-    d128_add_rnd, d128_divide_rnd, d128_multiply_rnd, d128_roundToIntegralTiesToAway,
-    d128_roundToIntegralTiesToEven, d128_roundToIntegralTowardNegative,
-    d128_roundToIntegralTowardPositive, d128_roundToIntegralTowardZero, d128_subtract_rnd,
-    d128_toInt64TiesToAway_ctxnull, d128_toInt64TiesToAwaySignalInexact_ctxnull,
-    d128_toInt64TiesToEven_ctxnull, d128_toInt64TiesToEvenSignalInexact_ctxnull,
-    d128_toInt64TowardNegative_ctxnull, d128_toInt64TowardNegativeSignalInexact_ctxnull,
-    d128_toInt64TowardPositive_ctxnull, d128_toInt64TowardPositiveSignalInexact_ctxnull,
-    d128_toInt64TowardZero_ctxnull, d128_toInt64TowardZeroSignalInexact_ctxnull,
+    d128_add_rnd, d128_divide_rnd, d128_multiply_rnd, d128_quantize_rnd,
+    d128_roundToIntegralTiesToAway, d128_roundToIntegralTiesToEven,
+    d128_roundToIntegralTowardNegative, d128_roundToIntegralTowardPositive,
+    d128_roundToIntegralTowardZero, d128_subtract_rnd, d128_toInt64TiesToAway_ctxnull,
+    d128_toInt64TiesToAwaySignalInexact_ctxnull, d128_toInt64TiesToEven_ctxnull,
+    d128_toInt64TiesToEvenSignalInexact_ctxnull, d128_toInt64TowardNegative_ctxnull,
+    d128_toInt64TowardNegativeSignalInexact_ctxnull, d128_toInt64TowardPositive_ctxnull,
+    d128_toInt64TowardPositiveSignalInexact_ctxnull, d128_toInt64TowardZero_ctxnull,
+    d128_toInt64TowardZeroSignalInexact_ctxnull,
 };
 
 /// IEEE 754-2019 rounding direction. The discriminants mirror the engine's
@@ -78,6 +79,12 @@ impl Rounding {
     /// `a / b`, rounded in this direction.
     pub fn divide(self, a: Decimal128, b: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_divide_rnd(a.core(), b.core(), self.to_core()))
+    }
+
+    /// `x` re-expressed to share `other`'s quantum (IEEE `quantize`), rounded in
+    /// this direction.
+    pub fn quantized_to(self, x: Decimal128, other: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_quantize_rnd(x.core(), other.core(), self.to_core()))
     }
 
     /// `x` rounded to an integral (no fractional digits) in this direction.
