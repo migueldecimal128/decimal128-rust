@@ -243,6 +243,23 @@ pub(crate) fn d128_isNotGreaterSignaling(x: D128, y: D128) -> bool {
 pub(crate) fn d128_isNotLessSignaling(x: D128, y: D128) -> bool {
     comparePartialSignaling754(x, y) != Comparison754::LT
 }
+pub(crate) fn d128_isNotEqualSignaling(x: D128, y: D128) -> bool {
+    comparePartialSignaling754(x, y) != Comparison754::EQ
+}
+pub(crate) fn d128_isUnorderedSignaling(x: D128, y: D128) -> bool {
+    comparePartialSignaling754(x, y) == Comparison754::UNORDERED
+}
+pub(crate) fn d128_isOrderedSignaling(x: D128, y: D128) -> bool {
+    comparePartialSignaling754(x, y) != Comparison754::UNORDERED
+}
+pub(crate) fn d128_isGreaterUnorderedSignaling(x: D128, y: D128) -> bool {
+    let r = comparePartialSignaling754(x, y);
+    r == Comparison754::GT || r == Comparison754::UNORDERED
+}
+pub(crate) fn d128_isLessUnorderedSignaling(x: D128, y: D128) -> bool {
+    let r = comparePartialSignaling754(x, y);
+    r == Comparison754::LT || r == Comparison754::UNORDERED
+}
 
 // MARK: - Context-aware tri-state cores
 
