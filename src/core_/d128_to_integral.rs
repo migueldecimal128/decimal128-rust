@@ -9,29 +9,29 @@ use crate::primitive::*;
 
 // MARK: - roundToIntegral{*} — quiet path
 
-pub(crate) fn d128_roundedToIntegral(x: D128) -> D128 {
+pub(crate) fn d128_roundToIntegral(x: D128) -> D128 {
     roundToIntegral128_ctxnull(x, Round::TIES_TO_EVEN, None, true)
 }
 
-pub(crate) fn d128_roundedToIntegral_rnd(x: D128, rounding: Round) -> D128 {
+pub(crate) fn d128_roundToIntegral_rnd(x: D128, rounding: Round) -> D128 {
     roundToIntegral128_ctxnull(x, rounding, None, true)
 }
 
 // IEEE 754-2019 §5.3.1 spec-name forwarders (no flags).
 pub(crate) fn d128_roundToIntegralTiesToEven(x: D128) -> D128 {
-    d128_roundedToIntegral_rnd(x, Round::TIES_TO_EVEN)
+    d128_roundToIntegral_rnd(x, Round::TIES_TO_EVEN)
 }
 pub(crate) fn d128_roundToIntegralTiesToAway(x: D128) -> D128 {
-    d128_roundedToIntegral_rnd(x, Round::TIES_TO_AWAY)
+    d128_roundToIntegral_rnd(x, Round::TIES_TO_AWAY)
 }
 pub(crate) fn d128_roundToIntegralTowardZero(x: D128) -> D128 {
-    d128_roundedToIntegral_rnd(x, Round::TOWARD_ZERO)
+    d128_roundToIntegral_rnd(x, Round::TOWARD_ZERO)
 }
 pub(crate) fn d128_roundToIntegralTowardPositive(x: D128) -> D128 {
-    d128_roundedToIntegral_rnd(x, Round::TOWARD_POSITIVE)
+    d128_roundToIntegral_rnd(x, Round::TOWARD_POSITIVE)
 }
 pub(crate) fn d128_roundToIntegralTowardNegative(x: D128) -> D128 {
-    d128_roundedToIntegral_rnd(x, Round::TOWARD_NEGATIVE)
+    d128_roundToIntegral_rnd(x, Round::TOWARD_NEGATIVE)
 }
 
 // Context-aware (non-Exact): rounds without signaling `inexact`, but an sNaN
