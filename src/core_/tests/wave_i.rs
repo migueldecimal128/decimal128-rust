@@ -219,3 +219,54 @@ fn fits_uint64_boundary() {
     assert!(!d128_fitsUInt64(p("NaN")));
     assert!(!d128_fitsUInt64(p("Infinity")));
 }
+
+#[test]
+fn convert_to_uint64_toward_zero() {
+    // VALID: truncate toward zero; no invalidOperation raised.
+    let ctx = Context::new();
+    assert_eq!(d128_toUInt64TowardZero_ctxnull(p("0"), Some(&ctx)), 0);
+    assert_eq!(d128_toUInt64TowardZero_ctxnull(p("-0"), Some(&ctx)), 0);
+    assert_eq!(d128_toUInt64TowardZero_ctxnull(p("1"), Some(&ctx)), 1);
+    assert_eq!(d128_toUInt64TowardZero_ctxnull(p("3.7"), Some(&ctx)), 3);
+    assert_eq!(d128_toUInt64TowardZero_ctxnull(p("-0.3"), Some(&ctx)), 0);
+    assert_eq!(d128_toUInt64TowardZero_ctxnull(p("255"), Some(&ctx)), 255);
+    assert_eq!(d128_toUInt64TowardZero_ctxnull(p("1E3"), Some(&ctx)), 1000);
+    assert_eq!(
+        d128_toUInt64TowardZero_ctxnull(p("9223372036854775807"), Some(&ctx)),
+        9223372036854775807 // i64::MAX
+    );
+    assert_eq!(
+        d128_toUInt64TowardZero_ctxnull(p("9223372036854775808"), Some(&ctx)),
+        9223372036854775808 // > i64::MAX
+    );
+    assert_eq!(
+        d128_toUInt64TowardZero_ctxnull(p("10000000000000000000"), Some(&ctx)),
+        10000000000000000000 // 1e19
+    );
+    assert_eq!(
+        d128_toUInt64TowardZero_ctxnull(p("18446744073709551615"), Some(&ctx)),
+        u64::MAX
+    );
+    assert_eq!(
+        d128_toUInt64TowardZero_ctxnull(p("18446744073709551615.9"), Some(&ctx)),
+        u64::MAX
+    );
+    // No valid case raised invalidOperation.
+    assert!(!ctx.isSet(Exception754::INVALID_OPERATION));
+
+    // INVALID: negative nonzero, overflow, and non-finites -> 0 + invalidOperation.
+    for s in [
+        "-1",
+        "-3.7",
+        "18446744073709551616", // u64::MAX + 1
+        "1E20",
+        "1E100",
+        "NaN",
+        "Infinity",
+        "-Infinity",
+    ] {
+        let bad = Context::new();
+        assert_eq!(d128_toUInt64TowardZero_ctxnull(p(s), Some(&bad)), 0, "{s}");
+        assert!(bad.isSet(Exception754::INVALID_OPERATION), "{s}");
+    }
+}

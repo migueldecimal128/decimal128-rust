@@ -303,6 +303,30 @@ fn d128ConvertToInt64_ctxnull(
     i64::MIN
 }
 
+// MARK: - convertToUInteger64 (towardZero)
+
+// Truncate x toward zero to a u64. roundToIntegralTowardZero + fitsUInt64:
+// truncate first (exact range test), fitsUInt64 guarantees the integral
+// magnitude coeff*10^qExp < 2^64, so it fits the low 64 bits. NaN/inf/negative/
+// overflow -> 0 + invalidOperation; quiet on a discarded fraction.
+pub(crate) fn d128_toUInt64TowardZero_ctxnull(x: D128, ctxnull: Option<&Context>) -> u64 {
+    let t = d128_roundToIntegralTowardZero(x);
+    if !d128_fitsUInt64(t) {
+        let _ =
+            ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::CONVERT_NON_FINITE_TO_INTEGER);
+        return 0;
+    }
+    // t integral in [0, u64::MAX]; magnitude coeff*10^qExp < 2^64 -> low 64 bits.
+    let cu = d128_u128(t);
+    let q_exp = d128_qExp(t);
+    let mag = if q_exp == 0 {
+        cu.dw0()
+    } else {
+        cu.dw0().wrapping_mul(pow10_128_dw0(q_exp))
+    };
+    mag as u64
+}
+
 // MARK: - fits{Int64,UInt64} — range predicates
 
 // `d128_fitsInt64` / `d128_fitsUInt64` report whether `x` is finite and lies
