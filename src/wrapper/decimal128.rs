@@ -19,11 +19,12 @@ use crate::core_::{
     d128_stripTrailingZeros, d128_subtract_tte,
 };
 use crate::core_::{
-    d128_abs, d128_ieeeClass, d128_isCanonical, d128_isFinite, d128_isINF, d128_isNAN,
-    d128_isNormal, d128_isSNAN, d128_isSameQuantum, d128_isSubnormal, d128_isZER, d128_maximum,
-    d128_maximumMagnitude, d128_maximumMagnitudeNumber, d128_maximumNumber, d128_minimum,
-    d128_minimumMagnitude, d128_minimumMagnitudeNumber, d128_minimumNumber,
-    d128_quantumInt_ctxnull, d128_signFlag, d128_toInt64TowardZero_ctxnull,
+    d128_abs, d128_fitsInt64, d128_fitsUInt64, d128_ieeeClass, d128_isCanonical, d128_isFinite,
+    d128_isINF, d128_isNAN, d128_isNormal, d128_isSNAN, d128_isSameQuantum, d128_isSubnormal,
+    d128_isZER, d128_maximum, d128_maximumMagnitude, d128_maximumMagnitudeNumber,
+    d128_maximumNumber, d128_minimum, d128_minimumMagnitude, d128_minimumMagnitudeNumber,
+    d128_minimumNumber, d128_quantumInt_ctxnull, d128_roundToIntegralTowardZero, d128_signFlag,
+    d128_toInt64TowardZero_ctxnull, d128_toUInt64TowardZero_ctxnull,
 };
 use crate::core_::{d128_parse, d128_parseOrNaN, decimalFNZ_128};
 use crate::primitive::{U128, isLt_pow10_34_bool_128};
@@ -349,16 +350,87 @@ impl Decimal128 {
     }
 }
 
-// MARK: - Integer conversion (§4.8, §11). The bare form truncates toward zero
-// with no flags (the `i64::from(f64)` analog). The directed (no-flag) form lives
-// on [`Rounding`] and the flag-tracking form on [`DecimalContext`].
+// MARK: - Integer conversion (§4.8, §11). Three separable concerns, kept
+// distinct — and, unlike the old model, with no *silent* conversion. (a) The
+// range guards `fits_i64` / `fits_u64` below. (b) The fallible-exact value
+// conversions `TryFrom<Decimal128>` for `i64` / `u64` (further down) — the
+// honest replacement for the removed silent bare `to_int64()`. (c) The directed
+// (no-flag) `Rounding` forms and the flag-tracking `DecimalContext` forms,
+// unchanged.
 
 impl Decimal128 {
-    /// Converts to `i64`, truncating any fraction toward zero, with no flag
-    /// tracking. For a different direction use [`Rounding::to_int64`]; for flag
-    /// tracking use [`DecimalContext::to_int64`].
-    pub fn to_int64(self) -> i64 {
-        d128_toInt64TowardZero_ctxnull(self.core, None)
+    /// `true` iff this value is finite and lies in `i64::MIN..=i64::MAX` — the
+    /// rounding-independent guarantee that an `i64` conversion under any
+    /// direction cannot overflow. This is a *range* test only; it does not check
+    /// integrality (`3.7` fits). NaN and infinity are `false`.
+    pub fn fits_i64(&self) -> bool {
+        d128_fitsInt64(self.core)
+    }
+
+    /// `true` iff this value is finite, non-negative in value, and lies in
+    /// `0..=u64::MAX`. `-0` fits (it converts to `0`); a negative nonzero value
+    /// does not. Like [`fits_i64`](Decimal128::fits_i64), a range test only — it
+    /// does not check integrality. NaN and infinity are `false`.
+    pub fn fits_u64(&self) -> bool {
+        d128_fitsUInt64(self.core)
+    }
+}
+
+/// The error returned by the fallible-exact `TryFrom<Decimal128>` integer
+/// conversions when the value is not an exact integer in the target range — a
+/// fractional part, an out-of-range magnitude, NaN, or infinity. Like
+/// [`core::num::TryFromIntError`], it carries no detail: the failure is
+/// unconditional and the caller already knows what it attempted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TryFromDecimalError(());
+
+impl core::fmt::Display for TryFromDecimalError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("Decimal128 value is not an exact integer in range")
+    }
+}
+
+impl core::error::Error for TryFromDecimalError {}
+
+/// Fallible-exact conversion (§4.8b): yields the `i64` only when `d` is an
+/// *exact integer* in range, and [`Err`] otherwise — a fractional part, an
+/// out-of-range magnitude, NaN, or infinity all fail. There is no truncation or
+/// clamping. To round a fraction use a directed [`Rounding`]/[`DecimalContext`]
+/// form; to test range only use [`Decimal128::fits_i64`].
+impl TryFrom<Decimal128> for i64 {
+    type Error = TryFromDecimalError;
+
+    fn try_from(d: Decimal128) -> Result<i64, TryFromDecimalError> {
+        // Integrality gate: `d` equals its own toward-zero truncation. False for
+        // any fraction and for NaN; infinity passes here but is caught by the
+        // range guard below.
+        if !d128_isEqual(d.core, d128_roundToIntegralTowardZero(d.core)) {
+            return Err(TryFromDecimalError(()));
+        }
+        if !d128_fitsInt64(d.core) {
+            return Err(TryFromDecimalError(()));
+        }
+        // Integral and in range → toward-zero extraction is exact.
+        Ok(d128_toInt64TowardZero_ctxnull(d.core, None))
+    }
+}
+
+/// Fallible-exact conversion (§4.8b): yields the `u64` only when `d` is an
+/// *exact integer* in range, and [`Err`] otherwise — a fractional part, a
+/// negative nonzero value, an out-of-range magnitude, NaN, or infinity all fail.
+/// `-0` converts to `0`. No truncation or clamping; to test range only use
+/// [`Decimal128::fits_u64`].
+impl TryFrom<Decimal128> for u64 {
+    type Error = TryFromDecimalError;
+
+    fn try_from(d: Decimal128) -> Result<u64, TryFromDecimalError> {
+        if !d128_isEqual(d.core, d128_roundToIntegralTowardZero(d.core)) {
+            return Err(TryFromDecimalError(()));
+        }
+        if !d128_fitsUInt64(d.core) {
+            return Err(TryFromDecimalError(()));
+        }
+        Ok(d128_toUInt64TowardZero_ctxnull(d.core, None))
     }
 }
 

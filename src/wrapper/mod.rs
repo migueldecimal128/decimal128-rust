@@ -26,7 +26,7 @@ mod style;
 
 pub use comparison::DecimalComparison;
 pub use context::DecimalContext;
-pub use decimal128::Decimal128;
+pub use decimal128::{Decimal128, TryFromDecimalError};
 #[cfg(feature = "std")]
 pub use finance::{AmortizationRow, Finance};
 pub use flags::DecimalFlags;

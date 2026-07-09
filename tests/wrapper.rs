@@ -156,8 +156,8 @@ fn quantum_and_conversion() {
     assert_eq!(d(5).quantum_exponent(), 0);
     assert_eq!(five_tenths.quantum_exponent(), -1);
 
-    // Bare to_int64 truncates toward zero; directed forms live on Rounding.
-    assert_eq!(d(7).to_int64(), 7);
+    // Directed conversions live on Rounding (the bare silent form is removed;
+    // see `int64_conversions` for the fits + fallible-exact model).
     let one_point_five = d(15).scaled_by_power_of_10(-1);
     assert_eq!(Rounding::TiesToEven.to_int64(one_point_five), 2);
     assert_eq!(Rounding::TowardZero.to_int64(one_point_five), 1);
@@ -174,6 +174,43 @@ fn quantum_and_conversion() {
         ctx2.raised_flags()
             .contains(DecimalFlags::INVALID_OPERATION)
     );
+}
+
+// The §4.8 integer-conversion model: (a) range guards, (b) fallible-exact
+// TryFrom, (c) directed forms. Mirrors the Swift reference `toInt64Conversions`.
+#[test]
+fn int64_conversions() {
+    let three_seven = d(37).scaled_by_power_of_10(-1); // 3.7
+
+    // (a) Range guards — range only, integrality NOT checked (3.7 fits).
+    assert!(three_seven.fits_i64());
+    assert!(three_seven.fits_u64());
+    assert!((-three_seven).fits_i64());
+    assert!(!(-three_seven).fits_u64()); // negative nonzero
+    assert!(p("-0").fits_u64()); // -0 converts to 0
+    assert!(!p("1E100").fits_i64()); // out of range
+    assert!(!Decimal128::NAN.fits_i64());
+    assert!(!Decimal128::INFINITY.fits_i64());
+
+    // (b) Fallible-exact TryFrom — integer only when exact & in range.
+    assert_eq!(i64::try_from(d(3)), Ok(3));
+    assert_eq!(i64::try_from(d(-3)), Ok(-3));
+    assert_eq!(u64::try_from(d(3)), Ok(3));
+    assert_eq!(u64::try_from(p("-0")), Ok(0)); // -0 -> 0
+    assert!(i64::try_from(three_seven).is_err()); // fractional -> Err
+    assert!(u64::try_from(d(-3)).is_err()); // negative -> Err
+    assert!(i64::try_from(p("1E100")).is_err()); // out of range -> Err
+    assert!(i64::try_from(Decimal128::NAN).is_err()); // NaN -> Err
+    assert!(i64::try_from(Decimal128::INFINITY).is_err()); // infinity -> Err
+    // Boundary integers convert exactly.
+    assert_eq!(i64::try_from(p("9223372036854775807")), Ok(i64::MAX));
+    assert_eq!(i64::try_from(p("-9223372036854775808")), Ok(i64::MIN));
+    assert_eq!(u64::try_from(p("18446744073709551615")), Ok(u64::MAX));
+
+    // (c) Directed forms still round (unchanged).
+    let one_point_five = d(15).scaled_by_power_of_10(-1);
+    assert_eq!(Rounding::TiesToEven.to_int64(one_point_five), 2);
+    assert_eq!(Rounding::TowardZero.to_int64(one_point_five), 1);
 }
 
 #[test]
