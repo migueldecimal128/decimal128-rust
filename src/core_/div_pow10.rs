@@ -59,6 +59,13 @@ pub(crate) fn div_256_pow10_checked_q256res(x: U256, pow10: i64) -> Quot256Resid
     }
     let digit_len = digitLen_int_256(x.dw0, x.dw1, x.dw2, x.dw3);
     if pow10 < digit_len {
+        // Fits-128 fast path: when the quotient fits 128 bits, one single-shot
+        // recipmul (q128res) beats the multi-chunk Barrett loop; widen its
+        // 128-bit quotient into Quot256Residue with a zero high half.
+        if digit_len - pow10 <= 34 {
+            let qr = div_256_pow10_q128res(x, pow10);
+            return Quot256Residue::from_quot(U256::new(qr.quotDw0, qr.quotDw1, 0, 0), qr.residue);
+        }
         return div_256_pow10_q256res(x, pow10);
     }
     let residue: i64 = if pow10 > digit_len {
