@@ -53,6 +53,33 @@ macro_rules! nsop {
     }};
 }
 
+// Throughput ns/op of the ternary FMA (self + lhs*rhs) on fixed Copy inputs;
+// min over REPS. Black-boxes the addend `s` each iter (matching how nsop!
+// black-boxes one operand) so nothing folds.
+macro_rules! nsfma {
+    ($self:expr, $lhs:expr, $rhs:expr) => {{
+        let s = $self;
+        let l = $lhs;
+        let r = $rhs;
+        let mut best = f64::MAX;
+        for _ in 0..REPS {
+            let mut acc = black_box(s).adding_product(l, r); // warmup
+            black_box(&mut acc);
+            let t = Instant::now();
+            for _ in 0..ITERS {
+                acc = black_box(s).adding_product(l, r);
+            }
+            let el = t.elapsed().as_nanos() as f64;
+            black_box(acc);
+            let v = el / ITERS as f64;
+            if v < best {
+                best = v;
+            }
+        }
+        best
+    }};
+}
+
 fn main() {
     // ---- Part A: decimal128-rust across the bands (standalone) --------------
     // 34-digit operands for OQ/mul/div; small for SQ/NQ; far exps for FQ.
@@ -82,6 +109,15 @@ fn main() {
     println!("div CD   {:6.2}", nsop!(a34, d("98.76"), /)); // non-PT general small divisor
     println!("div PT   {:6.2}", nsop!(a34, d("1000"), /)); // power of ten, Cy=1000 (m=3 + strip)
     println!("div PT1  {:6.2}", nsop!(a34, d("1E3"), /)); // power of ten, Cy=1 (m=0, trivial)
+
+    // FMA (self + lhs*rhs, _tte rung): gen = wide Barrett q256res, wide = fits-128
+    // fast path (large-exp addend), near = small align gap.
+    println!("fma gen  {:6.2}", nsfma!(d("2.5"), a34, b34));
+    println!("fma wide {:6.2}", nsfma!(d("1E20"), a34, b34));
+    println!(
+        "fma near {:6.2}",
+        nsfma!(a34, d("12345.678"), d("9876.54321"))
+    );
 
     // ---- Part B: decimal128-rust vs rust_decimal (P-fin compact, both represent) ----
     // rust_decimal (96-bit / ~28 digits / scale 0-28, no Inf/NaN) can only hold the
