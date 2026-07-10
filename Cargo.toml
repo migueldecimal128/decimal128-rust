@@ -32,6 +32,12 @@ rust_decimal = { version = "1", default-features = false, features = ["std"] }
 name = "compare"
 harness = false
 
+# Cross-port swept bench: 4096-input average per band over the shared
+# decimal128-resources/swept corpus (manual std::time timing, no Criterion).
+[[bench]]
+name = "swept"
+harness = false
+
 # telco benchmark (moved off src/bin/ auto-discovery to the benchmark/ layout).
 # Inherently std (file I/O + Display formatting), so it is skipped under
 # --no-default-features rather than failing to compile.
