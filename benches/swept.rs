@@ -23,9 +23,11 @@
 // Run: cargo bench --bench swept   (release; consolidate into BenchmarkResults.md)
 
 use std::hint::black_box;
+use std::str::FromStr;
 use std::time::Instant;
 
 use decimal128::Decimal128;
+use rust_decimal::Decimal;
 
 // Sweep each 4096-pair band this many times so total ops ≈ 10M (matches the
 // fixed-operand harness ITERS), enough to swamp timer resolution.
@@ -39,11 +41,14 @@ const REPS: usize = 5;
 fn profile_bands(profile: &str) -> &'static [&'static str] {
     match profile {
         "P-gen" => &[
-            "SQ", "NQ", "OQ", "FQ", "CP", "WP", "XP", "CD", "WD", "XD", "ET", "PT",
+            "SQ", "NQ", "MQ", "OQ", "FQ", "CP", "WP", "XP", "CD", "WD", "XD", "ET", "PT",
         ],
         "P-fin" => &["MIX", "CP", "WP", "CD", "WD", "ET", "PT"],
         "P-max" => &["SQ", "OQ", "FQ", "XP", "XD"],
-        _ => panic!("unknown SWEPT_PROFILE {profile:?} (expect P-gen|P-fin|P-max)"),
+        // FMA is regime-based (3-operand self+lhs*rhs), not a magnitude profile:
+        // FN (near ⇒ Barrett) and FF (far ⇒ fits-128).
+        "FMA" => &["FN", "FF"],
+        _ => panic!("unknown SWEPT_PROFILE {profile:?} (expect P-gen|P-fin|P-max|FMA)"),
     }
 }
 
@@ -110,6 +115,124 @@ fn sweep<F: Fn(Decimal128, Decimal128) -> Decimal128>(
     best
 }
 
+// rust_decimal peer (96-bit / ~28-digit, the idiom baseline — NOT a d128 peer):
+// it can only represent a result that stays compact, i.e. **P-fin add/sub** (MIX,
+// ≤19-digit operands, ≤~20-digit sum). Its mul products (≤38 digits) and every
+// div / wide / P-max result overflow 28 digits, so those stay d128-only. Load a
+// band into rust_decimal pairs; return None if ANY operand is unrepresentable
+// (that band then has no peer column).
+fn load_band_rd(profile: &str, band: &str) -> Option<Vec<(Decimal, Decimal)>> {
+    let path = format!(
+        "{}/resources/swept/{}/{}.txt",
+        env!("CARGO_MANIFEST_DIR"),
+        profile,
+        band
+    );
+    let text = std::fs::read_to_string(&path).ok()?;
+    let mut out = Vec::with_capacity(4096);
+    for line in text.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let mut it = line.split_whitespace();
+        let x = Decimal::from_str(it.next()?).ok()?;
+        let y = Decimal::from_str(it.next()?).ok()?;
+        out.push((x, y));
+    }
+    Some(out)
+}
+
+// Same throughput method as `sweep`, over rust_decimal.
+fn sweep_rd<F: Fn(Decimal, Decimal) -> Decimal>(pairs: &[(Decimal, Decimal)], op: F) -> f64 {
+    let n = pairs.len();
+    let mut best = f64::MAX;
+    for _ in 0..REPS {
+        let mut sink = pairs[0].0;
+        for &(a, b) in pairs {
+            sink = op(black_box(a), black_box(b));
+        }
+        black_box(&mut sink);
+        let t = Instant::now();
+        for _ in 0..PASSES {
+            for &(a, b) in pairs {
+                sink = op(black_box(a), black_box(b));
+            }
+        }
+        let el = t.elapsed().as_nanos() as f64;
+        black_box(sink);
+        let v = el / (PASSES as f64 * n as f64);
+        if v < best {
+            best = v;
+        }
+    }
+    best
+}
+
+// Load one FMA band file (3 space-separated canonical strings per line: self lhs
+// rhs) into Decimal128 triples for `self + lhs*rhs`. Panics on a parse miss.
+fn load_band3(profile: &str, band: &str) -> Vec<(Decimal128, Decimal128, Decimal128)> {
+    let path = format!(
+        "{}/resources/swept/{}/{}.txt",
+        env!("CARGO_MANIFEST_DIR"),
+        profile,
+        band
+    );
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {path}: {e}"));
+    let mut out = Vec::with_capacity(4096);
+    for line in text.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let mut it = line.split_whitespace();
+        let ss = it
+            .next()
+            .unwrap_or_else(|| panic!("{band}: missing self in {line:?}"));
+        let sl = it
+            .next()
+            .unwrap_or_else(|| panic!("{band}: missing lhs in {line:?}"));
+        let sr = it
+            .next()
+            .unwrap_or_else(|| panic!("{band}: missing rhs in {line:?}"));
+        let s = Decimal128::parse(ss).unwrap_or_else(|| panic!("{band}: parse self {ss:?}"));
+        let l = Decimal128::parse(sl).unwrap_or_else(|| panic!("{band}: parse lhs {sl:?}"));
+        let r = Decimal128::parse(sr).unwrap_or_else(|| panic!("{band}: parse rhs {sr:?}"));
+        out.push((s, l, r));
+    }
+    out
+}
+
+// Throughput ns/op of the ternary FMA over the whole band, min over REPS. Same
+// anti-fold/anti-LICM structure as `sweep`.
+fn sweep3<F: Fn(Decimal128, Decimal128, Decimal128) -> Decimal128>(
+    triples: &[(Decimal128, Decimal128, Decimal128)],
+    op: F,
+) -> f64 {
+    let n = triples.len();
+    let mut best = f64::MAX;
+    for _ in 0..REPS {
+        let mut sink = triples[0].0;
+        for &(s, l, r) in triples {
+            sink = op(black_box(s), black_box(l), black_box(r));
+        }
+        black_box(&mut sink);
+        let t = Instant::now();
+        for _ in 0..PASSES {
+            for &(s, l, r) in triples {
+                sink = op(black_box(s), black_box(l), black_box(r));
+            }
+        }
+        let el = t.elapsed().as_nanos() as f64;
+        black_box(sink);
+        let v = el / (PASSES as f64 * n as f64);
+        if v < best {
+            best = v;
+        }
+    }
+    best
+}
+
 fn main() {
     let profile = std::env::var("SWEPT_PROFILE").unwrap_or_else(|_| "P-gen".to_string());
     let bands = profile_bands(&profile);
@@ -120,18 +243,38 @@ fn main() {
     let div = |a: Decimal128, b: Decimal128| a / b;
 
     println!(
-        "== decimal128-rust swept (ns/op, _tte, 4096-avg {profile}; {} pairs/band) ==",
+        "== decimal128-rust swept (ns/op, _tte, 4096-avg {profile}; {} pairs/band; peer = rust_decimal, P-fin add/sub only) ==",
         4096
     );
 
     // Each band's category (BenchmarkMatrix.md) fixes which op(s) it feeds; the
-    // alignment/MIX bands feed both add and sub off one load.
+    // alignment/MIX bands feed both add and sub off one load. For P-fin add/sub the
+    // rust_decimal peer runs on the SAME operands (`peer` column); elsewhere the
+    // result overflows its 28 digits ⇒ d128-only.
     for &band in bands {
+        // FMA bands (FN/FF) are 3-operand (self lhs rhs); handle before load_band.
+        if band == "FN" || band == "FF" {
+            let t = load_band3(&profile, band);
+            println!(
+                "fma {band:<4} {:6.2}",
+                sweep3(&t, |s, l, r| s.adding_product(l, r))
+            );
+            continue;
+        }
         let d = load_band(&profile, band);
         match band {
-            "SQ" | "NQ" | "OQ" | "FQ" | "MIX" => {
-                println!("add {band:<4} {:6.2}", sweep(&d, add));
-                println!("sub {band:<4} {:6.2}", sweep(&d, sub));
+            "SQ" | "NQ" | "MQ" | "OQ" | "FQ" | "MIX" => {
+                let rd = load_band_rd(&profile, band);
+                print!("add {band:<4} {:6.2}", sweep(&d, add));
+                match &rd {
+                    Some(p) => println!("  rust_decimal {:6.2}", sweep_rd(p, |a, b| a + b)),
+                    None => println!(),
+                }
+                print!("sub {band:<4} {:6.2}", sweep(&d, sub));
+                match &rd {
+                    Some(p) => println!("  rust_decimal {:6.2}", sweep_rd(p, |a, b| a - b)),
+                    None => println!(),
+                }
             }
             "CP" | "WP" | "XP" => println!("mul {band:<4} {:6.2}", sweep(&d, mul)),
             "CD" | "WD" | "XD" | "ET" | "PT" => println!("div {band:<4} {:6.2}", sweep(&d, div)),
