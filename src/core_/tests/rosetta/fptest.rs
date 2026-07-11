@@ -39,11 +39,11 @@ fn operation_for(symbol: &str) -> Option<&'static str> {
 
 fn rounding_for(round: &str) -> Round {
     match round {
-        "=0" => Round::TIES_TO_EVEN,
-        "=^" => Round::TIES_TO_AWAY,
-        ">" => Round::TOWARD_POSITIVE,
-        "<" => Round::TOWARD_NEGATIVE,
-        "0" => Round::TOWARD_ZERO,
+        "=0" => Round::ROUND_TIES_TO_EVEN,
+        "=^" => Round::ROUND_TIES_TO_AWAY,
+        ">" => Round::ROUND_TOWARD_POSITIVE,
+        "<" => Round::ROUND_TOWARD_NEGATIVE,
+        "0" => Round::ROUND_TOWARD_ZERO,
         _ => panic!("unknown fptest rounding '{round}'"),
     }
 }

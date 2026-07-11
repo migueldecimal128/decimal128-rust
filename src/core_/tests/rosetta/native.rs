@@ -69,11 +69,11 @@ fn operation_for(name: &str) -> Option<&'static str> {
 
 fn rounding_for(name: &str) -> Round {
     match name {
-        "TIES_TO_EVEN" => Round::TIES_TO_EVEN,
-        "TIES_TO_AWAY" => Round::TIES_TO_AWAY,
-        "TOWARD_ZERO" => Round::TOWARD_ZERO,
-        "TOWARD_POSITIVE" => Round::TOWARD_POSITIVE,
-        "TOWARD_NEGATIVE" => Round::TOWARD_NEGATIVE,
+        "TIES_TO_EVEN" => Round::ROUND_TIES_TO_EVEN,
+        "TIES_TO_AWAY" => Round::ROUND_TIES_TO_AWAY,
+        "TOWARD_ZERO" => Round::ROUND_TOWARD_ZERO,
+        "TOWARD_POSITIVE" => Round::ROUND_TOWARD_POSITIVE,
+        "TOWARD_NEGATIVE" => Round::ROUND_TOWARD_NEGATIVE,
         _ => panic!("native: unknown rounding name '{name}'"),
     }
 }

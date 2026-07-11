@@ -28,7 +28,7 @@ pub(crate) fn d128_scaleB_ctxnull(x: D128, pow10Delta: i64, ctxnull: Option<&Con
         let q_new = d128_qExp(x) + pow10_delta_capped;
         let rounding = match ctxnull {
             Some(c) => c.round,
-            None => Round::TIES_TO_EVEN,
+            None => Round::ROUND_TIES_TO_EVEN,
         };
         return finalize_128_ctxnull(
             d128_signFlag(x),
@@ -71,7 +71,7 @@ pub(crate) fn d128_quantumInt_ctxnull(x: D128, ctxnull: Option<&Context>) -> i64
 // factoring as d128_divide_* (d128_arith_div). quantize is the sole rounding op
 // with a _rnd form; non-rounding neighbours (scaleB/logB/…) keep bare _ctxnull.
 pub(crate) fn d128_quantize_tte(x: D128, y: D128) -> D128 {
-    d128_quantize_rnd_ctxnull(x, y, Round::TIES_TO_EVEN, None)
+    d128_quantize_rnd_ctxnull(x, y, Round::ROUND_TIES_TO_EVEN, None)
 }
 pub(crate) fn d128_quantize_rnd(x: D128, y: D128, rnd: Round) -> D128 {
     d128_quantize_rnd_ctxnull(x, y, rnd, None)

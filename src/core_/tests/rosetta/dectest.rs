@@ -21,7 +21,7 @@ impl Env {
     fn new() -> Env {
         Env {
             precision: 34,
-            rounding: Some(Round::TIES_TO_EVEN),
+            rounding: Some(Round::ROUND_TIES_TO_EVEN),
         }
     }
 }
@@ -31,11 +31,11 @@ impl Env {
 /// under such a directive are dropped.
 fn rounding_from_name(name: &str) -> Option<Round> {
     match name {
-        "half_even" => Some(Round::TIES_TO_EVEN),
-        "half_up" => Some(Round::TIES_TO_AWAY),
-        "ceiling" => Some(Round::TOWARD_POSITIVE),
-        "floor" => Some(Round::TOWARD_NEGATIVE),
-        "down" => Some(Round::TOWARD_ZERO),
+        "half_even" => Some(Round::ROUND_TIES_TO_EVEN),
+        "half_up" => Some(Round::ROUND_TIES_TO_AWAY),
+        "ceiling" => Some(Round::ROUND_TOWARD_POSITIVE),
+        "floor" => Some(Round::ROUND_TOWARD_NEGATIVE),
+        "down" => Some(Round::ROUND_TOWARD_ZERO),
         _ => None, // up / 05up / half_down (and any unknown): skip
     }
 }

@@ -17,7 +17,7 @@ use crate::primitive::u256DivRem128;
 use crate::primitive::{RESIDUE_EXACT, U128, U256, isZero_bool_128};
 
 pub(crate) fn d128_sqrt_tte(x: D128) -> D128 {
-    d128_sqrt_rnd_ctxnull(x, Round::TIES_TO_EVEN, None)
+    d128_sqrt_rnd_ctxnull(x, Round::ROUND_TIES_TO_EVEN, None)
 }
 pub(crate) fn d128_sqrt_rnd(x: D128, rnd: Round) -> D128 {
     d128_sqrt_rnd_ctxnull(x, rnd, None)

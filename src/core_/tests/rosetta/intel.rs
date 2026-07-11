@@ -99,11 +99,11 @@ fn operation_for(func: &str) -> Option<&'static str> {
 /// 2 toward-positive, 3 toward-zero, 4 nearest-away.
 fn rounding_for(code: i64) -> Round {
     match code {
-        0 => Round::TIES_TO_EVEN,
-        1 => Round::TOWARD_NEGATIVE,
-        2 => Round::TOWARD_POSITIVE,
-        3 => Round::TOWARD_ZERO,
-        4 => Round::TIES_TO_AWAY,
+        0 => Round::ROUND_TIES_TO_EVEN,
+        1 => Round::ROUND_TOWARD_NEGATIVE,
+        2 => Round::ROUND_TOWARD_POSITIVE,
+        3 => Round::ROUND_TOWARD_ZERO,
+        4 => Round::ROUND_TIES_TO_AWAY,
         _ => panic!("bad Intel rounding code {code}"),
     }
 }

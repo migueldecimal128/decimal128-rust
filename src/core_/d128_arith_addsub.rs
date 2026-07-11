@@ -26,7 +26,8 @@ pub(crate) fn d128_add_rnd_ctxnull(
     if d128_isZER(x) {
         if d128_isZER(y) {
             let result_sign = (d128_signFlag(x) && d128_signFlag(y))
-                || (d128_signFlag(x) != d128_signFlag(y) && rounding == Round::TOWARD_NEGATIVE);
+                || (d128_signFlag(x) != d128_signFlag(y)
+                    && rounding == Round::ROUND_TOWARD_NEGATIVE);
             return d128_zero(result_sign, d128_qExp(x).min(d128_qExp(y)));
         }
         return preferMinimumQExp_exact(y, d128_qExp(x));
@@ -38,7 +39,7 @@ pub(crate) fn d128_add_rnd_ctxnull(
 }
 
 pub(crate) fn d128_add_tte(x: D128, y: D128) -> D128 {
-    d128_add_rnd_ctxnull(x, y, Round::TIES_TO_EVEN, None)
+    d128_add_rnd_ctxnull(x, y, Round::ROUND_TIES_TO_EVEN, None)
 }
 pub(crate) fn d128_add_rnd(x: D128, y: D128, rnd: Round) -> D128 {
     d128_add_rnd_ctxnull(x, y, rnd, None)
@@ -83,7 +84,7 @@ fn addFnzFnz_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: Option<&Con
                 y_coeff_aligned.dw1(),
             );
             if isZero_bool_128(ds.diff128().dw0(), ds.diff128().dw1()) {
-                return d128_zero(rounding == Round::TOWARD_NEGATIVE, q_aligned);
+                return d128_zero(rounding == Round::ROUND_TOWARD_NEGATIVE, q_aligned);
             }
             result_sign = d128_signFlag(x) != ds.swap;
             result_coeff = ds.diff128();
@@ -142,7 +143,7 @@ pub(crate) fn d128_subtract_rnd_ctxnull(
 }
 
 pub(crate) fn d128_subtract_tte(x: D128, y: D128) -> D128 {
-    d128_subtract_rnd_ctxnull(x, y, Round::TIES_TO_EVEN, None)
+    d128_subtract_rnd_ctxnull(x, y, Round::ROUND_TIES_TO_EVEN, None)
 }
 pub(crate) fn d128_subtract_rnd(x: D128, y: D128, rnd: Round) -> D128 {
     d128_subtract_rnd_ctxnull(x, y, rnd, None)
@@ -239,7 +240,7 @@ fn addFnzFnzUnalignedUnlikeSign_rnd_ctxnull(
         subMagUnalignedFnzFnz_rnd_ctxnull(d128_signFlag(y), y, x, rounding, ctxnull)
     } else {
         d128_zero(
-            rounding == Round::TOWARD_NEGATIVE,
+            rounding == Round::ROUND_TOWARD_NEGATIVE,
             d128_qExp(x).min(d128_qExp(y)),
         )
     }

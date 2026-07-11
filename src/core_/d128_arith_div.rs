@@ -6,7 +6,7 @@ use super::*;
 use crate::primitive::*;
 
 pub(crate) fn d128_divide_tte(x: D128, y: D128) -> D128 {
-    d128_divide_rnd_ctxnull(x, y, Round::TIES_TO_EVEN, None)
+    d128_divide_rnd_ctxnull(x, y, Round::ROUND_TIES_TO_EVEN, None)
 }
 pub(crate) fn d128_divide_rnd(x: D128, y: D128, rnd: Round) -> D128 {
     d128_divide_rnd_ctxnull(x, y, rnd, None)
@@ -259,7 +259,7 @@ pub(crate) fn d128_divideInteger_ctxnull(x: D128, y: D128, ctxnull: Option<&Cont
 }
 
 fn divIntFnzFnz_rnd_ctx(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
-    let q1 = d128_divide_rnd_ctxnull(x, y, Round::TOWARD_ZERO, None); // quiet
+    let q1 = d128_divide_rnd_ctxnull(x, y, Round::ROUND_TOWARD_ZERO, None); // quiet
     verify!("", d128_isFIN(q1)); // FNZ/FNZ towardZero is never non-finite
 
     // Round to integral toward zero: drop the fractional part, qExp >= 0.
@@ -369,7 +369,7 @@ pub(crate) fn d128_remainderNear_ctxnull(x: D128, y: D128, ctxnull: Option<&Cont
 fn remTruncFnzFnz(x: D128, y: D128, ctxnull: Option<&Context>) -> (D128, bool) {
     // Scratch context: towardZero rounding, flags discarded (intermediate
     // inexact/overflow must not propagate to the caller).
-    let trunc_ctx = Context::with_rounding(Round::TOWARD_ZERO);
+    let trunc_ctx = Context::with_rounding(Round::ROUND_TOWARD_ZERO);
 
     // Step 1: truncated quotient at decimal128 precision.
     let n1 = d128_divide_ctx(x, y, &trunc_ctx);
@@ -425,7 +425,7 @@ fn remainderNearFnzFnz(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
     // r2 = r1 ± y, so |r2| = |y| - |r1|. Scratch toward-zero context isolates
     // flags (Context carries only rounding + flags, so a fresh toward-zero
     // context matches Swift's withRoundingAndNewFlags).
-    let trunc_ctx = Context::with_rounding(Round::TOWARD_ZERO);
+    let trunc_ctx = Context::with_rounding(Round::ROUND_TOWARD_ZERO);
     let r2 = if d128_signFlag(r1) {
         d128_add_ctx(r1, y, &trunc_ctx)
     } else {

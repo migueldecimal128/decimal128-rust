@@ -12,7 +12,7 @@ const Q_TINY: i64 = -6176;
 // MARK: - ladder
 
 pub(crate) fn d128_pow_tte(x: D128, y: D128) -> D128 {
-    d128_pow_rnd_ctxnull(x, y, Round::TIES_TO_EVEN, None)
+    d128_pow_rnd_ctxnull(x, y, Round::ROUND_TIES_TO_EVEN, None)
 }
 pub(crate) fn d128_pow_rnd(x: D128, y: D128, rnd: Round) -> D128 {
     d128_pow_rnd_ctxnull(x, y, rnd, None)

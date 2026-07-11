@@ -58,11 +58,11 @@ fn expected_round_up(r: Round, sign: bool, is_odd: bool, residue: i64) -> bool {
 #[test]
 fn needs_round_up_matches_ieee() {
     let roundings = [
-        Round::TIES_TO_EVEN,
-        Round::TIES_TO_AWAY,
-        Round::TOWARD_ZERO,
-        Round::TOWARD_POSITIVE,
-        Round::TOWARD_NEGATIVE,
+        Round::ROUND_TIES_TO_EVEN,
+        Round::ROUND_TIES_TO_AWAY,
+        Round::ROUND_TOWARD_ZERO,
+        Round::ROUND_TOWARD_POSITIVE,
+        Round::ROUND_TOWARD_NEGATIVE,
     ];
     for r in roundings {
         for sign in [false, true] {
@@ -83,23 +83,53 @@ fn needs_round_up_matches_ieee() {
 #[test]
 fn rounding_overflow_underflow_tables() {
     // overflow -> infinity
-    assert!(roundingOverflowsToInfinity(Round::TIES_TO_EVEN, false));
-    assert!(roundingOverflowsToInfinity(Round::TIES_TO_EVEN, true));
-    assert!(roundingOverflowsToInfinity(Round::TIES_TO_AWAY, false));
-    assert!(!roundingOverflowsToInfinity(Round::TOWARD_ZERO, false));
-    assert!(!roundingOverflowsToInfinity(Round::TOWARD_ZERO, true));
-    assert!(roundingOverflowsToInfinity(Round::TOWARD_POSITIVE, false)); // !sign
-    assert!(!roundingOverflowsToInfinity(Round::TOWARD_POSITIVE, true));
-    assert!(!roundingOverflowsToInfinity(Round::TOWARD_NEGATIVE, false));
-    assert!(roundingOverflowsToInfinity(Round::TOWARD_NEGATIVE, true)); // sign
+    assert!(roundingOverflowsToInfinity(
+        Round::ROUND_TIES_TO_EVEN,
+        false
+    ));
+    assert!(roundingOverflowsToInfinity(Round::ROUND_TIES_TO_EVEN, true));
+    assert!(roundingOverflowsToInfinity(
+        Round::ROUND_TIES_TO_AWAY,
+        false
+    ));
+    assert!(!roundingOverflowsToInfinity(
+        Round::ROUND_TOWARD_ZERO,
+        false
+    ));
+    assert!(!roundingOverflowsToInfinity(Round::ROUND_TOWARD_ZERO, true));
+    assert!(roundingOverflowsToInfinity(
+        Round::ROUND_TOWARD_POSITIVE,
+        false
+    )); // !sign
+    assert!(!roundingOverflowsToInfinity(
+        Round::ROUND_TOWARD_POSITIVE,
+        true
+    ));
+    assert!(!roundingOverflowsToInfinity(
+        Round::ROUND_TOWARD_NEGATIVE,
+        false
+    ));
+    assert!(roundingOverflowsToInfinity(
+        Round::ROUND_TOWARD_NEGATIVE,
+        true
+    )); // sign
 
     // underflow -> zero
-    assert!(roundingUnderflowsToZero(Round::TIES_TO_EVEN, false));
-    assert!(roundingUnderflowsToZero(Round::TOWARD_ZERO, true));
-    assert!(roundingUnderflowsToZero(Round::TOWARD_POSITIVE, true)); // sign
-    assert!(!roundingUnderflowsToZero(Round::TOWARD_POSITIVE, false));
-    assert!(!roundingUnderflowsToZero(Round::TOWARD_NEGATIVE, true));
-    assert!(roundingUnderflowsToZero(Round::TOWARD_NEGATIVE, false)); // !sign
+    assert!(roundingUnderflowsToZero(Round::ROUND_TIES_TO_EVEN, false));
+    assert!(roundingUnderflowsToZero(Round::ROUND_TOWARD_ZERO, true));
+    assert!(roundingUnderflowsToZero(Round::ROUND_TOWARD_POSITIVE, true)); // sign
+    assert!(!roundingUnderflowsToZero(
+        Round::ROUND_TOWARD_POSITIVE,
+        false
+    ));
+    assert!(!roundingUnderflowsToZero(
+        Round::ROUND_TOWARD_NEGATIVE,
+        true
+    ));
+    assert!(roundingUnderflowsToZero(
+        Round::ROUND_TOWARD_NEGATIVE,
+        false
+    )); // !sign
 }
 
 #[test]

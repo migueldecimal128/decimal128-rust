@@ -10,7 +10,7 @@ use crate::primitive::*;
 // MARK: - roundToIntegral{*} — quiet path
 
 pub(crate) fn d128_roundToIntegral(x: D128) -> D128 {
-    roundToIntegral128_ctxnull(x, Round::TIES_TO_EVEN, None, true)
+    roundToIntegral128_ctxnull(x, Round::ROUND_TIES_TO_EVEN, None, true)
 }
 
 pub(crate) fn d128_roundToIntegral_rnd(x: D128, rounding: Round) -> D128 {
@@ -19,37 +19,37 @@ pub(crate) fn d128_roundToIntegral_rnd(x: D128, rounding: Round) -> D128 {
 
 // IEEE 754-2019 §5.3.1 spec-name forwarders (no flags).
 pub(crate) fn d128_roundToIntegralTiesToEven(x: D128) -> D128 {
-    d128_roundToIntegral_rnd(x, Round::TIES_TO_EVEN)
+    d128_roundToIntegral_rnd(x, Round::ROUND_TIES_TO_EVEN)
 }
 pub(crate) fn d128_roundToIntegralTiesToAway(x: D128) -> D128 {
-    d128_roundToIntegral_rnd(x, Round::TIES_TO_AWAY)
+    d128_roundToIntegral_rnd(x, Round::ROUND_TIES_TO_AWAY)
 }
 pub(crate) fn d128_roundToIntegralTowardZero(x: D128) -> D128 {
-    d128_roundToIntegral_rnd(x, Round::TOWARD_ZERO)
+    d128_roundToIntegral_rnd(x, Round::ROUND_TOWARD_ZERO)
 }
 pub(crate) fn d128_roundToIntegralTowardPositive(x: D128) -> D128 {
-    d128_roundToIntegral_rnd(x, Round::TOWARD_POSITIVE)
+    d128_roundToIntegral_rnd(x, Round::ROUND_TOWARD_POSITIVE)
 }
 pub(crate) fn d128_roundToIntegralTowardNegative(x: D128) -> D128 {
-    d128_roundToIntegral_rnd(x, Round::TOWARD_NEGATIVE)
+    d128_roundToIntegral_rnd(x, Round::ROUND_TOWARD_NEGATIVE)
 }
 
 // Context-aware (non-Exact): rounds without signaling `inexact`, but an sNaN
 // operand still lands `invalidOperation` in `ctx`.
 pub(crate) fn d128_roundToIntegralTiesToEven_ctx(x: D128, ctx: &Context) -> D128 {
-    roundToIntegral128_ctxnull(x, Round::TIES_TO_EVEN, Some(ctx), true)
+    roundToIntegral128_ctxnull(x, Round::ROUND_TIES_TO_EVEN, Some(ctx), true)
 }
 pub(crate) fn d128_roundToIntegralTiesToAway_ctx(x: D128, ctx: &Context) -> D128 {
-    roundToIntegral128_ctxnull(x, Round::TIES_TO_AWAY, Some(ctx), true)
+    roundToIntegral128_ctxnull(x, Round::ROUND_TIES_TO_AWAY, Some(ctx), true)
 }
 pub(crate) fn d128_roundToIntegralTowardZero_ctx(x: D128, ctx: &Context) -> D128 {
-    roundToIntegral128_ctxnull(x, Round::TOWARD_ZERO, Some(ctx), true)
+    roundToIntegral128_ctxnull(x, Round::ROUND_TOWARD_ZERO, Some(ctx), true)
 }
 pub(crate) fn d128_roundToIntegralTowardPositive_ctx(x: D128, ctx: &Context) -> D128 {
-    roundToIntegral128_ctxnull(x, Round::TOWARD_POSITIVE, Some(ctx), true)
+    roundToIntegral128_ctxnull(x, Round::ROUND_TOWARD_POSITIVE, Some(ctx), true)
 }
 pub(crate) fn d128_roundToIntegralTowardNegative_ctx(x: D128, ctx: &Context) -> D128 {
-    roundToIntegral128_ctxnull(x, Round::TOWARD_NEGATIVE, Some(ctx), true)
+    roundToIntegral128_ctxnull(x, Round::ROUND_TOWARD_NEGATIVE, Some(ctx), true)
 }
 
 // SignalInexact (IEEE 754-2019 `roundToIntegralExact`): same rounding, signals
@@ -58,31 +58,31 @@ pub(crate) fn d128_roundToIntegralTiesToEvenSignalInexact_ctxnull(
     x: D128,
     ctxnull: Option<&Context>,
 ) -> D128 {
-    roundToIntegral128_ctxnull(x, Round::TIES_TO_EVEN, ctxnull, false)
+    roundToIntegral128_ctxnull(x, Round::ROUND_TIES_TO_EVEN, ctxnull, false)
 }
 pub(crate) fn d128_roundToIntegralTiesToAwaySignalInexact_ctxnull(
     x: D128,
     ctxnull: Option<&Context>,
 ) -> D128 {
-    roundToIntegral128_ctxnull(x, Round::TIES_TO_AWAY, ctxnull, false)
+    roundToIntegral128_ctxnull(x, Round::ROUND_TIES_TO_AWAY, ctxnull, false)
 }
 pub(crate) fn d128_roundToIntegralTowardZeroSignalInexact_ctxnull(
     x: D128,
     ctxnull: Option<&Context>,
 ) -> D128 {
-    roundToIntegral128_ctxnull(x, Round::TOWARD_ZERO, ctxnull, false)
+    roundToIntegral128_ctxnull(x, Round::ROUND_TOWARD_ZERO, ctxnull, false)
 }
 pub(crate) fn d128_roundToIntegralTowardPositiveSignalInexact_ctxnull(
     x: D128,
     ctxnull: Option<&Context>,
 ) -> D128 {
-    roundToIntegral128_ctxnull(x, Round::TOWARD_POSITIVE, ctxnull, false)
+    roundToIntegral128_ctxnull(x, Round::ROUND_TOWARD_POSITIVE, ctxnull, false)
 }
 pub(crate) fn d128_roundToIntegralTowardNegativeSignalInexact_ctxnull(
     x: D128,
     ctxnull: Option<&Context>,
 ) -> D128 {
-    roundToIntegral128_ctxnull(x, Round::TOWARD_NEGATIVE, ctxnull, false)
+    roundToIntegral128_ctxnull(x, Round::ROUND_TOWARD_NEGATIVE, ctxnull, false)
 }
 
 pub(crate) fn d128_roundToIntegralSignalInexact(x: D128, ctx: &Context) -> D128 {
@@ -155,49 +155,49 @@ fn roundToIntegral128_ctxnull(
 // MARK: - convertToInteger64 — quiet + ctx-optional
 
 pub(crate) fn d128_toInt64TiesToEven_ctxnull(x: D128, ctxnull: Option<&Context>) -> i64 {
-    d128ConvertToInt64_ctxnull(x, Round::TIES_TO_EVEN, true, ctxnull)
+    d128ConvertToInt64_ctxnull(x, Round::ROUND_TIES_TO_EVEN, true, ctxnull)
 }
 pub(crate) fn d128_toInt64TiesToAway_ctxnull(x: D128, ctxnull: Option<&Context>) -> i64 {
-    d128ConvertToInt64_ctxnull(x, Round::TIES_TO_AWAY, true, ctxnull)
+    d128ConvertToInt64_ctxnull(x, Round::ROUND_TIES_TO_AWAY, true, ctxnull)
 }
 pub(crate) fn d128_toInt64TowardZero_ctxnull(x: D128, ctxnull: Option<&Context>) -> i64 {
-    d128ConvertToInt64_ctxnull(x, Round::TOWARD_ZERO, true, ctxnull)
+    d128ConvertToInt64_ctxnull(x, Round::ROUND_TOWARD_ZERO, true, ctxnull)
 }
 pub(crate) fn d128_toInt64TowardPositive_ctxnull(x: D128, ctxnull: Option<&Context>) -> i64 {
-    d128ConvertToInt64_ctxnull(x, Round::TOWARD_POSITIVE, true, ctxnull)
+    d128ConvertToInt64_ctxnull(x, Round::ROUND_TOWARD_POSITIVE, true, ctxnull)
 }
 pub(crate) fn d128_toInt64TowardNegative_ctxnull(x: D128, ctxnull: Option<&Context>) -> i64 {
-    d128ConvertToInt64_ctxnull(x, Round::TOWARD_NEGATIVE, true, ctxnull)
+    d128ConvertToInt64_ctxnull(x, Round::ROUND_TOWARD_NEGATIVE, true, ctxnull)
 }
 pub(crate) fn d128_toInt64TiesToEvenSignalInexact_ctxnull(
     x: D128,
     ctxnull: Option<&Context>,
 ) -> i64 {
-    d128ConvertToInt64_ctxnull(x, Round::TIES_TO_EVEN, false, ctxnull)
+    d128ConvertToInt64_ctxnull(x, Round::ROUND_TIES_TO_EVEN, false, ctxnull)
 }
 pub(crate) fn d128_toInt64TiesToAwaySignalInexact_ctxnull(
     x: D128,
     ctxnull: Option<&Context>,
 ) -> i64 {
-    d128ConvertToInt64_ctxnull(x, Round::TIES_TO_AWAY, false, ctxnull)
+    d128ConvertToInt64_ctxnull(x, Round::ROUND_TIES_TO_AWAY, false, ctxnull)
 }
 pub(crate) fn d128_toInt64TowardZeroSignalInexact_ctxnull(
     x: D128,
     ctxnull: Option<&Context>,
 ) -> i64 {
-    d128ConvertToInt64_ctxnull(x, Round::TOWARD_ZERO, false, ctxnull)
+    d128ConvertToInt64_ctxnull(x, Round::ROUND_TOWARD_ZERO, false, ctxnull)
 }
 pub(crate) fn d128_toInt64TowardPositiveSignalInexact_ctxnull(
     x: D128,
     ctxnull: Option<&Context>,
 ) -> i64 {
-    d128ConvertToInt64_ctxnull(x, Round::TOWARD_POSITIVE, false, ctxnull)
+    d128ConvertToInt64_ctxnull(x, Round::ROUND_TOWARD_POSITIVE, false, ctxnull)
 }
 pub(crate) fn d128_toInt64TowardNegativeSignalInexact_ctxnull(
     x: D128,
     ctxnull: Option<&Context>,
 ) -> i64 {
-    d128ConvertToInt64_ctxnull(x, Round::TOWARD_NEGATIVE, false, ctxnull)
+    d128ConvertToInt64_ctxnull(x, Round::ROUND_TOWARD_NEGATIVE, false, ctxnull)
 }
 
 // MARK: - convertToInteger64 core

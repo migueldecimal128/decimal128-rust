@@ -135,7 +135,9 @@ fn parseDec34_ctxnull(txt: &mut Txt, ctxnull: Option<&Context>) -> D128ParseResu
     if (ch >= ascii_0 && ch <= ascii_9) || ch == ascii_dot {
         let r = parseFiniteValueText(sign, ch, txt, 34);
         if r.status == ParseStatus::SUCCESS {
-            let rounding = ctxnull.map(|c| c.round).unwrap_or(Round::TIES_TO_EVEN);
+            let rounding = ctxnull
+                .map(|c| c.round)
+                .unwrap_or(Round::ROUND_TIES_TO_EVEN);
             let value = finalize_128_ctxnull(r.sign, r.qExp, r.coeff, r.residue, rounding, ctxnull);
             return D128ParseResult::success(value);
         }

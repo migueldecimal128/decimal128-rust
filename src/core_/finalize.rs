@@ -51,7 +51,14 @@ pub(crate) fn finalize_128_quiet(
         return finalizeZero_quiet(sign, qExpIn, residueIn);
     }
 
-    finalize_128_nonTrivial_ctxnull(sign, qExpIn, coeffIn, residueIn, Round::TIES_TO_EVEN, None)
+    finalize_128_nonTrivial_ctxnull(
+        sign,
+        qExpIn,
+        coeffIn,
+        residueIn,
+        Round::ROUND_TIES_TO_EVEN,
+        None,
+    )
 }
 
 pub(crate) fn finalizeAddSubFnz_128_ctxnull(
@@ -510,5 +517,12 @@ fn finalizeZero_quiet(sign: bool, qExp: i64, residue: Residue) -> D128 {
     if qExp >= -6176 {
         return D128::from_sign_qexp_coeff(sign, qExp, U128(1));
     }
-    finalizeUnderflowRegion_128_ctxnull(sign, qExp, U128(1), residue, Round::TIES_TO_EVEN, None)
+    finalizeUnderflowRegion_128_ctxnull(
+        sign,
+        qExp,
+        U128(1),
+        residue,
+        Round::ROUND_TIES_TO_EVEN,
+        None,
+    )
 }

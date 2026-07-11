@@ -10,7 +10,7 @@ use crate::primitive::*;
 // MARK: - ln ladder
 
 pub(crate) fn d128_ln_tte(x: D128) -> D128 {
-    d128_ln_rnd_ctxnull(x, Round::TIES_TO_EVEN, None)
+    d128_ln_rnd_ctxnull(x, Round::ROUND_TIES_TO_EVEN, None)
 }
 pub(crate) fn d128_ln_rnd(x: D128, rnd: Round) -> D128 {
     d128_ln_rnd_ctxnull(x, rnd, None)
@@ -25,7 +25,7 @@ pub(crate) fn d128_ln_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Con
 // MARK: - log10 ladder
 
 pub(crate) fn d128_log10_tte(x: D128) -> D128 {
-    d128_log10_rnd_ctxnull(x, Round::TIES_TO_EVEN, None)
+    d128_log10_rnd_ctxnull(x, Round::ROUND_TIES_TO_EVEN, None)
 }
 pub(crate) fn d128_log10_rnd(x: D128, rnd: Round) -> D128 {
     d128_log10_rnd_ctxnull(x, rnd, None)

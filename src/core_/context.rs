@@ -31,7 +31,7 @@ impl Context {
     /// IEEE 754 defaults: tiesToEven and an empty flag sink.
     pub(crate) fn new() -> Context {
         Context {
-            round: Round::TIES_TO_EVEN,
+            round: Round::ROUND_TIES_TO_EVEN,
             flags: Cell::new(Flags::new()),
         }
     }
@@ -92,7 +92,7 @@ impl Context {
 }
 
 pub(crate) fn isRoundTowardNegative(ctx: &Context) -> bool {
-    ctx.round == Round::TOWARD_NEGATIVE
+    ctx.round == Round::ROUND_TOWARD_NEGATIVE
 }
 
 #[inline(always)]

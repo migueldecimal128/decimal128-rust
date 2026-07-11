@@ -52,7 +52,7 @@ pub(crate) fn d128_multiply_tte(x: D128, y: D128) -> D128 {
             return D128::from_sign_qexp_coeff(prod_sign_flag, prod_q_exp, prod);
         }
     }
-    d128_multiply_rnd_ctxnull(x, y, Round::TIES_TO_EVEN, None)
+    d128_multiply_rnd_ctxnull(x, y, Round::ROUND_TIES_TO_EVEN, None)
 }
 
 pub(crate) fn d128_multiply_rnd(x: D128, y: D128, rnd: Round) -> D128 {
@@ -78,7 +78,7 @@ pub(crate) fn d128_square_tte(x: D128) -> D128 {
             return D128::from_sign_qexp_coeff(false, prod_q_exp, prod); // a square is non-negative
         }
     }
-    d128_multiply_rnd_ctxnull(x, x, Round::TIES_TO_EVEN, None)
+    d128_multiply_rnd_ctxnull(x, x, Round::ROUND_TIES_TO_EVEN, None)
 }
 
 pub(crate) fn d128_square_rnd(x: D128, rnd: Round) -> D128 {

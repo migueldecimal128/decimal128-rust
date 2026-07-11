@@ -29,7 +29,7 @@ pub(crate) fn d128_fma_rnd_ctxnull(
 }
 
 pub(crate) fn d128_fma_tte(x: D128, y: D128, a: D128) -> D128 {
-    d128_fma_rnd_ctxnull(x, y, a, Round::TIES_TO_EVEN, None)
+    d128_fma_rnd_ctxnull(x, y, a, Round::ROUND_TIES_TO_EVEN, None)
 }
 pub(crate) fn d128_fma_rnd(x: D128, y: D128, a: D128, rnd: Round) -> D128 {
     d128_fma_rnd_ctxnull(x, y, a, rnd, None)
@@ -89,7 +89,7 @@ fn fmaSlow_rnd_ctxnull(
     }
 
     let prod_u256 = U256::from_hi_lo(prodHi.0, prodLo.0);
-    let zero_sign = rounding == Round::TOWARD_NEGATIVE;
+    let zero_sign = rounding == Round::ROUND_TOWARD_NEGATIVE;
     addWideAndFinalize_rnd_ctxnull(
         prod_sign,
         prod_q,
@@ -155,7 +155,7 @@ fn fmaZeroProd_ctxnull(
         let fma_sign = if prod_sign == d128_signFlag(a) {
             prod_sign
         } else {
-            rounding == Round::TOWARD_NEGATIVE
+            rounding == Round::ROUND_TOWARD_NEGATIVE
         };
         return d128_zero(fma_sign, prod_q.min(d128_qExp(a)));
     }

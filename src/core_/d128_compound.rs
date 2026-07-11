@@ -6,7 +6,7 @@
 use super::*;
 
 pub(crate) fn d128_compound_tte(x: D128, n: i64) -> D128 {
-    d128_compound_rnd_ctxnull(x, n, Round::TIES_TO_EVEN, None)
+    d128_compound_rnd_ctxnull(x, n, Round::ROUND_TIES_TO_EVEN, None)
 }
 pub(crate) fn d128_compound_rnd(x: D128, n: i64, rnd: Round) -> D128 {
     d128_compound_rnd_ctxnull(x, n, rnd, None)

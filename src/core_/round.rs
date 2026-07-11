@@ -10,11 +10,11 @@ pub(crate) struct Round {
 }
 
 impl Round {
-    pub(crate) const TIES_TO_EVEN: Round = Round { code: 0 };
-    pub(crate) const TIES_TO_AWAY: Round = Round { code: 1 };
-    pub(crate) const TOWARD_ZERO: Round = Round { code: 2 };
-    pub(crate) const TOWARD_POSITIVE: Round = Round { code: 3 };
-    pub(crate) const TOWARD_NEGATIVE: Round = Round { code: 4 };
+    pub(crate) const ROUND_TIES_TO_EVEN: Round = Round { code: 0 };
+    pub(crate) const ROUND_TIES_TO_AWAY: Round = Round { code: 1 };
+    pub(crate) const ROUND_TOWARD_ZERO: Round = Round { code: 2 };
+    pub(crate) const ROUND_TOWARD_POSITIVE: Round = Round { code: 3 };
+    pub(crate) const ROUND_TOWARD_NEGATIVE: Round = Round { code: 4 };
 
     #[inline(always)]
     pub(crate) fn from_code(code: i64) -> Round {
@@ -22,19 +22,19 @@ impl Round {
     }
 
     pub(crate) fn description(self) -> &'static str {
-        if self == Round::TIES_TO_EVEN {
+        if self == Round::ROUND_TIES_TO_EVEN {
             return "tiesToEven";
         }
-        if self == Round::TIES_TO_AWAY {
+        if self == Round::ROUND_TIES_TO_AWAY {
             return "tiesToAway";
         }
-        if self == Round::TOWARD_ZERO {
+        if self == Round::ROUND_TOWARD_ZERO {
             return "towardZero";
         }
-        if self == Round::TOWARD_POSITIVE {
+        if self == Round::ROUND_TOWARD_POSITIVE {
             return "towardPositive";
         }
-        if self == Round::TOWARD_NEGATIVE {
+        if self == Round::ROUND_TOWARD_NEGATIVE {
             return "towardNegative";
         }
         "<< INVALID Round >>"
