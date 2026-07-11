@@ -283,13 +283,27 @@ fn main() {
             "SQ" | "NQ" | "MQ" | "OQ" | "FQ" | "MIX" => {
                 emit(jsonl, &run, "d128", "add", band, &profile, sweep(&d, add));
                 if let Some(p) = &rd {
-                    emit(jsonl, &run, "rust_decimal", "add", band, &profile,
-                         sweep_rd(p, |a, b| a + b));
+                    emit(
+                        jsonl,
+                        &run,
+                        "rust_decimal",
+                        "add",
+                        band,
+                        &profile,
+                        sweep_rd(p, |a, b| a + b),
+                    );
                 }
                 emit(jsonl, &run, "d128", "sub", band, &profile, sweep(&d, sub));
                 if let Some(p) = &rd {
-                    emit(jsonl, &run, "rust_decimal", "sub", band, &profile,
-                         sweep_rd(p, |a, b| a - b));
+                    emit(
+                        jsonl,
+                        &run,
+                        "rust_decimal",
+                        "sub",
+                        band,
+                        &profile,
+                        sweep_rd(p, |a, b| a - b),
+                    );
                 }
             }
             "CP" | "WP" | "XP" => {
@@ -297,8 +311,15 @@ fn main() {
                 // peer only when every product stays inside rust_decimal's 28 digits
                 if let Some(p) = &rd {
                     if p.iter().all(|&(a, b)| a.checked_mul(b).is_some()) {
-                        emit(jsonl, &run, "rust_decimal", "mul", band, &profile,
-                             sweep_rd(p, |a, b| a * b));
+                        emit(
+                            jsonl,
+                            &run,
+                            "rust_decimal",
+                            "mul",
+                            band,
+                            &profile,
+                            sweep_rd(p, |a, b| a * b),
+                        );
                     }
                 }
             }
@@ -306,8 +327,15 @@ fn main() {
                 emit(jsonl, &run, "d128", "div", band, &profile, sweep(&d, div));
                 if let Some(p) = &rd {
                     if p.iter().all(|&(a, b)| a.checked_div(b).is_some()) {
-                        emit(jsonl, &run, "rust_decimal", "div", band, &profile,
-                             sweep_rd(p, |a, b| a / b));
+                        emit(
+                            jsonl,
+                            &run,
+                            "rust_decimal",
+                            "div",
+                            band,
+                            &profile,
+                            sweep_rd(p, |a, b| a / b),
+                        );
                     }
                 }
             }
