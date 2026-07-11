@@ -233,51 +233,84 @@ fn sweep3<F: Fn(Decimal128, Decimal128, Decimal128) -> Decimal128>(
     best
 }
 
+// Emit one store row. With SWEPT_JSONL set, print a `results.rust.jsonl`-shaped
+// JSON line (the op-benchmark store ingests it directly); otherwise the readable
+// human row. `cat` is the band; `mode` is the swept `thru` rung.
+fn emit(jsonl: bool, run: &str, imp: &str, op: &str, cat: &str, profile: &str, ns: f64) {
+    if jsonl {
+        println!(
+            "{{\"lang\":\"rust\",\"impl\":\"{imp}\",\"op\":\"{op}\",\"cat\":\"{cat}\",\
+\"profile\":\"{profile}\",\"arch\":\"arm64\",\"mode\":\"thru\",\"ns\":{ns:.2},\"run\":\"{run}\"}}"
+        );
+    } else {
+        println!("{op} {cat:<4} {imp:<13} {ns:6.2}");
+    }
+}
+
 fn main() {
     let profile = std::env::var("SWEPT_PROFILE").unwrap_or_else(|_| "P-gen".to_string());
     let bands = profile_bands(&profile);
+    let jsonl = std::env::var("SWEPT_JSONL").is_ok();
+    let run = std::env::var("SWEPT_RUN").unwrap_or_else(|_| "Rrsw2".to_string());
 
     let add = |a: Decimal128, b: Decimal128| a + b;
     let sub = |a: Decimal128, b: Decimal128| a - b;
     let mul = |a: Decimal128, b: Decimal128| a * b;
     let div = |a: Decimal128, b: Decimal128| a / b;
 
-    println!(
-        "== decimal128-rust swept (ns/op, _tte, 4096-avg {profile}; {} pairs/band; peer = rust_decimal, P-fin add/sub only) ==",
-        4096
-    );
+    if !jsonl {
+        println!(
+            "== decimal128-rust swept (ns/op, _tte, 4096-avg {profile}; {} pairs/band; peer = rust_decimal where representable) ==",
+            4096
+        );
+    }
 
     // Each band's category (BenchmarkMatrix.md) fixes which op(s) it feeds; the
-    // alignment/MIX bands feed both add and sub off one load. For P-fin add/sub the
-    // rust_decimal peer runs on the SAME operands (`peer` column); elsewhere the
-    // result overflows its 28 digits ⇒ d128-only.
+    // alignment/MIX bands feed both add and sub off one load. The rust_decimal peer
+    // (28-digit) runs on the SAME operands wherever every result stays representable
+    // (checked pre-pass) — mostly P-fin's compact bands; elsewhere it is d128-only.
     for &band in bands {
         // FMA bands (FN/FF) are 3-operand (self lhs rhs); handle before load_band.
         if band == "FN" || band == "FF" {
             let t = load_band3(&profile, band);
-            println!(
-                "fma {band:<4} {:6.2}",
-                sweep3(&t, |s, l, r| s.adding_product(l, r))
-            );
+            let ns = sweep3(&t, |s, l, r| s.adding_product(l, r));
+            emit(jsonl, &run, "d128", "fma", band, &profile, ns);
             continue;
         }
         let d = load_band(&profile, band);
+        let rd = load_band_rd(&profile, band);
         match band {
             "SQ" | "NQ" | "MQ" | "OQ" | "FQ" | "MIX" => {
-                let rd = load_band_rd(&profile, band);
-                print!("add {band:<4} {:6.2}", sweep(&d, add));
-                match &rd {
-                    Some(p) => println!("  rust_decimal {:6.2}", sweep_rd(p, |a, b| a + b)),
-                    None => println!(),
+                emit(jsonl, &run, "d128", "add", band, &profile, sweep(&d, add));
+                if let Some(p) = &rd {
+                    emit(jsonl, &run, "rust_decimal", "add", band, &profile,
+                         sweep_rd(p, |a, b| a + b));
                 }
-                print!("sub {band:<4} {:6.2}", sweep(&d, sub));
-                match &rd {
-                    Some(p) => println!("  rust_decimal {:6.2}", sweep_rd(p, |a, b| a - b)),
-                    None => println!(),
+                emit(jsonl, &run, "d128", "sub", band, &profile, sweep(&d, sub));
+                if let Some(p) = &rd {
+                    emit(jsonl, &run, "rust_decimal", "sub", band, &profile,
+                         sweep_rd(p, |a, b| a - b));
                 }
             }
-            "CP" | "WP" | "XP" => println!("mul {band:<4} {:6.2}", sweep(&d, mul)),
-            "CD" | "WD" | "XD" | "ET" | "PT" => println!("div {band:<4} {:6.2}", sweep(&d, div)),
+            "CP" | "WP" | "XP" => {
+                emit(jsonl, &run, "d128", "mul", band, &profile, sweep(&d, mul));
+                // peer only when every product stays inside rust_decimal's 28 digits
+                if let Some(p) = &rd {
+                    if p.iter().all(|&(a, b)| a.checked_mul(b).is_some()) {
+                        emit(jsonl, &run, "rust_decimal", "mul", band, &profile,
+                             sweep_rd(p, |a, b| a * b));
+                    }
+                }
+            }
+            "CD" | "WD" | "XD" | "ET" | "PT" => {
+                emit(jsonl, &run, "d128", "div", band, &profile, sweep(&d, div));
+                if let Some(p) = &rd {
+                    if p.iter().all(|&(a, b)| a.checked_div(b).is_some()) {
+                        emit(jsonl, &run, "rust_decimal", "div", band, &profile,
+                             sweep_rd(p, |a, b| a / b));
+                    }
+                }
+            }
             _ => unreachable!("band {band} has no op category"),
         }
     }
