@@ -292,6 +292,30 @@ fn int_conv(
     Some((Val::Int(f(x, Some(ctx))), int_expected(case), false))
 }
 
+/// Expected `.int` result for an UNSIGNED convert: values can exceed i64::MAX
+/// (e.g. Intel's 2^63 invalid sentinel), so parse as u64 and carry the bit
+/// pattern in the `Val::Int` payload; equality is bit-exact. Junk -> i64::MIN.
+fn uint_expected(case: &Case) -> Val {
+    Val::Int(
+        case.result
+            .parse::<u64>()
+            .map(|v| v as i64)
+            .unwrap_or(i64::MIN),
+    )
+}
+
+/// An unsigned convert-to-int arm. On an out-of-range/invalid input our core
+/// returns 0 while Intel returns 2^63 -- the sentinel is implementation-defined,
+/// so value_matches treats the value as don't-care once the 'i' flag is set.
+fn uint_conv(
+    case: &Case,
+    ctx: &Context,
+    f: fn(D128, Option<&Context>) -> u64,
+) -> Option<(Val, Val, bool)> {
+    let x = decode_operand(&case.operands[0], case.source, ctx);
+    Some((Val::Int(f(x, Some(ctx)) as i64), uint_expected(case), false))
+}
+
 /// Dispatch one case to the library. Returns `(observed, expected, value_only)`
 /// or `None` if the operation is not yet implemented in the Rust port. Operands
 /// are decoded left-to-right on the LIVE `ctx` (dectest accumulates parse-time
@@ -687,6 +711,10 @@ fn dispatch(case: &Case, ctx: &Context) -> Option<(Val, Val, bool)> {
         "to_int64_xfloor" => int_conv(case, ctx, d128_toInt64TowardNegativeSignalInexact_ctxnull),
         "to_int64_xint" => int_conv(case, ctx, d128_toInt64TowardZeroSignalInexact_ctxnull),
 
+        // decimal -> unsigned int64, toward zero (the only directed unsigned form
+        // the core provides; see the map note in intel.rs).
+        "to_uint64_int" => uint_conv(case, ctx, d128_toUInt64TowardZero_ctxnull),
+
         // sameQuantum -> Bool, value-only.
         "samequantum" => {
             let x = decode_operand(&case.operands[0], case.source, ctx);
@@ -943,11 +971,13 @@ fn source_tag(source: Source) -> &'static str {
 // exact); fptest layers trap-unwrap + tininess-`u`-strip on top.
 
 /// By-kind value match with the Intel invalid-sentinel allowance: an Int op that
-/// signals invalid returns a sentinel, and Intel's corpus uses Int32.min where
-/// this library returns Int64.min — accept either when invalid is signaled.
+/// signals invalid returns an implementation-defined sentinel. Signed ops use
+/// Int32.min (Intel) or Int64.min (this library); the unsigned toUInt64 uses 0
+/// (this library) or 2^63 = Int64.min bit-pattern (Intel). Accept any of those
+/// pairings when invalid is signaled.
 fn value_matches(observed: &Val, expected: &Val, invalid: bool) -> bool {
     if invalid && let (Val::Int(o), Val::Int(e)) = (observed, expected) {
-        let sentinel = |v: i64| v == i64::MIN || v == i32::MIN as i64;
+        let sentinel = |v: i64| v == i64::MIN || v == i32::MIN as i64 || v == 0;
         if sentinel(*o) && sentinel(*e) {
             return true;
         }

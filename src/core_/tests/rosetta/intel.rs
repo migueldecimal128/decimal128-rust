@@ -88,6 +88,11 @@ fn operation_for(func: &str) -> Option<&'static str> {
         "bid128_to_int64_xint" => "to_int64_xint",
         "bid128_to_int64_xrnint" => "to_int64_xrnint",
         "bid128_to_int64_xrninta" => "to_int64_xrninta",
+        // Unsigned convert-to-integer: only the toward-zero direction has a core
+        // function (d128_toUInt64TowardZero); the other Intel directions
+        // (ceil/floor/rnint/rninta + x-forms) stay out of scope pending a
+        // directed unsigned family in the core (see www/Punchlist.md).
+        "bid128_to_uint64_int" => "to_uint64_int",
         "bid128_totalOrder" => "totalorder",
         "bid128_totalOrderMag" => "totalordermag",
         _ => return None,
