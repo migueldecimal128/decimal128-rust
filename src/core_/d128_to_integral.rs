@@ -319,6 +319,13 @@ pub(crate) fn d128_toUInt64TowardZero_ctxnull(x: D128, ctxnull: Option<&Context>
     // t integral in [0, u64::MAX]; magnitude coeff*10^qExp < 2^64 -> low 64 bits.
     let cu = d128_u128(t);
     let q_exp = d128_qExp(t);
+    // A zero coefficient is zero at any exponent, and a zero can carry a large
+    // qExp (e.g. 0E+100) that fitsUInt64 still accepts -> short-circuit before
+    // scaling, since pow10_128_dw0 is only defined over the coefficient's digit
+    // range. A NONZERO value that fitsUInt64 has qExp <= 19, always in range.
+    if cu.dw0() == 0 && cu.dw1() == 0 {
+        return 0;
+    }
     let mag = if q_exp == 0 {
         cu.dw0()
     } else {
