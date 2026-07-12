@@ -1,14 +1,18 @@
-//! Elementary functions on `Decimal128` (`WrapperLayer.md §2.1`). Bare
-//! (ties-to-even, quiet) forms stay on `Decimal128`; the engine exposes these
-//! only with a context, so there is no `Rounding` (directed, no-flag) variant —
-//! the flag-tracking forms live on `DecimalContext` as receiver methods
-//! (modifier-as-receiver, §11). The results are irrational, hence inexact (the
-//! bare forms still raise no flags).
+//! Elementary functions on `Decimal128` (`WrapperLayer.md §2.1`), at all three
+//! rung levels: the bare (ties-to-even, quiet) forms on `Decimal128`; the
+//! directed (no-flag) forms on `Rounding`; and the flag-tracking forms on
+//! `DecimalContext` as receiver methods (modifier-as-receiver, §11). The
+//! transcendental results are irrational, hence inexact (the bare forms still
+//! raise no flags).
 
-use super::{Decimal128, DecimalContext};
+use super::{Decimal128, DecimalContext, Rounding};
 use crate::core_::{
-    d128_exp_ctx, d128_exp_tte, d128_exp10_ctx, d128_exp10_tte, d128_ln_ctx, d128_ln_tte,
-    d128_log10_ctx, d128_log10_tte, d128_pow_ctx, d128_pow_tte, d128_sqrt_ctx, d128_sqrt_tte,
+    d128_compound_ctx, d128_compound_rnd, d128_compound_tte, d128_exp_ctx, d128_exp_rnd,
+    d128_exp_tte, d128_exp10_ctx, d128_exp10_rnd, d128_exp10_tte, d128_fma_rnd, d128_ln_ctx,
+    d128_ln_rnd, d128_ln_tte, d128_log10_ctx, d128_log10_rnd, d128_log10_tte, d128_pow_ctx,
+    d128_pow_rnd, d128_pow_tte, d128_pown_ctx, d128_pown_rnd, d128_pown_tte, d128_rootn_ctx,
+    d128_rootn_rnd, d128_rootn_tte, d128_sqrt_ctx, d128_sqrt_rnd, d128_sqrt_tte, d128_square_ctx,
+    d128_square_rnd, d128_square_tte,
 };
 
 impl Decimal128 {
@@ -40,6 +44,27 @@ impl Decimal128 {
     /// self raised to the power `exponent` (`pow`).
     pub fn raised_to(self, exponent: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_pow_tte(self.core(), exponent.core()))
+    }
+
+    /// self² (`self × self`).
+    pub fn squared(self) -> Decimal128 {
+        Decimal128::from_core(d128_square_tte(self.core()))
+    }
+
+    /// self raised to the integer power `n` (IEEE 754 `pown`).
+    pub fn raised_to_int(self, n: i64) -> Decimal128 {
+        Decimal128::from_core(d128_pown_tte(self.core(), n))
+    }
+
+    /// The `n`th root of self (IEEE 754 `rootn`); `n` must be non-zero.
+    pub fn nth_root(self, n: i64) -> Decimal128 {
+        Decimal128::from_core(d128_rootn_tte(self.core(), n))
+    }
+
+    /// `(1 + self)ⁿ` (IEEE 754 `compound`) — compound growth of rate `self`
+    /// over `n` periods; `self` must be ≥ -1.
+    pub fn compounded(self, n: i64) -> Decimal128 {
+        Decimal128::from_core(d128_compound_tte(self.core(), n))
     }
 }
 
@@ -79,5 +104,89 @@ impl DecimalContext {
     /// context.
     pub fn raised_to(&self, x: Decimal128, exponent: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_pow_ctx(x.core(), exponent.core(), self.core()))
+    }
+
+    /// `x²` (`x × x`), flag-tracked through this context.
+    pub fn squared(&self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_square_ctx(x.core(), self.core()))
+    }
+
+    /// `xⁿ` for an integer power `n` (IEEE 754 `pown`), flag-tracked.
+    pub fn raised_to_int(&self, x: Decimal128, n: i64) -> Decimal128 {
+        Decimal128::from_core(d128_pown_ctx(x.core(), n, self.core()))
+    }
+
+    /// The `n`th root of `x` (IEEE 754 `rootn`), flag-tracked.
+    pub fn nth_root(&self, x: Decimal128, n: i64) -> Decimal128 {
+        Decimal128::from_core(d128_rootn_ctx(x.core(), n, self.core()))
+    }
+
+    /// `(1 + x)ⁿ` (IEEE 754 `compound`), flag-tracked.
+    pub fn compounded(&self, x: Decimal128, n: i64) -> Decimal128 {
+        Decimal128::from_core(d128_compound_ctx(x.core(), n, self.core()))
+    }
+}
+
+// MARK: - Directed (no-flag) computational operations on `Rounding` (§11).
+//
+// The rounding direction is the receiver, the operand(s) are parameters,
+// rounding is `self`'s direction, and no flags are raised — the flag-free
+// counterpart of the `DecimalContext` math above. The `_rnd` core rungs exist
+// for the whole family.
+
+impl Rounding {
+    /// The square root of `x`, rounded in this direction.
+    pub fn square_root(self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_sqrt_rnd(x.core(), self.to_core()))
+    }
+
+    /// `a × b + c` (fused multiply-add) with a single rounding in this direction.
+    pub fn fma(self, a: Decimal128, b: Decimal128, c: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_fma_rnd(a.core(), b.core(), c.core(), self.to_core()))
+    }
+
+    /// `x²` (`x × x`), rounded in this direction.
+    pub fn squared(self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_square_rnd(x.core(), self.to_core()))
+    }
+
+    /// `e^x`, rounded in this direction.
+    pub fn exp(self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_exp_rnd(x.core(), self.to_core()))
+    }
+
+    /// `10^x`, rounded in this direction.
+    pub fn exp10(self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_exp10_rnd(x.core(), self.to_core()))
+    }
+
+    /// `ln x`, rounded in this direction.
+    pub fn ln(self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_ln_rnd(x.core(), self.to_core()))
+    }
+
+    /// `log₁₀ x`, rounded in this direction.
+    pub fn log10(self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_log10_rnd(x.core(), self.to_core()))
+    }
+
+    /// `x` raised to the power `exponent` (`pow`), rounded in this direction.
+    pub fn raised_to(self, x: Decimal128, exponent: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_pow_rnd(x.core(), exponent.core(), self.to_core()))
+    }
+
+    /// `xⁿ` for an integer power `n` (IEEE 754 `pown`), rounded in this direction.
+    pub fn raised_to_int(self, x: Decimal128, n: i64) -> Decimal128 {
+        Decimal128::from_core(d128_pown_rnd(x.core(), n, self.to_core()))
+    }
+
+    /// The `n`th root of `x` (IEEE 754 `rootn`), rounded in this direction.
+    pub fn nth_root(self, x: Decimal128, n: i64) -> Decimal128 {
+        Decimal128::from_core(d128_rootn_rnd(x.core(), n, self.to_core()))
+    }
+
+    /// `(1 + x)ⁿ` (IEEE 754 `compound`), rounded in this direction.
+    pub fn compounded(self, x: Decimal128, n: i64) -> Decimal128 {
+        Decimal128::from_core(d128_compound_rnd(x.core(), n, self.to_core()))
     }
 }

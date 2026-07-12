@@ -17,7 +17,7 @@
 use crate::{Decimal128, DecimalComparison, DecimalContext, DecimalFlags, DecimalStyle, Rounding};
 
 use super::case::{Case, Source};
-use super::{dectest, dispatch, fptest, intel};
+use super::{dectest, dispatch, fptest, intel, native};
 
 #[derive(Default)]
 pub(super) struct Outcome {
@@ -54,6 +54,24 @@ pub(super) fn run_all_wrapper() -> Outcome {
     for case in intel::parse(&text) {
         evaluate(&case, &mut out);
     }
+    // Native corpus — the sole vectors exercising pow/pown/rootn/compound (no
+    // dectest/Intel op for them), so these drive the newly-surfaced wrapper
+    // math methods through both the `_ctx` and `_rnd` surfaces. Every `.txt`
+    // under resources/rosetta/native, as the core harness loads them.
+    let native_dir = root.join("native");
+    let mut native_files: Vec<std::path::PathBuf> = std::fs::read_dir(&native_dir)
+        .unwrap_or_else(|e| panic!("cannot read native dir {}: {e}", native_dir.display()))
+        .filter_map(|e| e.ok())
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "txt"))
+        .collect();
+    native_files.sort();
+    for path in native_files {
+        let text = read(&path);
+        for case in native::parse(&text) {
+            evaluate(&case, &mut out);
+        }
+    }
     out
 }
 
@@ -83,10 +101,14 @@ fn evaluate(case: &Case, out: &mut Outcome) {
     if let Some(dir) = to_int64_direction(case.operation.as_str()) {
         ctx.set_rounding(dir);
     }
-    match plan(case, &ctx) {
+    let rnd = ctx.rounding();
+    match plan(case, &ctx, rnd) {
         Plan::Skip => out.skipped += 1,
         Plan::Dec(actual, style, check_flags) => {
             compare_dec(case, actual, style, &ctx, check_flags, out)
+        }
+        Plan::DecRnd(ctx_result, rnd_result, check_flags) => {
+            compare_dec_rnd(case, ctx_result, rnd_result, &ctx, check_flags, out)
         }
         Plan::Bool(actual, check_flags) => compare_bool(case, actual, &ctx, check_flags, out),
         Plan::Cmp(actual, check_flags) => compare_cmp(case, actual, &ctx, check_flags, out),
@@ -98,6 +120,11 @@ fn evaluate(case: &Case, out: &mut Outcome) {
 
 enum Plan {
     Dec(Decimal128, DecimalStyle, bool),
+    // A rounding-bearing op evaluated through BOTH the `_ctx` (flag-tracking) and
+    // the `_rnd` (flag-free, direction-on-`Rounding`) wrapper surfaces. The two
+    // must be bit-identical (they forward to the same core body); the `_ctx`
+    // result then carries the usual value/flags check against expected.
+    DecRnd(Decimal128, Decimal128, bool),
     Bool(bool, bool),
     Cmp(DecimalComparison, bool),
     Int(i64, bool),
@@ -118,7 +145,7 @@ fn op_at(case: &Case, i: usize) -> &str {
     case.operands.get(i).map(|s| s.as_str()).unwrap_or("")
 }
 
-fn plan(case: &Case, ctx: &DecimalContext) -> Plan {
+fn plan(case: &Case, ctx: &DecimalContext, rnd: Rounding) -> Plan {
     let pc = pctx(case, ctx);
     let op = case.operation.as_str();
 
@@ -138,7 +165,8 @@ fn plan(case: &Case, ctx: &DecimalContext) -> Plan {
         "multiply" => bin(case, pc, true, |x, y| ctx.multiply(x, y)),
         "divide" => bin(case, pc, true, |x, y| ctx.divide(x, y)),
 
-        // Ternary fma: corpus fma(a,b,c) = a*b + c == ctx.fma(a, b, c).
+        // Ternary fma: corpus fma(a,b,c) = a*b + c. Cross-checked through the
+        // `_rnd` surface (`rnd.fma`) as well as `_ctx`.
         "fma" => {
             let (Some(a), Some(b), Some(c)) = (
                 decode(op_at(case, 0), pc),
@@ -147,17 +175,51 @@ fn plan(case: &Case, ctx: &DecimalContext) -> Plan {
             ) else {
                 return Plan::Skip;
             };
-            Plan::Dec(ctx.fma(a, b, c), DecimalStyle::Automatic, true)
+            Plan::DecRnd(ctx.fma(a, b, c), rnd.fma(a, b, c), true)
         }
 
-        // Unary math (flag-tracked).
-        "sqrt" => un(case, pc, true, DecimalStyle::Automatic, |x| {
-            ctx.square_root(x)
-        }),
-        "exp" => un(case, pc, true, DecimalStyle::Automatic, |x| ctx.exp(x)),
-        "exp10" => un(case, pc, true, DecimalStyle::Automatic, |x| ctx.exp10(x)),
-        "ln" => un(case, pc, true, DecimalStyle::Automatic, |x| ctx.ln(x)),
-        "log10" => un(case, pc, true, DecimalStyle::Automatic, |x| ctx.log10(x)),
+        // Unary math (flag-tracked `_ctx`, cross-checked against `_rnd`).
+        "sqrt" => un_rnd(case, pc, |x| ctx.square_root(x), |x| rnd.square_root(x)),
+        "exp" => un_rnd(case, pc, |x| ctx.exp(x), |x| rnd.exp(x)),
+        "exp10" => un_rnd(case, pc, |x| ctx.exp10(x), |x| rnd.exp10(x)),
+        "ln" => un_rnd(case, pc, |x| ctx.ln(x), |x| rnd.ln(x)),
+        "log10" => un_rnd(case, pc, |x| ctx.log10(x), |x| rnd.log10(x)),
+
+        // Native-only power/root/compound corpus — cross-checked `_ctx` vs `_rnd`.
+        "pow" => {
+            let (Some(x), Some(y)) = (decode(op_at(case, 0), pc), decode(op_at(case, 1), pc))
+            else {
+                return Plan::Skip;
+            };
+            Plan::DecRnd(ctx.raised_to(x, y), rnd.raised_to(x, y), true)
+        }
+        "pown" => {
+            let (Some(x), Ok(n)) = (
+                decode(op_at(case, 0), pc),
+                strip_quotes(op_at(case, 1)).parse::<i64>(),
+            ) else {
+                return Plan::Skip;
+            };
+            Plan::DecRnd(ctx.raised_to_int(x, n), rnd.raised_to_int(x, n), true)
+        }
+        "rootn" => {
+            let (Some(x), Ok(n)) = (
+                decode(op_at(case, 0), pc),
+                strip_quotes(op_at(case, 1)).parse::<i64>(),
+            ) else {
+                return Plan::Skip;
+            };
+            Plan::DecRnd(ctx.nth_root(x, n), rnd.nth_root(x, n), true)
+        }
+        "compound" => {
+            let (Some(x), Ok(n)) = (
+                decode(op_at(case, 0), pc),
+                strip_quotes(op_at(case, 1)).parse::<i64>(),
+            ) else {
+                return Plan::Skip;
+            };
+            Plan::DecRnd(ctx.compounded(x, n), rnd.compounded(x, n), true)
+        }
 
         // Round to integral (flag-tracked on the context, then the quiet directed
         // forms on the Rounding direction).
@@ -318,6 +380,21 @@ fn un(
         return Plan::Skip;
     };
     Plan::Dec(body(x), style, check_flags)
+}
+
+/// A unary op evaluated through both wrapper surfaces: `_ctx` (flag-tracking) and
+/// `_rnd` (flag-free, direction on `Rounding`). The two results must be
+/// bit-identical; the `_ctx` result carries the value/flags check.
+fn un_rnd(
+    case: &Case,
+    pc: Option<&DecimalContext>,
+    ctx_body: impl Fn(Decimal128) -> Decimal128,
+    rnd_body: impl Fn(Decimal128) -> Decimal128,
+) -> Plan {
+    let Some(x) = decode(op_at(case, 0), pc) else {
+        return Plan::Skip;
+    };
+    Plan::DecRnd(ctx_body(x), rnd_body(x), true)
 }
 
 fn bin(
@@ -487,6 +564,37 @@ fn strip_quotes(s: &str) -> &str {
 }
 
 // MARK: - Comparison
+
+/// Verify the `_rnd` wrapper matches the `_ctx` wrapper bit-for-bit (they forward
+/// to the same core `_rnd_ctxnull` body, so the flag-free result must equal the
+/// flag-tracking one), then run the usual value/flags check on the `_ctx` result.
+/// This is how the flag-free math surface is validated across every port from the
+/// shared corpus — no new vectors required.
+fn compare_dec_rnd(
+    case: &Case,
+    ctx_result: Decimal128,
+    rnd_result: Decimal128,
+    ctx: &DecimalContext,
+    check_flags: bool,
+    out: &mut Outcome,
+) {
+    if ctx_result.to_bid128() != rnd_result.to_bid128() {
+        let got = format!(
+            "{} (wrapper _rnd/_ctx diverge)",
+            rnd_result.string(DecimalStyle::Automatic)
+        );
+        finish(case, false, false, ctx, &got, out);
+        return;
+    }
+    compare_dec(
+        case,
+        ctx_result,
+        DecimalStyle::Automatic,
+        ctx,
+        check_flags,
+        out,
+    );
+}
 
 fn compare_dec(
     case: &Case,
