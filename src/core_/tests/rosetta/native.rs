@@ -65,6 +65,8 @@ fn operation_for(name: &str) -> Option<&'static str> {
         "d128_fitsInt64" => "fitsint64",
         "d128_fitsUInt64" => "fitsuint64",
         "d128_square_ctx" => "square",
+        "d128_from_bid64" => "from_bid64",
+        "d128_from_dpd64" => "from_dpd64",
         _ => return None,
     };
     Some(op)

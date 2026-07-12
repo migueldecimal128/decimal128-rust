@@ -145,6 +145,13 @@ fn op_at(case: &Case, i: usize) -> &str {
     case.operands.get(i).map(|s| s.as_str()).unwrap_or("")
 }
 
+/// Parse a 16-hex decimal64 word (optionally bracketed) to its raw bits, for the
+/// op-specific from_bid64/from_dpd64 operand.
+fn decode64_hex(s: &str) -> u64 {
+    let t = s.trim_start_matches('[').trim_end_matches(']');
+    u64::from_str_radix(t, 16).unwrap_or(0)
+}
+
 fn plan(case: &Case, ctx: &DecimalContext, rnd: Rounding) -> Plan {
     let pc = pctx(case, ctx);
     let op = case.operation.as_str();
@@ -340,6 +347,20 @@ fn plan(case: &Case, ctx: &DecimalContext, rnd: Rounding) -> Plan {
         // Range predicates (quiet Bool) — public `fits_i64` / `fits_u64`.
         "fitsint64" => pred(case, pc, |x| x.fits_i64()),
         "fitsuint64" => pred(case, pc, |x| x.fits_u64()),
+
+        // Decimal64 -> decimal128 widening decode via the public constructors.
+        // Operand 0 is a 16-hex decimal64 word (op-specific parse), not a generic
+        // bid128/dpd128 form. Quiet exact decode: no flags to check.
+        "from_bid64" => Plan::Dec(
+            Decimal128::from_bid64(decode64_hex(op_at(case, 0))),
+            DecimalStyle::Automatic,
+            false,
+        ),
+        "from_dpd64" => Plan::Dec(
+            Decimal128::from_dpd64(decode64_hex(op_at(case, 0))),
+            DecimalStyle::Automatic,
+            false,
+        ),
 
         // Total order (no flags).
         "totalorder" => {

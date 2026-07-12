@@ -258,6 +258,14 @@ fn parse_cmp(s: &str) -> i64 {
     }
 }
 
+/// Parse operand 0 as a 16-hex decimal64 word (optionally bracketed,
+/// `[XXXXXXXXXXXXXXXX]`) to its raw bits. Op-specific: the from_bid64/from_dpd64
+/// operand is a decimal64 encoding, NOT a 32-hex bid128 the generic decoder wants.
+fn decode64_hex(s: &str) -> i64 {
+    let t = s.trim_start_matches('[').trim_end_matches(']');
+    u64::from_str_radix(t, 16).unwrap_or(0) as i64
+}
+
 /// Expected `.int` result: the decimal integer in the result column, with
 /// `i64::MIN` as the junk/sentinel fallback.
 fn int_expected(case: &Case) -> Val {
@@ -806,6 +814,17 @@ fn dispatch(case: &Case, ctx: &Context) -> Option<(Val, Val, bool)> {
 
         // Native-only: isQNaN predicate.
         "isqnan" => bool_unary(case, ctx, d128_isQNAN),
+
+        // Decimal64 -> decimal128 widening decode. Operand 0 is a 16-hex
+        // decimal64 word (op-specific parse), NOT a generic bid128/dpd128 form.
+        "from_bid64" => {
+            let bits = decode64_hex(&case.operands[0]);
+            Some((Val::Dec(d128_from_bid64(bits)), exp_dec(), false))
+        }
+        "from_dpd64" => {
+            let bits = decode64_hex(&case.operands[0]);
+            Some((Val::Dec(d128_from_dpd64(bits)), exp_dec(), false))
+        }
 
         _ => None,
     }
