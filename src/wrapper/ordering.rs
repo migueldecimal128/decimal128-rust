@@ -6,8 +6,9 @@
 use super::{Decimal128, DecimalComparison, DecimalContext};
 use crate::core_::{
     compareTotalOrder, compareTotalOrderMag, d128_comparePartial, d128_comparePartial_ctx,
-    d128_comparePartialSignaling_ctx, d128_isEqual, d128_isLess, d128_isLessEqual,
-    d128_isTotallyOrdered, d128_isTotallyOrderedMag, d128_isUnordered,
+    d128_comparePartialSignaling_ctx, d128_isEqual, d128_isGreater, d128_isGreaterEqual,
+    d128_isLess, d128_isLessEqual, d128_isNotEqual, d128_isTotallyOrdered,
+    d128_isTotallyOrderedMag, d128_isUnordered,
 };
 
 /// A total-order signum (−1/0/+1) → comparison (never `Unordered`).
@@ -42,15 +43,25 @@ impl Decimal128 {
         d128_isTotallyOrderedMag(self.core(), other.core())
     }
 
-    // Quiet boolean predicates (the minimal set; the rest reduce to `compared`).
+    // Quiet boolean predicates (the named IEEE forms; the remaining
+    // unordered-composite forms reduce to `compared`).
     pub fn is_equal(self, other: Decimal128) -> bool {
         d128_isEqual(self.core(), other.core())
+    }
+    pub fn is_not_equal(self, other: Decimal128) -> bool {
+        d128_isNotEqual(self.core(), other.core())
     }
     pub fn is_less(self, other: Decimal128) -> bool {
         d128_isLess(self.core(), other.core())
     }
     pub fn is_less_than_or_equal_to(self, other: Decimal128) -> bool {
         d128_isLessEqual(self.core(), other.core())
+    }
+    pub fn is_greater(self, other: Decimal128) -> bool {
+        d128_isGreater(self.core(), other.core())
+    }
+    pub fn is_greater_than_or_equal_to(self, other: Decimal128) -> bool {
+        d128_isGreaterEqual(self.core(), other.core())
     }
     pub fn is_unordered(self, other: Decimal128) -> bool {
         d128_isUnordered(self.core(), other.core())

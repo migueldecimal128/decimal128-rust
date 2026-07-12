@@ -251,6 +251,19 @@ fn comparison_and_predicates() {
     assert!(d(2).is_less_than_or_equal_to(d(2)));
     assert!(d(2).is_equal(d(2)));
     assert!(Decimal128::NAN.is_unordered(d(1)));
+
+    // Named quiet complements: is_not_equal / is_greater / is_greater_than_or_equal_to.
+    assert!(d(2).is_not_equal(d(3)));
+    assert!(!d(2).is_not_equal(d(2)));
+    assert!(d(3).is_greater(d(2)));
+    assert!(!d(2).is_greater(d(3)));
+    assert!(d(3).is_greater_than_or_equal_to(d(2)));
+    assert!(d(2).is_greater_than_or_equal_to(d(2)));
+    assert!(!d(2).is_greater_than_or_equal_to(d(3)));
+    // NaN is unordered: not-equal is true, the ordering predicates are false.
+    assert!(d(2).is_not_equal(Decimal128::NAN));
+    assert!(!d(2).is_greater(Decimal128::NAN));
+    assert!(!d(2).is_greater_than_or_equal_to(Decimal128::NAN));
 }
 
 #[test]
