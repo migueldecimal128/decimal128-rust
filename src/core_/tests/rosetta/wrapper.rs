@@ -221,6 +221,9 @@ fn plan(case: &Case, ctx: &DecimalContext, rnd: Rounding) -> Plan {
             Plan::DecRnd(ctx.compounded(x, n), rnd.compounded(x, n), true)
         }
 
+        // square — unary `x*x` (flag-tracked `_ctx`, cross-checked vs `_rnd`).
+        "square" => un_rnd(case, pc, |x| ctx.squared(x), |x| rnd.squared(x)),
+
         // Round to integral (flag-tracked on the context, then the quiet directed
         // forms on the Rounding direction).
         "tointegralx" => un(case, pc, true, DecimalStyle::Automatic, |x| {
@@ -333,6 +336,10 @@ fn plan(case: &Case, ctx: &DecimalContext, rnd: Rounding) -> Plan {
         "issubnormal" => pred(case, pc, |x| x.is_subnormal()),
         "iszero" => pred(case, pc, |x| x.is_zero()),
         "issigned" => pred(case, pc, |x| x.is_sign_negative()),
+
+        // Range predicates (quiet Bool) — public `fits_i64` / `fits_u64`.
+        "fitsint64" => pred(case, pc, |x| x.fits_i64()),
+        "fitsuint64" => pred(case, pc, |x| x.fits_u64()),
 
         // Total order (no flags).
         "totalorder" => {

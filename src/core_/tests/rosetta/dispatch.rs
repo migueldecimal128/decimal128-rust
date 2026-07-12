@@ -726,6 +726,14 @@ fn dispatch(case: &Case, ctx: &Context) -> Option<(Val, Val, bool)> {
             ))
         }
 
+        // Range predicates (quiet Bool) + square (unary ctx). Native-corpus only.
+        "fitsint64" => bool_unary(case, ctx, d128_fitsInt64),
+        "fitsuint64" => bool_unary(case, ctx, d128_fitsUInt64),
+        "square" => {
+            let x = decode_operand(&case.operands[0], case.source, ctx);
+            Some((Val::Dec(d128_square_ctx(x, ctx)), exp_dec(), false))
+        }
+
         // Native-only: pow/pown/rootn/compound (the sole corpus exercising them).
         "pow" => {
             let x = decode_operand(&case.operands[0], case.source, ctx);

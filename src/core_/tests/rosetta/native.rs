@@ -62,6 +62,9 @@ fn operation_for(name: &str) -> Option<&'static str> {
         "d128_maximumMagnitudeNumber_ctx" => "maxmag",
         "d128_totalOrder" => "totalorder",
         "d128_totalOrderMag" => "totalordermag",
+        "d128_fitsInt64" => "fitsint64",
+        "d128_fitsUInt64" => "fitsuint64",
+        "d128_square_ctx" => "square",
         _ => return None,
     };
     Some(op)
