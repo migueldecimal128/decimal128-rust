@@ -113,6 +113,12 @@ fn evaluate(case: &Case, out: &mut Outcome) {
         Plan::Bool(actual, check_flags) => compare_bool(case, actual, &ctx, check_flags, out),
         Plan::Cmp(actual, check_flags) => compare_cmp(case, actual, &ctx, check_flags, out),
         Plan::Int(actual, check_flags) => compare_int(case, actual, &ctx, check_flags, out),
+        Plan::Fail(why) => {
+            out.failed += 1;
+            if out.failures.len() < FAILURE_CAP {
+                out.failures.push(why);
+            }
+        }
     }
 }
 
@@ -129,6 +135,9 @@ enum Plan {
     Cmp(DecimalComparison, bool),
     Int(i64, bool),
     Skip,
+    // A hard failure with a ready-made message (e.g. a wrapper predicate method
+    // disagreeing with the three-way reduction it must equal).
+    Fail(String),
 }
 
 /// The operand parse context: only dectest follows GDAS convertFromDecimalCharacter
@@ -463,7 +472,13 @@ fn int_op(case: &Case, pc: Option<&DecimalContext>, body: impl Fn(Decimal128) ->
     Plan::Int(body(x), true)
 }
 
-/// Evaluate an IEEE compare predicate by deriving it from the three-way result.
+/// Evaluate an IEEE compare predicate, both ways, and require they agree: (1)
+/// *derive* it from the three-way `compare`/`compare_signaling` result — the public
+/// reduction the family is defined by, and also the flag source (quiet predicates
+/// signal on sNaN, signaling on any NaN, accumulated into `ctx`); and (2) *validate*
+/// the actual public wrapper predicate method (`x.is_not_greater(y)`,
+/// `ctx.is_greater_signaling(x, y)`, …). The method must equal the derivation, and
+/// both are then checked against the corpus (value + flags).
 fn pred_cmp(
     case: &Case,
     ctx: &DecimalContext,
@@ -473,12 +488,63 @@ fn pred_cmp(
     let (Some(x), Some(y)) = (decode(op_at(case, 0), pc), decode(op_at(case, 1), pc)) else {
         return Plan::Skip;
     };
+    let op = case.operation.as_str();
+    // The three-way call must still run so `ctx` accumulates flags.
     let c = if signaling {
         ctx.compare_signaling(x, y)
     } else {
         ctx.compare(x, y)
     };
-    Plan::Bool(predicate_bool(c, case.operation.as_str()), true)
+    let derived = predicate_bool(c, op);
+    let actual = if signaling {
+        signaling_predicate(op, ctx, x, y)
+    } else {
+        quiet_predicate(op, x, y)
+    };
+    if actual != derived {
+        return Plan::Fail(format!(
+            "[{}] {}: wrapper method = {actual} but three-way reduction = {derived}: {}",
+            source_tag(case.source),
+            op,
+            case.text,
+        ));
+    }
+    Plan::Bool(actual, true)
+}
+
+/// The actual quiet wrapper predicate methods on the value type (flag-free).
+fn quiet_predicate(op: &str, x: Decimal128, y: Decimal128) -> bool {
+    match op {
+        "isequal" => x.is_equal(y),
+        "isnotequal" => x.is_not_equal(y),
+        "isless" => x.is_less(y),
+        "islessequal" => x.is_less_than_or_equal_to(y),
+        "isgreater" => x.is_greater(y),
+        "isgreaterequal" => x.is_greater_than_or_equal_to(y),
+        "isunordered" => x.is_unordered(y),
+        "isnotgreater" => x.is_not_greater(y),
+        "isnotless" => x.is_not_less(y),
+        "isordered" => x.is_ordered(y),
+        "isgreaterunordered" => x.is_greater_unordered(y),
+        "islessunordered" => x.is_less_unordered(y),
+        _ => false,
+    }
+}
+
+/// The actual signaling wrapper predicate methods on the context receiver (they
+/// raise `invalidOperation` into `ctx` on any NaN operand).
+fn signaling_predicate(op: &str, ctx: &DecimalContext, x: Decimal128, y: Decimal128) -> bool {
+    match op {
+        "sig_less" => ctx.is_less_signaling(x, y),
+        "sig_less_equal" => ctx.is_less_than_or_equal_to_signaling(x, y),
+        "sig_greater" => ctx.is_greater_signaling(x, y),
+        "sig_greater_equal" => ctx.is_greater_than_or_equal_to_signaling(x, y),
+        "sig_not_greater" => ctx.is_not_greater_signaling(x, y),
+        "sig_not_less" => ctx.is_not_less_signaling(x, y),
+        "sig_greater_unordered" => ctx.is_greater_unordered_signaling(x, y),
+        "sig_less_unordered" => ctx.is_less_unordered_signaling(x, y),
+        _ => false,
+    }
 }
 
 fn predicate_bool(c: DecimalComparison, op: &str) -> bool {
