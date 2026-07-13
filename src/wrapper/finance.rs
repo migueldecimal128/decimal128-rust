@@ -45,11 +45,15 @@ impl Finance {
     }
 
     /// Future value with compound interest: principal × (1 + rate)^periods.
-    pub fn compound_interest(principal: Decimal128, rate: Decimal128, periods: i64) -> Decimal128 {
+    pub fn compound_interest(
+        principal: Decimal128,
+        rate: Decimal128,
+        num_periods: i64,
+    ) -> Decimal128 {
         Decimal128::from_core(d128_compoundInterest_tte(
             principal.core(),
             rate.core(),
-            periods,
+            num_periods,
         ))
     }
 
