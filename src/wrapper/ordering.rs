@@ -6,9 +6,14 @@
 use super::{Decimal128, DecimalComparison, DecimalContext};
 use crate::core_::{
     compareTotalOrder, compareTotalOrderMag, d128_comparePartial, d128_comparePartial_ctx,
-    d128_comparePartialSignaling_ctx, d128_isEqual, d128_isGreater, d128_isGreaterEqual,
-    d128_isLess, d128_isLessEqual, d128_isNotEqual, d128_isTotallyOrdered,
-    d128_isTotallyOrderedMag, d128_isUnordered,
+    d128_comparePartialSignaling_ctx, d128_isEqual, d128_isEqualSignaling_ctx, d128_isGreater,
+    d128_isGreaterEqual, d128_isGreaterEqualSignaling_ctx, d128_isGreaterSignaling_ctx,
+    d128_isGreaterUnordered, d128_isGreaterUnorderedSignaling_ctx, d128_isLess, d128_isLessEqual,
+    d128_isLessEqualSignaling_ctx, d128_isLessSignaling_ctx, d128_isLessUnordered,
+    d128_isLessUnorderedSignaling_ctx, d128_isNotEqual, d128_isNotEqualSignaling_ctx,
+    d128_isNotGreater, d128_isNotGreaterSignaling_ctx, d128_isNotLess, d128_isNotLessSignaling_ctx,
+    d128_isOrdered, d128_isOrderedSignaling_ctx, d128_isTotallyOrdered, d128_isTotallyOrderedMag,
+    d128_isUnordered, d128_isUnorderedSignaling_ctx,
 };
 
 /// A total-order signum (−1/0/+1) → comparison (never `Unordered`).
@@ -66,6 +71,21 @@ impl Decimal128 {
     pub fn is_unordered(self, other: Decimal128) -> bool {
         d128_isUnordered(self.core(), other.core())
     }
+    pub fn is_not_greater(self, other: Decimal128) -> bool {
+        d128_isNotGreater(self.core(), other.core())
+    }
+    pub fn is_not_less(self, other: Decimal128) -> bool {
+        d128_isNotLess(self.core(), other.core())
+    }
+    pub fn is_ordered(self, other: Decimal128) -> bool {
+        d128_isOrdered(self.core(), other.core())
+    }
+    pub fn is_greater_unordered(self, other: Decimal128) -> bool {
+        d128_isGreaterUnordered(self.core(), other.core())
+    }
+    pub fn is_less_unordered(self, other: Decimal128) -> bool {
+        d128_isLessUnordered(self.core(), other.core())
+    }
 }
 
 // MARK: - Context-receiver comparison (flag-tracking, §11).
@@ -93,5 +113,42 @@ impl DecimalContext {
             b.core(),
             self.core(),
         ))
+    }
+
+    pub fn is_equal_signaling(&self, a: Decimal128, b: Decimal128) -> bool {
+        d128_isEqualSignaling_ctx(a.core(), b.core(), self.core())
+    }
+    pub fn is_not_equal_signaling(&self, a: Decimal128, b: Decimal128) -> bool {
+        d128_isNotEqualSignaling_ctx(a.core(), b.core(), self.core())
+    }
+    pub fn is_less_signaling(&self, a: Decimal128, b: Decimal128) -> bool {
+        d128_isLessSignaling_ctx(a.core(), b.core(), self.core())
+    }
+    pub fn is_less_than_or_equal_to_signaling(&self, a: Decimal128, b: Decimal128) -> bool {
+        d128_isLessEqualSignaling_ctx(a.core(), b.core(), self.core())
+    }
+    pub fn is_greater_signaling(&self, a: Decimal128, b: Decimal128) -> bool {
+        d128_isGreaterSignaling_ctx(a.core(), b.core(), self.core())
+    }
+    pub fn is_greater_than_or_equal_to_signaling(&self, a: Decimal128, b: Decimal128) -> bool {
+        d128_isGreaterEqualSignaling_ctx(a.core(), b.core(), self.core())
+    }
+    pub fn is_unordered_signaling(&self, a: Decimal128, b: Decimal128) -> bool {
+        d128_isUnorderedSignaling_ctx(a.core(), b.core(), self.core())
+    }
+    pub fn is_not_greater_signaling(&self, a: Decimal128, b: Decimal128) -> bool {
+        d128_isNotGreaterSignaling_ctx(a.core(), b.core(), self.core())
+    }
+    pub fn is_not_less_signaling(&self, a: Decimal128, b: Decimal128) -> bool {
+        d128_isNotLessSignaling_ctx(a.core(), b.core(), self.core())
+    }
+    pub fn is_ordered_signaling(&self, a: Decimal128, b: Decimal128) -> bool {
+        d128_isOrderedSignaling_ctx(a.core(), b.core(), self.core())
+    }
+    pub fn is_greater_unordered_signaling(&self, a: Decimal128, b: Decimal128) -> bool {
+        d128_isGreaterUnorderedSignaling_ctx(a.core(), b.core(), self.core())
+    }
+    pub fn is_less_unordered_signaling(&self, a: Decimal128, b: Decimal128) -> bool {
+        d128_isLessUnorderedSignaling_ctx(a.core(), b.core(), self.core())
     }
 }

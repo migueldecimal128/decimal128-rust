@@ -267,6 +267,58 @@ fn comparison_and_predicates() {
 }
 
 #[test]
+fn compare_family_predicates() {
+    // Quiet unordered-composite predicates for an ordered pair (2 < 3).
+    assert!(d(2).is_not_greater(d(3)));
+    assert!(!d(3).is_not_greater(d(2)));
+    assert!(d(3).is_not_less(d(2)));
+    assert!(!d(2).is_not_less(d(3)));
+    assert!(d(2).is_ordered(d(3)));
+    assert!(!d(2).is_greater_unordered(d(3)));
+    assert!(d(3).is_greater_unordered(d(2)));
+    assert!(d(2).is_less_unordered(d(3)));
+    assert!(!d(3).is_less_unordered(d(2)));
+
+    // A NaN operand is unordered: the *_unordered / not-* forms are true,
+    // is_ordered is false.
+    let nan = Decimal128::NAN;
+    assert!(d(2).is_not_greater(nan));
+    assert!(d(2).is_not_less(nan));
+    assert!(d(2).is_greater_unordered(nan));
+    assert!(d(2).is_less_unordered(nan));
+    assert!(!d(2).is_ordered(nan));
+
+    // Signaling predicates on DecimalContext.
+    let ctx = DecimalContext::new();
+    assert!(ctx.is_greater_signaling(d(3), d(2)));
+    assert!(!ctx.is_greater_signaling(d(2), d(3)));
+    assert!(ctx.is_not_greater_signaling(d(2), d(3)));
+    assert!(ctx.is_less_signaling(d(2), d(3)));
+    assert!(ctx.is_not_less_signaling(d(3), d(2)));
+    assert!(ctx.is_ordered_signaling(d(2), d(3)));
+    assert!(ctx.is_equal_signaling(d(2), d(2)));
+    assert!(ctx.is_not_equal_signaling(d(2), d(3)));
+    // Ordered operands raise no flag.
+    assert!(ctx.raised_flags().is_empty());
+
+    // Any NaN operand raises invalidOperation for the signaling form.
+    let ctx2 = DecimalContext::new();
+    assert!(ctx2.is_unordered_signaling(d(2), Decimal128::NAN));
+    assert!(
+        ctx2.raised_flags()
+            .contains(DecimalFlags::INVALID_OPERATION)
+    );
+
+    let ctx3 = DecimalContext::new();
+    assert!(ctx3.is_greater_unordered_signaling(d(2), Decimal128::NAN));
+    assert!(ctx3.is_less_unordered_signaling(d(2), Decimal128::NAN));
+    assert!(
+        ctx3.raised_flags()
+            .contains(DecimalFlags::INVALID_OPERATION)
+    );
+}
+
+#[test]
 fn interchange_roundtrip() {
     for &v in &[d(0), d(5), d(-5), d(1000), Decimal128::INFINITY] {
         assert_eq!(Decimal128::from_bid128(v.to_bid128()), v);
