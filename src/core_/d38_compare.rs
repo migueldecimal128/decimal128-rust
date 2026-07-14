@@ -4,7 +4,7 @@
 use super::d38::{D38, d38_qExp, d38_u128};
 use crate::primitive::{U256, cmp_int_128x128, mulPow10_256_128};
 
-pub(crate) fn cmpMagD38(x: D38, y: D38) -> i64 {
+pub(crate) fn d38_cmpMag(x: D38, y: D38) -> i64 {
     let q_delta = d38_qExp(x) - d38_qExp(y);
     if q_delta == 0 {
         return cmp_int_128x128(x.coeffLo64, x.coeffHi64, y.coeffLo64, y.coeffHi64);

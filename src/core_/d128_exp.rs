@@ -91,7 +91,7 @@ fn expImplFNZ(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
             0,
             0,
         );
-        r = addWide38(
+        r = d38_addWide(
             d38_signFlag(xd),
             d38_qExp(xd),
             U256::from_lo(d38_u128(xd).0),
@@ -103,7 +103,7 @@ fn expImplFNZ(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
 
     // exp(r) = exp(r/8)^8 — three squarings.
     let r_prime = d38_divide(r, D38_EIGHT);
-    let mut e = padeEval(r_prime, &padeExpPWeights, &padeExpQWeights);
+    let mut e = d38_padeEval(r_prime, &padeExpPWeights, &padeExpQWeights);
     e = d38_square(e);
     e = d38_square(e);
     e = d38_square(e);
@@ -124,13 +124,13 @@ fn expImplFNZ(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
 
 fn exp10ImplFNZ(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     let xd = D38::from_sign_qexp(d128_signFlag(x), d128_qExp(x), x.ubdLo64, d128_hi49(x));
-    exp10FromD38(xd, rounding, ctxnull)
+    d128_exp10_from_d38(xd, rounding, ctxnull)
 }
 
 /// 10^xd for a 38-digit argument, lowered to D128 with the caller's rounding.
 /// `pow` feeds the full-precision `y · log10(x)` product directly, so the result
 /// is rounded exactly once.
-pub(crate) fn exp10FromD38(xd: D38, rounding: Round, ctxnull: Option<&Context>) -> D128 {
+pub(crate) fn d128_exp10_from_d38(xd: D38, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     // Exact fast path: 10^(integer) is exact (avoids transcendental error).
     let l = d38_toLongOrMin(xd);
     if l != i64::MIN {
@@ -164,7 +164,7 @@ pub(crate) fn exp10FromD38(xd: D38, rounding: Round, ctxnull: Option<&Context>) 
 
     // 10^r = 10^(r/8)^8 — three squarings.
     let r_prime = d38_divide(r, D38_EIGHT);
-    let mut z = padeEval(r_prime, &padeExp10PWeights, &padeExp10QWeights);
+    let mut z = d38_padeEval(r_prime, &padeExp10PWeights, &padeExp10QWeights);
     z = d38_square(z);
     z = d38_square(z);
     z = d38_square(z);

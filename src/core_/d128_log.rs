@@ -68,7 +68,7 @@ fn logDispatch(x: D128, isLog10: bool, rounding: Round, ctxnull: Option<&Context
 
 fn logImplFNZ(x: D128, isLog10: bool, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     let xd = D38::from_sign_qexp(false, d128_qExp(x), x.ubdLo64, d128_hi49(x));
-    let r = logMagnitudeD38(xd, isLog10);
+    let r = d38_logMagnitude(xd, isLog10);
 
     let result = finalize_128_ctxnull(
         d38_signFlag(r),
@@ -95,7 +95,7 @@ fn logImplFNZ(x: D128, isLog10: bool, rounding: Round, ctxnull: Option<&Context>
 /// The 38-digit ln / log10 of a positive finite-nonzero value, as a D38 *before*
 /// lowering to D128. `pow` consumes this directly so the `y · log10(x)` product
 /// keeps full precision (a single final round). `xd` is the sign-stripped operand.
-pub(crate) fn logMagnitudeD38(xd: D38, isLog10: bool) -> D38 {
+pub(crate) fn d38_logMagnitude(xd: D38, isLog10: bool) -> D38 {
     // Argument reduction: x = k·10^e with k the rounded leading digit, so
     // c' = x / (k·10^e) ∈ [~0.75, 1.5).
     let mut e_exp = d38_sciExp(xd);
@@ -112,7 +112,7 @@ pub(crate) fn logMagnitudeD38(xd: D38, isLog10: bool) -> D38 {
     // enough for the [9,9] Padé. ln(c') = 2^N · ln(c'^(1/2^N)).
     let mut z_arg = d38_subtract(c_prime, D38_ONE);
     let mut sqrt_count: i64 = 0;
-    while cmpMagD38(z_arg, Z_THRESHOLD) >= 0 {
+    while d38_cmpMag(z_arg, Z_THRESHOLD) >= 0 {
         c_prime = d38_sqrt(c_prime);
         z_arg = d38_subtract(c_prime, D38_ONE);
         sqrt_count += 1;
@@ -123,7 +123,7 @@ pub(crate) fn logMagnitudeD38(xd: D38, isLog10: bool) -> D38 {
     } else {
         &padeLnPWeights
     };
-    let mut r = padeEval(z_arg, p_weights, &padeLogQWeights);
+    let mut r = d38_padeEval(z_arg, p_weights, &padeLogQWeights);
     r = d38_multiply(r, z_arg); // log(c'^(1/2^N)) ≈ z·P(z)/Q(z)
     let two_pow_n = d38_fromInt32(1i64 << sqrt_count); // 2^N
     let e_val = d38_fromInt32(e_exp);
@@ -142,7 +142,7 @@ pub(crate) fn logMagnitudeD38(xd: D38, isLog10: bool) -> D38 {
 
 /// [9,9] Padé: returns P(z)/Q(z) via Horner with fused multiply-adds. Shared by
 /// the ln/log10 and exp/exp10 kernels.
-pub(crate) fn padeEval(zArg: D38, p: &[D38], q: &[D38]) -> D38 {
+pub(crate) fn d38_padeEval(zArg: D38, p: &[D38], q: &[D38]) -> D38 {
     let mut p_acc = p[p.len() - 1];
     let mut i = p.len() as i64 - 2;
     while i >= 0 {

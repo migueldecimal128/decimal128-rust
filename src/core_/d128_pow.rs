@@ -130,9 +130,9 @@ fn powFnzFnz(x: D128, y: D128, rounding: Round, ctxnull: Option<&Context>) -> D1
     let yd = D38::from_sign_qexp(d128_signFlag(y), d128_qExp(y), y.ubdLo64, d128_hi49(y));
 
     // x^y = exp10(y · log10(x)), full 38-digit precision through the product.
-    let log10_x = logMagnitudeD38(xd, true);
+    let log10_x = d38_logMagnitude(xd, true);
     let y_log10_x = d38_multiply(yd, log10_x);
-    let result = exp10FromD38(y_log10_x, rounding, ctxnull);
+    let result = d128_exp10_from_d38(y_log10_x, rounding, ctxnull);
 
     // GDAS preferred exponent ⌊y·Q(x)⌋ (only for a finite-nonzero result).
     if d128_isFNZ(result) {

@@ -4,7 +4,7 @@
 // type, its accessors, and multiply/square (which route through finalize38).
 // d38_format (string rendering) is deferred to the print wave.
 
-use super::d38_finalize::finalize38_256;
+use super::d38_finalize::d38_finalize_256;
 use crate::primitive::{
     RESIDUE_EXACT, U128, digitLen_int_128, fromLoHi_128_64x64, isZero_bool_128, mul_256_128x128,
 };
@@ -53,7 +53,7 @@ pub(crate) fn d38_multiply(x: D38, y: D38) -> D38 {
     let z_sign = d38_signFlag(x) != d38_signFlag(y);
     let z_exp = d38_qExp(x).wrapping_add(d38_qExp(y));
     let u256 = mul_256_128x128(x.coeffLo64, x.coeffHi64, y.coeffLo64, y.coeffHi64);
-    finalize38_256(z_sign, z_exp, u256, RESIDUE_EXACT)
+    d38_finalize_256(z_sign, z_exp, u256, RESIDUE_EXACT)
 }
 
 pub(crate) fn d38_qExp(x: D38) -> i64 {
@@ -89,5 +89,5 @@ pub(crate) fn d38_u128(x: D38) -> U128 {
 pub(crate) fn d38_square(x: D38) -> D38 {
     let z_exp = d38_qExp(x).wrapping_add(d38_qExp(x));
     let u256 = mul_256_128x128(x.coeffLo64, x.coeffHi64, x.coeffLo64, x.coeffHi64);
-    finalize38_256(false, z_exp, u256, RESIDUE_EXACT)
+    d38_finalize_256(false, z_exp, u256, RESIDUE_EXACT)
 }

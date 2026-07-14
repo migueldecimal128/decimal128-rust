@@ -3,7 +3,7 @@
 // floor-root core, finalized at 38 digits.
 
 use super::d38::{D38, d38_digitLen, d38_isZero, d38_qExp, d38_signFlag, d38_u128};
-use super::d38_finalize::finalize38_256;
+use super::d38_finalize::d38_finalize_256;
 use super::u256_sqrt::sqrtFloorScaled;
 
 pub(crate) fn d38_sqrt(x: D38) -> D38 {
@@ -14,5 +14,5 @@ pub(crate) fn d38_sqrt(x: D38) -> D38 {
     verify!("", !d38_signFlag(x));
 
     let f = sqrtFloorScaled(d38_u128(x), d38_qExp(x), d38_digitLen(x));
-    finalize38_256(false, f.resultQExp, f.s, f.residue)
+    d38_finalize_256(false, f.resultQExp, f.s, f.residue)
 }

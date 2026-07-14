@@ -10,7 +10,7 @@ use crate::primitive::{
     isZero_bool_128, pow10_128_dw0, pow10_128_dw1,
 };
 
-pub(crate) fn finalize38_128(sign: bool, qExp: i64, u128: U128, residue: Residue) -> D38 {
+pub(crate) fn d38_finalize_128(sign: bool, qExp: i64, u128: U128, residue: Residue) -> D38 {
     if cmp_int_128x128_pow10(u128.dw0(), u128.dw1(), 38) < 0 {
         let round_up: i64 =
             if residue == RESIDUE_GT_HALF || (residue == RESIDUE_HALF && (u128.dw0() & 1) != 0) {
@@ -37,7 +37,7 @@ pub(crate) fn finalize38_128(sign: bool, qExp: i64, u128: U128, residue: Residue
     let qr = div1e1_q128res_128_magic(u128.dw0(), u128.dw1());
     let scaled_residue = qr.residue;
     let total_residue = residueMerge(scaled_residue, residue);
-    scaleDownTailD38(
+    d38_scaleDownTail(
         sign,
         qExp.wrapping_add(1),
         qr.quotDw0,
@@ -46,9 +46,9 @@ pub(crate) fn finalize38_128(sign: bool, qExp: i64, u128: U128, residue: Residue
     )
 }
 
-pub(crate) fn finalize38_256(sign: bool, qExp: i64, u256: U256, residue: Residue) -> D38 {
+pub(crate) fn d38_finalize_256(sign: bool, qExp: i64, u256: U256, residue: Residue) -> D38 {
     if isZero_bool_128(u256.dw2, u256.dw3) {
-        return finalize38_128(sign, qExp, fromLoHi_128_64x64(u256.dw0, u256.dw1), residue);
+        return d38_finalize_128(sign, qExp, fromLoHi_128_64x64(u256.dw0, u256.dw1), residue);
     }
     let digit_len = digitLen_int_256(u256.dw0, u256.dw1, u256.dw2, u256.dw3);
     let q_delta = digit_len - 38;
@@ -56,7 +56,7 @@ pub(crate) fn finalize38_256(sign: bool, qExp: i64, u256: U256, residue: Residue
     let qr = div_256_pow10_q128res(u256, q_delta);
     let scaled_residue = qr.residue;
     let total_residue = residueMerge(scaled_residue, residue);
-    scaleDownTailD38(
+    d38_scaleDownTail(
         sign,
         qExp.wrapping_add(q_delta),
         qr.quotDw0,
@@ -65,7 +65,7 @@ pub(crate) fn finalize38_256(sign: bool, qExp: i64, u256: U256, residue: Residue
     )
 }
 
-fn scaleDownTailD38(sign: bool, qExp: i64, u128Dw0: i64, u128Dw1: i64, residue: Residue) -> D38 {
+fn d38_scaleDownTail(sign: bool, qExp: i64, u128Dw0: i64, u128Dw1: i64, residue: Residue) -> D38 {
     let round_up: i64 =
         if residue == RESIDUE_GT_HALF || (residue == RESIDUE_HALF && (u128Dw0 & 1) != 0) {
             1

@@ -1,7 +1,7 @@
 // Fused multiply-add in the D38 domain: round38(x*y + c) with a SINGLE
 // round-half-even (no flags, no rounding mode) — the Horner step of the Pade
 // transcendental kernels. The wide-add core targets 38 digits and finalizes via
-// finalize38_256; intermediates never exceed 77 digits (< U256 max).
+// d38_finalize_256; intermediates never exceed 77 digits (< U256 max).
 
 use super::*;
 use crate::primitive::*;
@@ -14,9 +14,9 @@ pub(crate) fn d38_fma(x: D38, y: D38, c: D38) -> D38 {
     let prod_sign = d38_signFlag(x) != d38_signFlag(y);
     let prod_q = d38_qExp(x).wrapping_add(d38_qExp(y));
     if d38_isZero(c) {
-        return finalize38_256(prod_sign, prod_q, prod, RESIDUE_EXACT);
+        return d38_finalize_256(prod_sign, prod_q, prod, RESIDUE_EXACT);
     }
-    addWide38(
+    d38_addWide(
         prod_sign,
         prod_q,
         prod,
@@ -28,7 +28,7 @@ pub(crate) fn d38_fma(x: D38, y: D38, c: D38) -> D38 {
 
 /// Adds two wide signed values (sign, qExp, <=77-digit U256) and rounds the sum
 /// to a 38-digit D38 (round-half-even). Shared with the exp range reduction.
-pub(crate) fn addWide38(
+pub(crate) fn d38_addWide(
     prodSign: bool,
     prodQ: i64,
     prodCoeff: U256,
@@ -59,14 +59,14 @@ pub(crate) fn addWide38(
         n_coeff = prodCoeff;
     }
     if m_sign == n_sign {
-        return addWide38LikeSign(m_sign, m_q, m_coeff, n_q, n_coeff);
+        return d38_addWideLikeSign(m_sign, m_q, m_coeff, n_q, n_coeff);
     }
-    addWide38UnlikeSign(m_sign, m_q, m_coeff, n_sign, n_q, n_coeff)
+    d38_addWideUnlikeSign(m_sign, m_q, m_coeff, n_sign, n_q, n_coeff)
 }
 
 // |m| + |n| >= |m|; no cancellation. Keep m's digits, align n down (its tail
 // <= half an ULP at qAlign, captured as residue).
-fn addWide38LikeSign(sign: bool, mQ: i64, mCoeff: U256, nQ: i64, nCoeff: U256) -> D38 {
+fn d38_addWideLikeSign(sign: bool, mQ: i64, mCoeff: U256, nQ: i64, nCoeff: U256) -> D38 {
     let q_delta = mQ - nQ;
     verify!("", q_delta >= 0);
     let m_digit_len = digitLen_int_256(mCoeff.dw0, mCoeff.dw1, mCoeff.dw2, mCoeff.dw3);
@@ -94,12 +94,12 @@ fn addWide38LikeSign(sign: bool, mQ: i64, mCoeff: U256, nQ: i64, nCoeff: U256) -
         n_aligned.dw2,
         n_aligned.dw3,
     );
-    finalize38_256(sign, q_align, coeff_sum, qr.residue)
+    d38_finalize_256(sign, q_align, coeff_sum, qr.residue)
 }
 
 // Opposite signs: magnitude subtraction with possible cancellation. Extra
 // headroom preserves precision; the n-side residue inverts when |m| >= |n|.
-fn addWide38UnlikeSign(
+fn d38_addWideUnlikeSign(
     mSign: bool,
     mQ: i64,
     mCoeff: U256,
@@ -144,16 +144,16 @@ fn addWide38UnlikeSign(
     }
     if ds.swap {
         // |n| > |m|: result takes n's sign; m was exact, no inversion.
-        return finalize38_256(nSign, q_align, diff, residue);
+        return d38_finalize_256(nSign, q_align, diff, residue);
     }
     // |m| >= |n|: a non-exact n-residue means diff is one ULP too large by a
     // sub-ULP amount — decrement and invert the residue.
     if residue == RESIDUE_EXACT {
-        return finalize38_256(mSign, q_align, diff, RESIDUE_EXACT);
+        return d38_finalize_256(mSign, q_align, diff, RESIDUE_EXACT);
     }
     let one = U256::one();
     let dec = sub_256_256x256(
         diff.dw0, diff.dw1, diff.dw2, diff.dw3, one.dw0, one.dw1, one.dw2, one.dw3,
     );
-    finalize38_256(mSign, q_align, dec, residueSubtractionInverse(residue))
+    d38_finalize_256(mSign, q_align, dec, residueSubtractionInverse(residue))
 }

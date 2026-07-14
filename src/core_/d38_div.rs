@@ -1,9 +1,9 @@
 // D38 division (round-half-even, no flags), targeting 38 digits. Scales the
 // numerator so the quotient carries a full 38-39 digits, takes the U256 quotient
-// from u256DivRem128, and lets finalize38_256 scale the 39-digit case back down.
+// from u256DivRem128, and lets d38_finalize_256 scale the 39-digit case back down.
 
 use super::d38::{D38, D38_ZERO, d38_digitLen, d38_isZero, d38_qExp, d38_signFlag};
-use super::d38_finalize::finalize38_256;
+use super::d38_finalize::d38_finalize_256;
 use crate::primitive::u256DivRem128;
 use crate::primitive::{U256, mulPow10_256_128, residueFromRemainderDivisor_128};
 
@@ -26,5 +26,5 @@ pub(crate) fn d38_divide(x: D38, y: D38) -> D38 {
 
     // x/y = quotient * 10^(qExp(x) - qExp(y) - numeratorScale).
     let q_exp = d38_qExp(x) - d38_qExp(y) - numerator_scale;
-    finalize38_256(z_sign, q_exp, quot, residue)
+    d38_finalize_256(z_sign, q_exp, quot, residue)
 }
