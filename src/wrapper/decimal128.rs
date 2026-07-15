@@ -262,7 +262,7 @@ impl Decimal128 {
     }
 
     /// `self × 10^n`.
-    pub fn scaled_by_power_of_10(self, n: i64) -> Decimal128 {
+    pub fn scale_b(self, n: i64) -> Decimal128 {
         Decimal128::from_core(d128_scaleB_ctxnull(self.core, n, None))
     }
 

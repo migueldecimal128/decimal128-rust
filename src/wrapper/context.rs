@@ -150,7 +150,7 @@ impl DecimalContext {
     }
 
     /// `x × 10^n` (IEEE `scaleB`), flag-tracked through this context.
-    pub fn scaled_by_power_of_10(&self, x: Decimal128, n: i64) -> Decimal128 {
+    pub fn scale_b(&self, x: Decimal128, n: i64) -> Decimal128 {
         Decimal128::from_core(d128_scaleB_ctxnull(x.core(), n, Some(self.core())))
     }
 

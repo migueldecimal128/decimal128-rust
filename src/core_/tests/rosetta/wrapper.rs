@@ -313,11 +313,7 @@ fn plan(case: &Case, ctx: &DecimalContext, rnd: Rounding) -> Plan {
             ) else {
                 return Plan::Skip;
             };
-            Plan::Dec(
-                ctx.scaled_by_power_of_10(x, n),
-                DecimalStyle::Automatic,
-                true,
-            )
+            Plan::Dec(ctx.scale_b(x, n), DecimalStyle::Automatic, true)
         }
 
         // → Int: classification code, quantum exponent, int64 conversions.

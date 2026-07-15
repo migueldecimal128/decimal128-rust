@@ -76,8 +76,8 @@ fn arithmetic_methods() {
     assert!(d(7).remainder_near(d(2)) == d(-1)); // nearest: 7 = 4*2 - 1
     assert!(d(7).integer_divided_by(d(2)) == d(3));
     // scale / quantize.
-    assert!(d(5).scaled_by_power_of_10(3) == d(5000));
-    assert!(d(5000).scaled_by_power_of_10(-3) == d(5));
+    assert!(d(5).scale_b(3) == d(5000));
+    assert!(d(5000).scale_b(-3) == d(5));
     assert!(d(5).quantized_to(d(1)) == d(5));
     // strip is value-preserving.
     assert!(d(100).stripping_trailing_zeros() == d(100));
@@ -86,7 +86,7 @@ fn arithmetic_methods() {
 #[test]
 fn rounding_and_context_forms() {
     // 1.5 built without a literal (parse is a later phase).
-    let one_point_five = d(15).scaled_by_power_of_10(-1);
+    let one_point_five = d(15).scale_b(-1);
     assert!(one_point_five.round_ties_even() == d(2)); // bare = ties-to-even
     assert!(Rounding::TowardZero.round_to_integral(one_point_five) == d(1));
     assert!(Rounding::TowardPositive.round_to_integral(one_point_five) == d(2));
@@ -153,14 +153,14 @@ fn classification_and_sign() {
 #[test]
 fn quantum_and_conversion() {
     assert!(d(5).has_same_quantum(d(7))); // both qExp 0
-    let five_tenths = d(50).scaled_by_power_of_10(-1); // value 5, qExp -1
+    let five_tenths = d(50).scale_b(-1); // value 5, qExp -1
     assert!(!d(5).has_same_quantum(five_tenths));
     assert_eq!(d(5).quantum_exponent(), 0);
     assert_eq!(five_tenths.quantum_exponent(), -1);
 
     // Directed conversions live on Rounding (the bare silent form is removed;
     // see `int64_conversions` for the fits + fallible-exact model).
-    let one_point_five = d(15).scaled_by_power_of_10(-1);
+    let one_point_five = d(15).scale_b(-1);
     assert_eq!(Rounding::TiesToEven.to_int64(one_point_five), 2);
     assert_eq!(Rounding::TowardZero.to_int64(one_point_five), 1);
 
@@ -182,7 +182,7 @@ fn quantum_and_conversion() {
 // TryFrom, (c) directed forms. Mirrors the Swift reference `toInt64Conversions`.
 #[test]
 fn int64_conversions() {
-    let three_seven = d(37).scaled_by_power_of_10(-1); // 3.7
+    let three_seven = d(37).scale_b(-1); // 3.7
 
     // (a) Range guards — range only, integrality NOT checked (3.7 fits).
     assert!(three_seven.fits_i64());
@@ -210,7 +210,7 @@ fn int64_conversions() {
     assert_eq!(u64::try_from(p("18446744073709551615")), Ok(u64::MAX));
 
     // (c) Directed forms still round (unchanged).
-    let one_point_five = d(15).scaled_by_power_of_10(-1);
+    let one_point_five = d(15).scale_b(-1);
     assert_eq!(Rounding::TiesToEven.to_int64(one_point_five), 2);
     assert_eq!(Rounding::TowardZero.to_int64(one_point_five), 1);
 }
@@ -240,8 +240,8 @@ fn comparison_and_predicates() {
 
     // Numerically equal, distinct cohort: total order ranks the smaller exponent
     // first (1.00 < 1.0) while the numeric compare is Equal.
-    let one_point_zero = d(10).scaled_by_power_of_10(-1); // 1.0
-    let one_point_zero_zero = d(100).scaled_by_power_of_10(-2); // 1.00
+    let one_point_zero = d(10).scale_b(-1); // 1.0
+    let one_point_zero_zero = d(100).scale_b(-2); // 1.00
     assert_eq!(
         one_point_zero.compare_partial(one_point_zero_zero),
         DecimalComparison::Equal
@@ -345,17 +345,14 @@ fn formatting() {
     assert_eq!(format!("{}", d(-5)), "-5");
     assert_eq!(format!("{}", Decimal128::NAN), "NaN");
     assert_eq!(format!("{}", Decimal128::INFINITY), "Infinity");
-    let one_point_five = d(15).scaled_by_power_of_10(-1);
+    let one_point_five = d(15).scale_b(-1);
     assert_eq!(format!("{}", one_point_five), "1.5");
     assert_eq!(one_point_five.string(DecimalStyle::Exponential), "1.5E+0");
 }
 
 #[test]
 fn parsing() {
-    assert_eq!(
-        Decimal128::parse("1.5"),
-        Some(d(15).scaled_by_power_of_10(-1))
-    );
+    assert_eq!(Decimal128::parse("1.5"), Some(d(15).scale_b(-1)));
     assert!(Decimal128::parse("xyz").is_none());
     assert!(Decimal128::parse("NaN").unwrap().is_nan());
     assert_eq!(Decimal128::parse("Infinity"), Some(Decimal128::INFINITY));
