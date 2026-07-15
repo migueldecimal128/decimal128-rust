@@ -360,38 +360,3 @@ pub(crate) fn d128_from_dpd128(dpd: U128) -> D128 {
 pub(crate) fn d128_to_dpd128(x: D128) -> U128 {
     dpd128Encode(x)
 }
-
-// MARK: - IBM dectest hex parser
-
-pub(crate) fn dpd128ParseDecTestHex(s: &str) -> Option<U128> {
-    let chars = s.as_bytes();
-    if chars.len() != 33 {
-        return None;
-    }
-    if chars[0] != b'#' {
-        return None;
-    }
-    let hi = parseHex16DecTest(chars, 1)?;
-    let lo = parseHex16DecTest(chars, 17)?;
-    Some(fromLoHi_128_64x64(lo, hi))
-}
-
-fn parseHex16DecTest(chars: &[u8], off: usize) -> Option<i64> {
-    let mut dw: i64 = 0;
-    let mut i = 0;
-    while i < 16 {
-        let ch = chars[off + i];
-        let nib: i64 = if ch.is_ascii_digit() {
-            (ch - b'0') as i64
-        } else if (b'A'..=b'F').contains(&ch) {
-            (ch - b'A' + 10) as i64
-        } else if (b'a'..=b'f').contains(&ch) {
-            (ch - b'a' + 10) as i64
-        } else {
-            return None;
-        };
-        dw = (dw << 4) | nib;
-        i += 1;
-    }
-    Some(dw)
-}

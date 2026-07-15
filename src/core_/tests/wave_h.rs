@@ -1,5 +1,6 @@
 // Tests for the Phase-3 wave-H print + BID/DPD serde.
 
+use crate::core_::tests::serde_hex::{bid128ParseIntelHex, dpd128ParseDecTestHex};
 use crate::core_::*;
 use crate::primitive::U128;
 

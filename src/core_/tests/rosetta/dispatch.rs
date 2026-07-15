@@ -8,6 +8,7 @@
 // forms). The dectest-only excludes (plus/shift/canonical/class) are reported as
 // `unimplemented`, not failures.
 
+use crate::core_::tests::serde_hex::{bid128ParseIntelHex, dpd128ParseDecTestHex};
 use crate::core_::*;
 
 use super::case::{Case, Source};

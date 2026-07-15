@@ -4,6 +4,8 @@
 // build). `wave_*` are the per-wave unit tests; `rosetta` is the conformance
 // harness (std-only, since it reads the corpora from the filesystem).
 
+mod serde_hex;
+
 mod wave_a;
 mod wave_b;
 mod wave_c;
