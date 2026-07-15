@@ -325,7 +325,7 @@ fn plan(case: &Case, ctx: &DecimalContext, rnd: Rounding) -> Plan {
             let Some(x) = decode(op_at(case, 0), pc) else {
                 return Plan::Skip;
             };
-            Plan::Int(x.floating_point_class() as i64, false)
+            Plan::Int(x.decimal_class() as i64, false)
         }
         "quantexp" => {
             let Some(x) = decode(op_at(case, 0), pc) else {

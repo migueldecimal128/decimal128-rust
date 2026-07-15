@@ -9,7 +9,7 @@
 use core::cmp::Ordering;
 use core::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Sub, SubAssign};
 
-use super::{DecimalContext, IeeeClass, Rounding};
+use super::{DecimalClass, DecimalContext, Rounding};
 use crate::core_::{
     CMP754_EQ, CMP754_GT, CMP754_LT, D128, D128_POS_INFINITY, D128_QNAN0, D128_SNAN0, D128_ZERO,
     d128_add_tte, d128_comparePartial, d128_copySign, d128_divide_tte, d128_divideInteger,
@@ -323,8 +323,8 @@ impl Decimal128 {
     }
 
     /// The IEEE 754 §5.7.2 number class.
-    pub fn floating_point_class(self) -> IeeeClass {
-        IeeeClass::from_code(d128_ieeeClass(self.core))
+    pub fn decimal_class(self) -> DecimalClass {
+        DecimalClass::from_code(d128_ieeeClass(self.core))
     }
 
     /// `|self|` (bit-level: clears the sign bit), matching `f64::abs` (§4.4).

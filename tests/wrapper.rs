@@ -1,12 +1,12 @@
 // Public-API tests for the wrapper layer. These touch only the public surface,
 // so they live in `tests/` (a separate integration crate) — the idiomatic Rust
 // home for public-API tests. Grows phase by phase; Phase 1 covers the supporting
-// types (Rounding / DecimalStyle / DecimalFlags / DecimalComparison / IeeeClass /
+// types (Rounding / DecimalStyle / DecimalFlags / DecimalComparison / DecimalClass /
 // DecimalContext).
 
 use decimal128::{
-    Decimal128, DecimalComparison, DecimalContext, DecimalFlags, DecimalStyle, Finance, IeeeClass,
-    Rounding,
+    Decimal128, DecimalClass, DecimalComparison, DecimalContext, DecimalFlags, DecimalStyle,
+    Finance, Rounding,
 };
 
 fn d(n: i64) -> Decimal128 {
@@ -133,12 +133,12 @@ fn classification_and_sign() {
     assert!(d(5).is_sign_positive());
     assert!((-Decimal128::ZERO).is_sign_negative()); // bit-level, like f64
 
-    assert_eq!(d(5).floating_point_class(), IeeeClass::PositiveNormal);
-    assert_eq!((-d(5)).floating_point_class(), IeeeClass::NegativeNormal);
-    assert_eq!(Decimal128::NAN.floating_point_class(), IeeeClass::QuietNaN);
+    assert_eq!(d(5).decimal_class(), DecimalClass::PositiveNormal);
+    assert_eq!((-d(5)).decimal_class(), DecimalClass::NegativeNormal);
+    assert_eq!(Decimal128::NAN.decimal_class(), DecimalClass::QuietNaN);
     assert_eq!(
-        Decimal128::INFINITY.floating_point_class(),
-        IeeeClass::PositiveInfinity
+        Decimal128::INFINITY.decimal_class(),
+        DecimalClass::PositiveInfinity
     );
 
     // magnitude / negate are bit-level.

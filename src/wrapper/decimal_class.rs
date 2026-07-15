@@ -5,7 +5,7 @@
 /// IEEE 754-2019 §5.7.2 class of a `Decimal128`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(i64)]
-pub enum IeeeClass {
+pub enum DecimalClass {
     SignalingNaN = 0,
     QuietNaN = 1,
     NegativeInfinity = 2,
@@ -18,19 +18,19 @@ pub enum IeeeClass {
     PositiveInfinity = 9,
 }
 
-impl IeeeClass {
-    pub(crate) fn from_code(code: i64) -> IeeeClass {
+impl DecimalClass {
+    pub(crate) fn from_code(code: i64) -> DecimalClass {
         match code {
-            0 => IeeeClass::SignalingNaN,
-            1 => IeeeClass::QuietNaN,
-            2 => IeeeClass::NegativeInfinity,
-            3 => IeeeClass::NegativeNormal,
-            4 => IeeeClass::NegativeSubnormal,
-            5 => IeeeClass::NegativeZero,
-            6 => IeeeClass::PositiveZero,
-            7 => IeeeClass::PositiveSubnormal,
-            8 => IeeeClass::PositiveNormal,
-            _ => IeeeClass::PositiveInfinity,
+            0 => DecimalClass::SignalingNaN,
+            1 => DecimalClass::QuietNaN,
+            2 => DecimalClass::NegativeInfinity,
+            3 => DecimalClass::NegativeNormal,
+            4 => DecimalClass::NegativeSubnormal,
+            5 => DecimalClass::NegativeZero,
+            6 => DecimalClass::PositiveZero,
+            7 => DecimalClass::PositiveSubnormal,
+            8 => DecimalClass::PositiveNormal,
+            _ => DecimalClass::PositiveInfinity,
         }
     }
 }
