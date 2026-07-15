@@ -273,7 +273,7 @@ fn main() {
         // FMA bands (FN/FF) are 3-operand (self lhs rhs); handle before load_band.
         if band == "FN" || band == "FF" {
             let t = load_band3(&profile, band);
-            let ns = sweep3(&t, |s, l, r| s.adding_product(l, r));
+            let ns = sweep3(&t, |s, l, r| s.mul_add(l, r));
             emit(jsonl, &run, "d128", "fma", band, &profile, ns);
             continue;
         }

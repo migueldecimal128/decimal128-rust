@@ -195,7 +195,7 @@ fn plan(case: &Case, ctx: &DecimalContext, rnd: Rounding) -> Plan {
         }
 
         // Unary math (flag-tracked `_ctx`, cross-checked against `_rnd`).
-        "sqrt" => un_rnd(case, pc, |x| ctx.square_root(x), |x| rnd.square_root(x)),
+        "sqrt" => un_rnd(case, pc, |x| ctx.sqrt(x), |x| rnd.sqrt(x)),
         "exp" => un_rnd(case, pc, |x| ctx.exp(x), |x| rnd.exp(x)),
         "exp10" => un_rnd(case, pc, |x| ctx.exp10(x), |x| rnd.exp10(x)),
         "ln" => un_rnd(case, pc, |x| ctx.ln(x), |x| rnd.ln(x)),
@@ -207,7 +207,7 @@ fn plan(case: &Case, ctx: &DecimalContext, rnd: Rounding) -> Plan {
             else {
                 return Plan::Skip;
             };
-            Plan::DecRnd(ctx.raised_to(x, y), rnd.raised_to(x, y), true)
+            Plan::DecRnd(ctx.powf(x, y), rnd.powf(x, y), true)
         }
         "pown" => {
             let (Some(x), Ok(n)) = (
@@ -262,8 +262,8 @@ fn plan(case: &Case, ctx: &DecimalContext, rnd: Rounding) -> Plan {
         }),
 
         // Remainder / integer division.
-        "remaindernear" => bin(case, pc, true, |x, y| ctx.remainder(x, y)),
-        "remainder" => bin(case, pc, true, |x, y| ctx.truncating_remainder(x, y)),
+        "remaindernear" => bin(case, pc, true, |x, y| ctx.remainder_near(x, y)),
+        "remainder" => bin(case, pc, true, |x, y| ctx.remainder_trunc(x, y)),
         "divideint" => bin(case, pc, true, |x, y| ctx.integer_divided_by(x, y)),
 
         // min/max *Number forms.
@@ -279,7 +279,7 @@ fn plan(case: &Case, ctx: &DecimalContext, rnd: Rounding) -> Plan {
         "logb" => un(case, pc, true, DecimalStyle::Automatic, |x| ctx.log_b(x)),
 
         // Bit-level magnitude/negate/copy/apply/next (no flags).
-        "abs" | "copyabs" => un(case, pc, false, DecimalStyle::Automatic, |x| x.magnitude()),
+        "abs" | "copyabs" => un(case, pc, false, DecimalStyle::Automatic, |x| x.abs()),
         "minus" | "copynegate" => un(case, pc, false, DecimalStyle::Automatic, |x| -x),
         "copy" | "apply" => un(case, pc, false, DecimalStyle::Automatic, |x| x),
         "nextplus" => un(case, pc, false, DecimalStyle::Automatic, |x| x.next_up()),
@@ -325,7 +325,7 @@ fn plan(case: &Case, ctx: &DecimalContext, rnd: Rounding) -> Plan {
             let Some(x) = decode(op_at(case, 0), pc) else {
                 return Plan::Skip;
             };
-            Plan::Int(x.decimal_class() as i64, false)
+            Plan::Int(x.classify() as i64, false)
         }
         "quantexp" => {
             let Some(x) = decode(op_at(case, 0), pc) else {
@@ -391,9 +391,9 @@ fn plan(case: &Case, ctx: &DecimalContext, rnd: Rounding) -> Plan {
         }
 
         // Three-way comparisons.
-        "compare" => cmp(case, pc, true, |x, y| ctx.compare(x, y)),
-        "comparesig" => cmp(case, pc, true, |x, y| ctx.compare_signaling(x, y)),
-        "comparetotal" => cmp(case, pc, false, |x, y| x.total_ordering(y)),
+        "compare" => cmp(case, pc, true, |x, y| ctx.compare_partial(x, y)),
+        "comparesig" => cmp(case, pc, true, |x, y| ctx.compare_partial_signaling(x, y)),
+        "comparetotal" => cmp(case, pc, false, |x, y| x.total_cmp(y)),
         "comparetotmag" => cmp(case, pc, false, |x, y| x.total_magnitude_ordering(y)),
 
         // Formatting (parse already rounded + flagged an over-precision literal).
@@ -473,7 +473,7 @@ fn int_op(case: &Case, pc: Option<&DecimalContext>, body: impl Fn(Decimal128) ->
 }
 
 /// Evaluate an IEEE compare predicate, both ways, and require they agree: (1)
-/// *derive* it from the three-way `compare`/`compare_signaling` result — the public
+/// *derive* it from the three-way `compare_partial`/`compare_partial_signaling` result — the public
 /// reduction the family is defined by, and also the flag source (quiet predicates
 /// signal on sNaN, signaling on any NaN, accumulated into `ctx`); and (2) *validate*
 /// the actual public wrapper predicate method (`x.is_not_greater(y)`,
@@ -491,9 +491,9 @@ fn pred_cmp(
     let op = case.operation.as_str();
     // The three-way call must still run so `ctx` accumulates flags.
     let c = if signaling {
-        ctx.compare_signaling(x, y)
+        ctx.compare_partial_signaling(x, y)
     } else {
-        ctx.compare(x, y)
+        ctx.compare_partial(x, y)
     };
     let derived = predicate_bool(c, op);
     let actual = if signaling {

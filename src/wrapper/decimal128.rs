@@ -7,7 +7,7 @@
 //! `math`, interchange in `interchange`, formatting in `format`.)
 
 use core::cmp::Ordering;
-use core::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Sub, SubAssign};
+use core::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Rem, Sub, SubAssign};
 
 use super::{DecimalClass, DecimalContext, Rounding};
 use crate::core_::{
@@ -192,6 +192,12 @@ impl Div for Decimal128 {
         Decimal128::from_core(d128_divide_tte(self.core, rhs.core))
     }
 }
+impl Rem for Decimal128 {
+    type Output = Decimal128;
+    fn rem(self, rhs: Decimal128) -> Decimal128 {
+        self.remainder_trunc(rhs)
+    }
+}
 impl Neg for Decimal128 {
     type Output = Decimal128;
     fn neg(self) -> Decimal128 {
@@ -227,18 +233,21 @@ impl DivAssign for Decimal128 {
 // `rounding.rs`, `context.rs`, and `math.rs`.
 
 impl Decimal128 {
-    /// Fused multiply-add: `self + lhs*rhs` with a single rounding.
-    pub fn adding_product(self, lhs: Decimal128, rhs: Decimal128) -> Decimal128 {
-        Decimal128::from_core(d128_fma_tte(lhs.core, rhs.core, self.core))
+    /// Fused multiply-add: `self*a + b` computed with a single rounding, matching
+    /// `f64::mul_add` (`self` is a factor). NB the operand order follows the std
+    /// `mul_add(self, a, b) = self*a + b`; this reorders relative to the earlier
+    /// `adding_product`, whose `self` was the addend.
+    pub fn mul_add(self, a: Decimal128, b: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_fma_tte(self.core, a.core, b.core))
     }
 
-    /// Remainder after truncating (toward-zero) division.
-    pub fn truncating_remainder(self, other: Decimal128) -> Decimal128 {
+    /// Remainder after truncating (toward-zero) division (fmod).
+    pub fn remainder_trunc(self, other: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_remainderTrunc(self.core, other.core))
     }
 
     /// IEEE remainder (nearest, ties to even).
-    pub fn remainder(self, other: Decimal128) -> Decimal128 {
+    pub fn remainder_near(self, other: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_remainderNear(self.core, other.core))
     }
 
@@ -280,7 +289,7 @@ impl Decimal128 {
     /// flags (matching IEEE 754 decimal's default, unlike `f64`'s ties-away).
     /// For a different direction use [`Rounding::round_to_integral`]; for flag
     /// tracking use [`DecimalContext::round_to_integral`].
-    pub fn rounded(self) -> Decimal128 {
+    pub fn round_ties_even(self) -> Decimal128 {
         Decimal128::from_core(d128_roundToIntegralTiesToEven(self.core))
     }
 }
@@ -323,12 +332,12 @@ impl Decimal128 {
     }
 
     /// The IEEE 754 §5.7.2 number class.
-    pub fn decimal_class(self) -> DecimalClass {
+    pub fn classify(self) -> DecimalClass {
         DecimalClass::from_code(d128_ieeeClass(self.core))
     }
 
     /// `|self|` (bit-level: clears the sign bit), matching `f64::abs` (§4.4).
-    pub fn magnitude(self) -> Decimal128 {
+    pub fn abs(self) -> Decimal128 {
         Decimal128::from_core(d128_abs(self.core))
     }
 

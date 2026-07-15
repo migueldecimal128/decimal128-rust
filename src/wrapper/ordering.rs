@@ -1,6 +1,6 @@
 //! Three-way comparison, total ordering, and the derived boolean predicates
-//! (`WrapperLayer.md §4.10`). The three-way `compared`/`compared_signaling` is
-//! the comparison core; the wider IEEE predicate family reduces to it (the
+//! (`WrapperLayer.md §4.10`). The three-way `compare_partial`/`compare_partial_signaling`
+//! is the comparison core; the wider IEEE predicate family reduces to it (the
 //! conformance harness derives the full family from these).
 
 use super::{Decimal128, DecimalComparison, DecimalContext};
@@ -29,12 +29,12 @@ fn signum_to_comparison(signum: i64) -> DecimalComparison {
 
 impl Decimal128 {
     /// Quiet three-way compare (a signaling NaN signals to a process sink).
-    pub fn compared(self, other: Decimal128) -> DecimalComparison {
+    pub fn compare_partial(self, other: Decimal128) -> DecimalComparison {
         DecimalComparison::from_code(d128_comparePartial(self.core(), other.core()))
     }
 
     /// IEEE §5.10 total ordering (never `Unordered`).
-    pub fn total_ordering(self, other: Decimal128) -> DecimalComparison {
+    pub fn total_cmp(self, other: Decimal128) -> DecimalComparison {
         signum_to_comparison(compareTotalOrder(self.core(), other.core()))
     }
     /// Total ordering by magnitude.
@@ -49,7 +49,7 @@ impl Decimal128 {
     }
 
     // Quiet boolean predicates (the named IEEE forms; the remaining
-    // unordered-composite forms reduce to `compared`).
+    // unordered-composite forms reduce to `compare_partial`).
     pub fn is_equal(self, other: Decimal128) -> bool {
         d128_isEqual(self.core(), other.core())
     }
@@ -93,21 +93,21 @@ impl Decimal128 {
 // The flag-raising three-way comparisons move onto `DecimalContext` as receiver
 // methods: the context is the receiver, operands are parameters, and any raised
 // flag (`invalidOperation` on a signaling-NaN operand, or any NaN for the
-// signaling form) accumulates into `self`. The bare quiet `compared` stays on
+// signaling form) accumulates into `self`. The bare quiet `compare_partial` stays on
 // `Decimal128`.
 
 impl DecimalContext {
     /// The quiet IEEE 754 comparison of `a` to `b`, recording any raised flag
     /// (`invalidOperation` on a signaling-NaN operand) into this context. NaN
     /// operands yield `Unordered`.
-    pub fn compare(&self, a: Decimal128, b: Decimal128) -> DecimalComparison {
+    pub fn compare_partial(&self, a: Decimal128, b: Decimal128) -> DecimalComparison {
         DecimalComparison::from_code(d128_comparePartial_ctx(a.core(), b.core(), self.core()))
     }
 
     /// The signaling IEEE 754 comparison of `a` to `b`: *any* NaN operand (quiet
     /// or signaling) raises `invalidOperation` into this context. Returns
     /// `Unordered` for NaN.
-    pub fn compare_signaling(&self, a: Decimal128, b: Decimal128) -> DecimalComparison {
+    pub fn compare_partial_signaling(&self, a: Decimal128, b: Decimal128) -> DecimalComparison {
         DecimalComparison::from_code(d128_comparePartialSignaling_ctx(
             a.core(),
             b.core(),

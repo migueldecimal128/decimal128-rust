@@ -126,13 +126,13 @@ impl DecimalContext {
 
     /// The remainder of `a / b` with the quotient truncated toward zero,
     /// flag-tracked (e.g. `invalidOperation` for a zero divisor).
-    pub fn truncating_remainder(&self, a: Decimal128, b: Decimal128) -> Decimal128 {
+    pub fn remainder_trunc(&self, a: Decimal128, b: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_remainderTrunc_ctx(a.core(), b.core(), self.core()))
     }
 
     /// The IEEE 754 remainder of `a / b` (quotient to nearest, ties to even),
     /// flag-tracked.
-    pub fn remainder(&self, a: Decimal128, b: Decimal128) -> Decimal128 {
+    pub fn remainder_near(&self, a: Decimal128, b: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_remainderNear_ctx(a.core(), b.core(), self.core()))
     }
 

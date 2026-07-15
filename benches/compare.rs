@@ -63,11 +63,11 @@ macro_rules! nsfma {
         let r = $rhs;
         let mut best = f64::MAX;
         for _ in 0..REPS {
-            let mut acc = black_box(s).adding_product(l, r); // warmup
+            let mut acc = black_box(s).mul_add(l, r); // warmup
             black_box(&mut acc);
             let t = Instant::now();
             for _ in 0..ITERS {
-                acc = black_box(s).adding_product(l, r);
+                acc = black_box(s).mul_add(l, r);
             }
             let el = t.elapsed().as_nanos() as f64;
             black_box(acc);

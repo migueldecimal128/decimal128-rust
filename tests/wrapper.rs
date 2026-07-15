@@ -19,7 +19,7 @@ fn p(s: &str) -> Decimal128 {
 
 /// Tolerance comparison for the inexact finance functions (Finance.md §8).
 fn approx(a: Decimal128, b: Decimal128, tol: &str) -> bool {
-    (a - b).magnitude() < p(tol)
+    (a - b).abs() < p(tol)
 }
 
 #[test]
@@ -29,6 +29,8 @@ fn integer_construction_and_operators() {
     assert!(d(6) * d(7) == d(42));
     assert!(d(20) / d(4) == d(5));
     assert!(-d(5) == d(-5));
+    // `%` binds to truncating remainder (fmod).
+    assert!(d(7) % d(2) == d(7).remainder_trunc(d(2)));
 
     let mut acc = d(1);
     acc += d(2);
@@ -67,11 +69,11 @@ fn ieee_equality_and_ordering() {
 
 #[test]
 fn arithmetic_methods() {
-    // fma: self + lhs*rhs.
-    assert!(d(4).adding_product(d(2), d(3)) == d(10));
+    // fma (std operand order): self*a + b.
+    assert!(d(4).mul_add(d(2), d(3)) == d(11));
     // remainder variants.
-    assert!(d(7).truncating_remainder(d(2)) == d(1));
-    assert!(d(7).remainder(d(2)) == d(-1)); // nearest: 7 = 4*2 - 1
+    assert!(d(7).remainder_trunc(d(2)) == d(1));
+    assert!(d(7).remainder_near(d(2)) == d(-1)); // nearest: 7 = 4*2 - 1
     assert!(d(7).integer_divided_by(d(2)) == d(3));
     // scale / quantize.
     assert!(d(5).scaled_by_power_of_10(3) == d(5000));
@@ -85,7 +87,7 @@ fn arithmetic_methods() {
 fn rounding_and_context_forms() {
     // 1.5 built without a literal (parse is a later phase).
     let one_point_five = d(15).scaled_by_power_of_10(-1);
-    assert!(one_point_five.rounded() == d(2)); // bare = ties-to-even
+    assert!(one_point_five.round_ties_even() == d(2)); // bare = ties-to-even
     assert!(Rounding::TowardZero.round_to_integral(one_point_five) == d(1));
     assert!(Rounding::TowardPositive.round_to_integral(one_point_five) == d(2));
 
@@ -111,13 +113,13 @@ fn rounding_and_context_forms() {
 
 #[test]
 fn math_methods() {
-    assert!(d(144).square_root() == d(12));
+    assert!(d(144).sqrt() == d(12));
     assert!(d(1000).log10() == d(3)); // exact power of ten
     assert!(d(2).exp10() == d(100)); // 10^2
-    assert!(d(2).raised_to(d(10)) == d(1024)); // integer exponent -> exact
+    assert!(d(2).powf(d(10)) == d(1024)); // integer exponent -> exact
     // exp / ln round-trip through round-to-integral.
-    assert!(d(5).exp().ln().rounded() == d(5));
-    assert!(d(1).exp().ln().rounded() == d(1));
+    assert!(d(5).exp().ln().round_ties_even() == d(5));
+    assert!(d(1).exp().ln().round_ties_even() == d(1));
 }
 
 #[test]
@@ -133,16 +135,16 @@ fn classification_and_sign() {
     assert!(d(5).is_sign_positive());
     assert!((-Decimal128::ZERO).is_sign_negative()); // bit-level, like f64
 
-    assert_eq!(d(5).decimal_class(), DecimalClass::PositiveNormal);
-    assert_eq!((-d(5)).decimal_class(), DecimalClass::NegativeNormal);
-    assert_eq!(Decimal128::NAN.decimal_class(), DecimalClass::QuietNaN);
+    assert_eq!(d(5).classify(), DecimalClass::PositiveNormal);
+    assert_eq!((-d(5)).classify(), DecimalClass::NegativeNormal);
+    assert_eq!(Decimal128::NAN.classify(), DecimalClass::QuietNaN);
     assert_eq!(
-        Decimal128::INFINITY.decimal_class(),
+        Decimal128::INFINITY.classify(),
         DecimalClass::PositiveInfinity
     );
 
     // magnitude / negate are bit-level.
-    assert_eq!((-d(5)).magnitude(), d(5));
+    assert_eq!((-d(5)).abs(), d(5));
     let mut x = d(5);
     x.negate();
     assert_eq!(x, d(-5));
@@ -228,21 +230,24 @@ fn min_max() {
 
 #[test]
 fn comparison_and_predicates() {
-    assert_eq!(d(2).compared(d(3)), DecimalComparison::Ascending);
-    assert_eq!(d(3).compared(d(3)), DecimalComparison::Equal);
-    assert_eq!(d(5).compared(d(3)), DecimalComparison::Descending);
-    assert_eq!(Decimal128::NAN.compared(d(1)), DecimalComparison::Unordered);
+    assert_eq!(d(2).compare_partial(d(3)), DecimalComparison::Ascending);
+    assert_eq!(d(3).compare_partial(d(3)), DecimalComparison::Equal);
+    assert_eq!(d(5).compare_partial(d(3)), DecimalComparison::Descending);
+    assert_eq!(
+        Decimal128::NAN.compare_partial(d(1)),
+        DecimalComparison::Unordered
+    );
 
     // Numerically equal, distinct cohort: total order ranks the smaller exponent
     // first (1.00 < 1.0) while the numeric compare is Equal.
     let one_point_zero = d(10).scaled_by_power_of_10(-1); // 1.0
     let one_point_zero_zero = d(100).scaled_by_power_of_10(-2); // 1.00
     assert_eq!(
-        one_point_zero.compared(one_point_zero_zero),
+        one_point_zero.compare_partial(one_point_zero_zero),
         DecimalComparison::Equal
     );
     assert_eq!(
-        one_point_zero_zero.total_ordering(one_point_zero),
+        one_point_zero_zero.total_cmp(one_point_zero),
         DecimalComparison::Ascending
     );
     assert!(one_point_zero_zero.is_totally_ordered_below_or_equal_to(one_point_zero));

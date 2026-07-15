@@ -17,7 +17,7 @@ use crate::core_::{
 
 impl Decimal128 {
     /// √self.
-    pub fn square_root(self) -> Decimal128 {
+    pub fn sqrt(self) -> Decimal128 {
         Decimal128::from_core(d128_sqrt_tte(self.core()))
     }
 
@@ -42,7 +42,7 @@ impl Decimal128 {
     }
 
     /// self raised to the power `exponent` (`pow`).
-    pub fn raised_to(self, exponent: Decimal128) -> Decimal128 {
+    pub fn powf(self, exponent: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_pow_tte(self.core(), exponent.core()))
     }
 
@@ -76,7 +76,7 @@ impl Decimal128 {
 
 impl DecimalContext {
     /// The square root of `x`, rounded and flag-tracked through this context.
-    pub fn square_root(&self, x: Decimal128) -> Decimal128 {
+    pub fn sqrt(&self, x: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_sqrt_ctx(x.core(), self.core()))
     }
 
@@ -102,7 +102,7 @@ impl DecimalContext {
 
     /// `x` raised to the power `exponent` (`pow`), flag-tracked through this
     /// context.
-    pub fn raised_to(&self, x: Decimal128, exponent: Decimal128) -> Decimal128 {
+    pub fn powf(&self, x: Decimal128, exponent: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_pow_ctx(x.core(), exponent.core(), self.core()))
     }
 
@@ -136,7 +136,7 @@ impl DecimalContext {
 
 impl Rounding {
     /// The square root of `x`, rounded in this direction.
-    pub fn square_root(self, x: Decimal128) -> Decimal128 {
+    pub fn sqrt(self, x: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_sqrt_rnd(x.core(), self.to_core()))
     }
 
@@ -171,7 +171,7 @@ impl Rounding {
     }
 
     /// `x` raised to the power `exponent` (`pow`), rounded in this direction.
-    pub fn raised_to(self, x: Decimal128, exponent: Decimal128) -> Decimal128 {
+    pub fn powf(self, x: Decimal128, exponent: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_pow_rnd(x.core(), exponent.core(), self.to_core()))
     }
 
