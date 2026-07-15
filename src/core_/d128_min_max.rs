@@ -62,7 +62,7 @@ fn minMaxNonNaN(x: D128, y: D128, op: i64) -> D128 {
         compareNumericSigned(x, y)
     };
     if cmp == 0 {
-        cmp = compareTotalOrder(x, y);
+        cmp = d128_compareTotal(x, y);
     }
     // cmp >= 0 means x >= y. For max we want x; for min we want y.
     let pick_x = (cmp >= 0) == ((op & MAX_MASK) != 0);

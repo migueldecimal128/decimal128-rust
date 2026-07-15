@@ -5,15 +5,16 @@
 
 use super::{Decimal128, DecimalComparison, DecimalContext};
 use crate::core_::{
-    compareTotalOrder, compareTotalOrderMag, d128_comparePartial, d128_comparePartial_ctx,
-    d128_comparePartialSignaling_ctx, d128_isEqual, d128_isEqualSignaling_ctx, d128_isGreater,
-    d128_isGreaterEqual, d128_isGreaterEqualSignaling_ctx, d128_isGreaterSignaling_ctx,
-    d128_isGreaterUnordered, d128_isGreaterUnorderedSignaling_ctx, d128_isLess, d128_isLessEqual,
-    d128_isLessEqualSignaling_ctx, d128_isLessSignaling_ctx, d128_isLessUnordered,
-    d128_isLessUnorderedSignaling_ctx, d128_isNotEqual, d128_isNotEqualSignaling_ctx,
-    d128_isNotGreater, d128_isNotGreaterSignaling_ctx, d128_isNotLess, d128_isNotLessSignaling_ctx,
-    d128_isOrdered, d128_isOrderedSignaling_ctx, d128_isTotallyOrdered, d128_isTotallyOrderedMag,
-    d128_isUnordered, d128_isUnorderedSignaling_ctx,
+    d128_comparePartial, d128_comparePartial_ctx, d128_comparePartialSignaling_ctx,
+    d128_compareTotal, d128_compareTotalMag, d128_isEqual, d128_isEqualSignaling_ctx,
+    d128_isGreater, d128_isGreaterEqual, d128_isGreaterEqualSignaling_ctx,
+    d128_isGreaterSignaling_ctx, d128_isGreaterUnordered, d128_isGreaterUnorderedSignaling_ctx,
+    d128_isLess, d128_isLessEqual, d128_isLessEqualSignaling_ctx, d128_isLessSignaling_ctx,
+    d128_isLessUnordered, d128_isLessUnorderedSignaling_ctx, d128_isNotEqual,
+    d128_isNotEqualSignaling_ctx, d128_isNotGreater, d128_isNotGreaterSignaling_ctx,
+    d128_isNotLess, d128_isNotLessSignaling_ctx, d128_isOrdered, d128_isOrderedSignaling_ctx,
+    d128_isTotallyOrdered, d128_isTotallyOrderedMag, d128_isUnordered,
+    d128_isUnorderedSignaling_ctx,
 };
 
 /// A total-order signum (−1/0/+1) → comparison (never `Unordered`).
@@ -35,11 +36,11 @@ impl Decimal128 {
 
     /// IEEE §5.10 total ordering (never `Unordered`).
     pub fn total_cmp(self, other: Decimal128) -> DecimalComparison {
-        signum_to_comparison(compareTotalOrder(self.core(), other.core()))
+        signum_to_comparison(d128_compareTotal(self.core(), other.core()))
     }
     /// Total ordering by magnitude.
     pub fn total_magnitude_ordering(self, other: Decimal128) -> DecimalComparison {
-        signum_to_comparison(compareTotalOrderMag(self.core(), other.core()))
+        signum_to_comparison(d128_compareTotalMag(self.core(), other.core()))
     }
     pub fn is_totally_ordered_below_or_equal_to(self, other: Decimal128) -> bool {
         d128_isTotallyOrdered(self.core(), other.core())

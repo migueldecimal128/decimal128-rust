@@ -572,7 +572,7 @@ fn dispatch(case: &Case, ctx: &Context) -> Option<(Val, Val, bool)> {
             let x = decode_operand(&case.operands[0], case.source, ctx);
             let y = decode_operand(&case.operands[1], case.source, ctx);
             Some((
-                Val::Int(compareTotalOrder(x, y)),
+                Val::Int(d128_compareTotal(x, y)),
                 Val::Int(case.result.parse::<i64>().unwrap_or(i64::MIN)),
                 true,
             ))
@@ -581,7 +581,7 @@ fn dispatch(case: &Case, ctx: &Context) -> Option<(Val, Val, bool)> {
             let x = decode_operand(&case.operands[0], case.source, ctx);
             let y = decode_operand(&case.operands[1], case.source, ctx);
             Some((
-                Val::Int(compareTotalOrderMag(x, y)),
+                Val::Int(d128_compareTotalMag(x, y)),
                 Val::Int(case.result.parse::<i64>().unwrap_or(i64::MIN)),
                 true,
             ))

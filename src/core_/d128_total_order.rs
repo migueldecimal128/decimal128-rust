@@ -9,37 +9,37 @@ use super::*;
 use crate::primitive::*;
 
 pub(crate) fn d128_isTotallyOrdered(x: D128, other: D128) -> bool {
-    compareTotalOrder(x, other) <= 0
+    d128_compareTotal(x, other) <= 0
 }
 
 pub(crate) fn d128_isTotallyOrderedMag(x: D128, other: D128) -> bool {
-    compareTotalOrderMag(x, other) <= 0
+    d128_compareTotalMag(x, other) <= 0
 }
 
 /// Negative / 0 / positive, like memcmp.
-pub(crate) fn compareTotalOrder(x: D128, y: D128) -> i64 {
+pub(crate) fn d128_compareTotal(x: D128, y: D128) -> i64 {
     let x_sign_mask = d128_signMask(x); // 0 or -1
     let y_sign_mask = d128_signMask(y);
     if x_sign_mask != y_sign_mask {
         // x negative -> x first (-1); x non-negative -> y first (+1).
         return (x_sign_mask << 1) + 1;
     }
-    let cmp_mag = compareTotalOrderMag(x, y);
+    let cmp_mag = d128_compareTotalMag(x, y);
     negateForSign(cmp_mag, x_sign_mask)
 }
 
-pub(crate) fn compareTotalOrderMag(x: D128, y: D128) -> i64 {
+pub(crate) fn d128_compareTotalMag(x: D128, y: D128) -> i64 {
     let x_nan = d128_isNAN(x);
     let y_nan = d128_isNAN(y);
     if !x_nan && !y_nan {
-        return totalOrderCompareMagNonNaN(x, y);
+        return compareTotalMagNonNaN(x, y);
     }
-    compareTotalOrderMagNaN(x, y, x_nan, y_nan)
+    compareTotalMagNaN(x, y, x_nan, y_nan)
 }
 
-fn totalOrderCompareMagNonNaN(x: D128, y: D128) -> i64 {
+fn compareTotalMagNonNaN(x: D128, y: D128) -> i64 {
     if d128_isFNZ(x) && d128_isFNZ(y) {
-        return compareTotalOrderMagFnzFnz(x, y);
+        return compareTotalMagFnzFnz(x, y);
     }
     // INF beats everything else in magnitude.
     if d128_isINF(x) {
@@ -59,7 +59,7 @@ fn totalOrderCompareMagNonNaN(x: D128, y: D128) -> i64 {
     cmp_int(d128_qExp(x), d128_qExp(y))
 }
 
-fn compareTotalOrderMagFnzFnz(x: D128, y: D128) -> i64 {
+fn compareTotalMagFnzFnz(x: D128, y: D128) -> i64 {
     let cmp_mag = cmpMagFnzFnz(x, y);
     let cmp_exp = cmp_int(d128_qExp(x), d128_qExp(y));
     // Equal magnitudes (same cohort) tie-break on exponent. Branchless:
@@ -68,7 +68,7 @@ fn compareTotalOrderMagFnzFnz(x: D128, y: D128) -> i64 {
     cmp_mag | (cmp_exp & cmp_mag_is_zero_mask)
 }
 
-fn compareTotalOrderMagNaN(x: D128, y: D128, xNaN: bool, yNaN: bool) -> i64 {
+fn compareTotalMagNaN(x: D128, y: D128, xNaN: bool, yNaN: bool) -> i64 {
     verify!("", xNaN || yNaN);
     if !xNaN {
         return -1; // non-NaN < NaN in magnitude
