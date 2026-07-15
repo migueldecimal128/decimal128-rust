@@ -22,3 +22,6 @@ target
 
 # telco benchmark run output
 telco.out*
+
+# macOS Finder metadata
+.DS_Store
