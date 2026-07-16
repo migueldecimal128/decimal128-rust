@@ -119,6 +119,7 @@ fn evaluate(case: &Case, out: &mut Outcome) {
                 out.failures.push(why);
             }
         }
+        Plan::Pass => out.passed += 1,
     }
 }
 
@@ -138,6 +139,10 @@ enum Plan {
     // A hard failure with a ready-made message (e.g. a wrapper predicate method
     // disagreeing with the three-way reduction it must equal).
     Fail(String),
+    // An unconditional pass the arm already adjudicated (e.g. parse correctly
+    // rejected a malformed string -- there is no value/flag column to compare,
+    // and the generic bool comparator maps a `FAIL` result to a skip).
+    Pass,
 }
 
 /// The operand parse context: only dectest follows GDAS convertFromDecimalCharacter
@@ -366,6 +371,32 @@ fn plan(case: &Case, ctx: &DecimalContext, rnd: Rounding) -> Plan {
             DecimalStyle::Automatic,
             false,
         ),
+
+        // Strict parse (decimal character sequence -> Decimal128) through the
+        // public failable `Decimal128::parse`. Native-only; the operand is the
+        // RAW string (NOT the generic decode), and a `FAIL` result asserts the
+        // parser returns None (an unconditional Pass -- the generic bool
+        // comparator would otherwise skip a `FAIL` result column).
+        "parse" => {
+            let parsed = Decimal128::parse(op_at(case, 0));
+            if case.result == "FAIL" {
+                match parsed {
+                    None => Plan::Pass,
+                    Some(_) => Plan::Fail(format!(
+                        "parse: '{}' should have failed to parse",
+                        op_at(case, 0)
+                    )),
+                }
+            } else {
+                match parsed {
+                    Some(v) => Plan::Dec(v, DecimalStyle::Automatic, false),
+                    None => Plan::Fail(format!(
+                        "parse: '{}' unexpectedly failed to parse",
+                        op_at(case, 0)
+                    )),
+                }
+            }
+        }
 
         // Total order (no flags).
         "totalorder" => {

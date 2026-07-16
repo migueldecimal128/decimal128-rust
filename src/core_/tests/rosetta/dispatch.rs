@@ -827,6 +827,27 @@ fn dispatch(case: &Case, ctx: &Context) -> Option<(Val, Val, bool)> {
             Some((Val::Dec(d128_from_dpd64(bits)), exp_dec(), false))
         }
 
+        // Strict decimal character sequence -> decimal128 parse (native-only).
+        // The operand is the RAW string, taken verbatim (NOT the generic decode
+        // -- a FAIL operand is deliberately un-parseable). A `FAIL` result token
+        // asserts d128_parse REJECTS the input (observed "did it parse" must be
+        // false, i.e. expected `result != "1"`); otherwise the parsed value is
+        // compared bitwise against the decoded expected. A None on a success line
+        // is an impl error -- the sNaN0 poison mismatches the expected value and
+        // never collides with an authored expected except a literal sNaN.
+        "parse" => {
+            let parsed = d128_parse(&case.operands[0]);
+            if case.result == "FAIL" {
+                Some((
+                    Val::Bool(parsed.is_some()),
+                    Val::Bool(case.result == "1"),
+                    false,
+                ))
+            } else {
+                Some((Val::Dec(parsed.unwrap_or(D128_SNAN0)), exp_dec(), false))
+            }
+        }
+
         _ => None,
     }
 }
