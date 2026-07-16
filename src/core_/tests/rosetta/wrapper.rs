@@ -98,7 +98,7 @@ fn evaluate(case: &Case, out: &mut Outcome) {
     // rounding parameter, so we set the context's rounding to the op's fixed
     // direction before dispatch and read it back inside `ctx.to_int64(_)`
     // (WrapperLayer.md §11.2.3).
-    if let Some(dir) = to_int64_direction(case.operation.as_str()) {
+    if let Some(dir) = convert_to_integer_direction(case.operation.as_str()) {
         ctx.set_rounding(dir);
     }
     let rnd = ctx.rounding();
@@ -113,6 +113,7 @@ fn evaluate(case: &Case, out: &mut Outcome) {
         Plan::Bool(actual, check_flags) => compare_bool(case, actual, &ctx, check_flags, out),
         Plan::Cmp(actual, check_flags) => compare_cmp(case, actual, &ctx, check_flags, out),
         Plan::Int(actual, check_flags) => compare_int(case, actual, &ctx, check_flags, out),
+        Plan::Uint(actual, check_flags) => compare_uint(case, actual, &ctx, check_flags, out),
         Plan::Fail(why) => {
             out.failed += 1;
             if out.failures.len() < FAILURE_CAP {
@@ -135,6 +136,10 @@ enum Plan {
     Bool(bool, bool),
     Cmp(DecimalComparison, bool),
     Int(i64, bool),
+    // An UNSIGNED convert-to-integer result: expected values reach 2^64-1 and
+    // Intel's 2^63 invalid sentinel, so the payload is a raw u64 (compared
+    // against an expected parsed as u64), value don't-care when `i` is signaled.
+    Uint(u64, bool),
     Skip,
     // A hard failure with a ready-made message (e.g. a wrapper predicate method
     // disagreeing with the three-way reduction it must equal).
@@ -349,6 +354,14 @@ fn plan(case: &Case, ctx: &DecimalContext, rnd: Rounding) -> Plan {
         "to_int64_xrnint" | "to_int64_xrninta" | "to_int64_xceil" | "to_int64_xfloor"
         | "to_int64_xint" => int_op(case, pc, |x| ctx.to_int64_signaling_inexact(x)),
 
+        // Convert to UInt64 — same 5 directions × {quiet, signal-inexact}, driving
+        // the public `ctx.to_uint64[_signaling_inexact]`. The op's fixed direction
+        // was pre-set on the context's rounding by `evaluate`.
+        "to_uint64_rnint" | "to_uint64_rninta" | "to_uint64_ceil" | "to_uint64_floor"
+        | "to_uint64_int" => uint_op(case, pc, |x| ctx.to_uint64(x)),
+        "to_uint64_xrnint" | "to_uint64_xrninta" | "to_uint64_xceil" | "to_uint64_xfloor"
+        | "to_uint64_xint" => uint_op(case, pc, |x| ctx.to_uint64_signaling_inexact(x)),
+
         // Unary class predicates (no flags).
         "isfinite" => pred(case, pc, |x| x.is_finite()),
         "isinf" => pred(case, pc, |x| x.is_infinite()),
@@ -505,6 +518,13 @@ fn int_op(case: &Case, pc: Option<&DecimalContext>, body: impl Fn(Decimal128) ->
     Plan::Int(body(x), true)
 }
 
+fn uint_op(case: &Case, pc: Option<&DecimalContext>, body: impl Fn(Decimal128) -> u64) -> Plan {
+    let Some(x) = decode(op_at(case, 0), pc) else {
+        return Plan::Skip;
+    };
+    Plan::Uint(body(x), true)
+}
+
 /// Evaluate an IEEE compare predicate, both ways, and require they agree: (1)
 /// *derive* it from the three-way `compare_partial`/`compare_partial_signaling` result — the public
 /// reduction the family is defined by, and also the flag source (quiet predicates
@@ -600,14 +620,24 @@ fn predicate_bool(c: DecimalComparison, op: &str) -> bool {
 }
 
 /// The fixed rounding direction encoded in a direction-fixed convertToInteger op
-/// name (§11.2.3), or `None` for any other op.
-fn to_int64_direction(op: &str) -> Option<Rounding> {
+/// name (§11.2.3), signed or unsigned, or `None` for any other op.
+fn convert_to_integer_direction(op: &str) -> Option<Rounding> {
     match op {
-        "to_int64_rnint" | "to_int64_xrnint" => Some(Rounding::TiesToEven),
-        "to_int64_rninta" | "to_int64_xrninta" => Some(Rounding::TiesToAway),
-        "to_int64_ceil" | "to_int64_xceil" => Some(Rounding::TowardPositive),
-        "to_int64_floor" | "to_int64_xfloor" => Some(Rounding::TowardNegative),
-        "to_int64_int" | "to_int64_xint" => Some(Rounding::TowardZero),
+        "to_int64_rnint" | "to_int64_xrnint" | "to_uint64_rnint" | "to_uint64_xrnint" => {
+            Some(Rounding::TiesToEven)
+        }
+        "to_int64_rninta" | "to_int64_xrninta" | "to_uint64_rninta" | "to_uint64_xrninta" => {
+            Some(Rounding::TiesToAway)
+        }
+        "to_int64_ceil" | "to_int64_xceil" | "to_uint64_ceil" | "to_uint64_xceil" => {
+            Some(Rounding::TowardPositive)
+        }
+        "to_int64_floor" | "to_int64_xfloor" | "to_uint64_floor" | "to_uint64_xfloor" => {
+            Some(Rounding::TowardNegative)
+        }
+        "to_int64_int" | "to_int64_xint" | "to_uint64_int" | "to_uint64_xint" => {
+            Some(Rounding::TowardZero)
+        }
         _ => None,
     }
 }
@@ -884,6 +914,25 @@ fn compare_int(
         return;
     };
     // Invalid conversion returns an unspecified sentinel; only the flag matters.
+    let value_ok = case.expected_flags.contains('i') || actual == want;
+    finish(case, value_ok, check_flags, ctx, &actual.to_string(), out);
+}
+
+fn compare_uint(
+    case: &Case,
+    actual: u64,
+    ctx: &DecimalContext,
+    check_flags: bool,
+    out: &mut Outcome,
+) {
+    let exp = strip_quotes(&case.result);
+    // Expected reaches 2^64-1 and Intel's 2^63 invalid sentinel; parse as u64.
+    let Ok(want) = exp.parse::<u64>() else {
+        out.skipped += 1;
+        return;
+    };
+    // Our core returns 0 on invalid while Intel returns 2^63; the sentinel is
+    // implementation-defined, so once `i` is expected the value is don't-care.
     let value_ok = case.expected_flags.contains('i') || actual == want;
     finish(case, value_ok, check_flags, ctx, &actual.to_string(), out);
 }

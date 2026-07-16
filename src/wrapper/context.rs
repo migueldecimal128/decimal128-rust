@@ -20,6 +20,11 @@ use crate::core_::{
     d128_toInt64TowardNegative_ctxnull, d128_toInt64TowardNegativeSignalInexact_ctxnull,
     d128_toInt64TowardPositive_ctxnull, d128_toInt64TowardPositiveSignalInexact_ctxnull,
     d128_toInt64TowardZero_ctxnull, d128_toInt64TowardZeroSignalInexact_ctxnull,
+    d128_toUInt64TiesToAway_ctxnull, d128_toUInt64TiesToAwaySignalInexact_ctxnull,
+    d128_toUInt64TiesToEven_ctxnull, d128_toUInt64TiesToEvenSignalInexact_ctxnull,
+    d128_toUInt64TowardNegative_ctxnull, d128_toUInt64TowardNegativeSignalInexact_ctxnull,
+    d128_toUInt64TowardPositive_ctxnull, d128_toUInt64TowardPositiveSignalInexact_ctxnull,
+    d128_toUInt64TowardZero_ctxnull, d128_toUInt64TowardZeroSignalInexact_ctxnull,
 };
 
 /// A rounding direction and a flag sink that `*_context` operations accumulate
@@ -264,6 +269,41 @@ impl DecimalContext {
             }
             Rounding::TowardNegative => {
                 d128_toInt64TowardNegativeSignalInexact_ctxnull(x.core(), c)
+            }
+        }
+    }
+
+    /// Converts `x` to `u64`, discarding any fraction by this context's
+    /// `rounding()`. Raises `invalidOperation` into the context for a
+    /// NaN/infinite/negative/out-of-range operand; does **not** raise `inexact`
+    /// for a discarded fraction — use
+    /// [`to_uint64_signaling_inexact`](DecimalContext::to_uint64_signaling_inexact)
+    /// for that.
+    pub fn to_uint64(&self, x: Decimal128) -> u64 {
+        let c = Some(self.core());
+        match self.rounding() {
+            Rounding::TiesToEven => d128_toUInt64TiesToEven_ctxnull(x.core(), c),
+            Rounding::TiesToAway => d128_toUInt64TiesToAway_ctxnull(x.core(), c),
+            Rounding::TowardZero => d128_toUInt64TowardZero_ctxnull(x.core(), c),
+            Rounding::TowardPositive => d128_toUInt64TowardPositive_ctxnull(x.core(), c),
+            Rounding::TowardNegative => d128_toUInt64TowardNegative_ctxnull(x.core(), c),
+        }
+    }
+
+    /// Like [`to_uint64`](DecimalContext::to_uint64), but additionally raises
+    /// `inexact` into the context when a fractional part is discarded (IEEE
+    /// convertToIntegerExact).
+    pub fn to_uint64_signaling_inexact(&self, x: Decimal128) -> u64 {
+        let c = Some(self.core());
+        match self.rounding() {
+            Rounding::TiesToEven => d128_toUInt64TiesToEvenSignalInexact_ctxnull(x.core(), c),
+            Rounding::TiesToAway => d128_toUInt64TiesToAwaySignalInexact_ctxnull(x.core(), c),
+            Rounding::TowardZero => d128_toUInt64TowardZeroSignalInexact_ctxnull(x.core(), c),
+            Rounding::TowardPositive => {
+                d128_toUInt64TowardPositiveSignalInexact_ctxnull(x.core(), c)
+            }
+            Rounding::TowardNegative => {
+                d128_toUInt64TowardNegativeSignalInexact_ctxnull(x.core(), c)
             }
         }
     }

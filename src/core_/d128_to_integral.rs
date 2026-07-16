@@ -303,20 +303,63 @@ fn d128ConvertToInt64_ctxnull(
     i64::MIN
 }
 
-// MARK: - convertToUInteger64 (towardZero)
+// MARK: - convertToUInteger64 — quiet + ctx-optional
+//
+// The unsigned counterpart of the signed `convertToInteger` family, mirroring
+// it one-to-one: a directed form per rounding direction plus a `SignalInexact`
+// (IEEE 754-2019 §5.4.1 "Exact") twin for each. Naming follows the Intel libbid
+// op surface:
+//   bid128_to_uint64_rnint   -> toUInt64TiesToEven
+//   bid128_to_uint64_rninta  -> toUInt64TiesToAway
+//   bid128_to_uint64_int     -> toUInt64TowardZero
+//   bid128_to_uint64_ceil    -> toUInt64TowardPositive
+//   bid128_to_uint64_floor   -> toUInt64TowardNegative
+//   bid128_to_uint64_xrnint  -> toUInt64TiesToEvenSignalInexact
+//   ... and similarly for the other four "x"-prefixed (exact) variants.
+//
+// On invalid range (NaN, infinity, a negative value whose rounded magnitude is
+// >= 1, or a magnitude >= 2^64) the result is `0` and `invalidOperation` is
+// raised (matching Intel's bid128_to_uint64_* sentinel convention).
 
-// Truncate x toward zero to a u64. roundToIntegralTowardZero + fitsUInt64:
-// truncate first (exact range test), fitsUInt64 guarantees the integral
-// magnitude coeff*10^qExp < 2^64, so it fits the low 64 bits. NaN/inf/negative/
-// overflow -> 0 + invalidOperation; quiet on a discarded fraction.
-pub(crate) fn d128_toUInt64TowardZero_ctxnull(x: D128, ctxnull: Option<&Context>) -> u64 {
-    let t = d128_roundToIntegralTowardZero(x);
+/// IEEE 754-2019 §5.4.1 `convertToInteger` for unsigned 64-bit integers.
+///
+/// Rounds `x` to an integral value in `rounding`'s direction, then requires the
+/// result to lie in `[0, u64::MAX]`. Rounding first makes the range test exact
+/// and *direction-dependent*: e.g. a value in `(-1, 0]` rounds to `0` (valid)
+/// while `-0.7` toward-negative rounds to `-1` (invalid), and `2^64 - 0.5` fits
+/// toward-zero but overflows toward-positive. `suppressInexact == true` (the
+/// non-`Exact` variants) never raises `inexact`; `invalidOperation` is always
+/// raised on the out-of-range/non-finite path, and — matching IEEE's mutual
+/// exclusion — `inexact` is never raised there.
+fn d128ConvertToUInt64_ctxnull(
+    x: D128,
+    rounding: Round,
+    suppress_inexact: bool,
+    ctxnull: Option<&Context>,
+) -> u64 {
+    // Round to integral QUIETLY in the requested direction (no flags yet), then
+    // range-check the rounded result. NaN/infinity survive rounding as
+    // non-finite and are rejected by `fitsUInt64`, so the out-of-range branch is
+    // the single INVALID signal (an sNaN is quieted here without a separate
+    // signal — the invalid it deserves is raised below).
+    let t = d128_roundToIntegral_rnd(x, rounding);
     if !d128_fitsUInt64(t) {
         let _ =
             ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::CONVERT_NON_FINITE_TO_INTEGER);
         return 0;
     }
-    // t integral in [0, u64::MAX]; magnitude coeff*10^qExp < 2^64 -> low 64 bits.
+    // In range. For the `Exact` variants, signal `inexact` iff a fraction was
+    // discarded — i.e. the integral result differs in value from the operand.
+    // `isEqual` compares values (not cohorts), so `5.00 -> 5` is exact.
+    if !suppress_inexact {
+        if let Some(ctx) = ctxnull {
+            if !d128_isEqual(t, x) {
+                let _ = ctxSignalInexact_ctxnull(ctx, x);
+            }
+        }
+    }
+    // t is an integral value in [0, u64::MAX]; its magnitude is coeff × 10^qExp
+    // with qExp >= 0, and it is < 2^64, so the product stays in the low dword.
     let cu = d128_u128(t);
     let q_exp = d128_qExp(t);
     // A zero coefficient is zero at any exponent, and a zero can carry a large
@@ -332,6 +375,74 @@ pub(crate) fn d128_toUInt64TowardZero_ctxnull(x: D128, ctxnull: Option<&Context>
         cu.dw0().wrapping_mul(pow10_128_dw0(q_exp))
     };
     mag as u64
+}
+
+/// IEEE 754-2019 §5.4.1 `convertToIntegerTiesToEven` (unsigned).
+pub(crate) fn d128_toUInt64TiesToEven_ctxnull(x: D128, ctxnull: Option<&Context>) -> u64 {
+    d128ConvertToUInt64_ctxnull(x, Round::ROUND_TIES_TO_EVEN, true, ctxnull)
+}
+
+/// IEEE 754-2019 §5.4.1 `convertToIntegerTiesToAway` (unsigned).
+pub(crate) fn d128_toUInt64TiesToAway_ctxnull(x: D128, ctxnull: Option<&Context>) -> u64 {
+    d128ConvertToUInt64_ctxnull(x, Round::ROUND_TIES_TO_AWAY, true, ctxnull)
+}
+
+/// IEEE 754-2019 §5.4.1 `convertToIntegerTowardZero` (unsigned).
+///
+/// Truncate `x` toward zero to a `u64`; `0` + `invalidOperation` when NaN,
+/// infinite, negative (magnitude >= 1), or `>= 2^64`. Never signals `inexact`.
+pub(crate) fn d128_toUInt64TowardZero_ctxnull(x: D128, ctxnull: Option<&Context>) -> u64 {
+    d128ConvertToUInt64_ctxnull(x, Round::ROUND_TOWARD_ZERO, true, ctxnull)
+}
+
+/// IEEE 754-2019 §5.4.1 `convertToIntegerTowardPositive` (unsigned).
+pub(crate) fn d128_toUInt64TowardPositive_ctxnull(x: D128, ctxnull: Option<&Context>) -> u64 {
+    d128ConvertToUInt64_ctxnull(x, Round::ROUND_TOWARD_POSITIVE, true, ctxnull)
+}
+
+/// IEEE 754-2019 §5.4.1 `convertToIntegerTowardNegative` (unsigned).
+pub(crate) fn d128_toUInt64TowardNegative_ctxnull(x: D128, ctxnull: Option<&Context>) -> u64 {
+    d128ConvertToUInt64_ctxnull(x, Round::ROUND_TOWARD_NEGATIVE, true, ctxnull)
+}
+
+/// IEEE 754-2019 §5.4.1 `convertToIntegerExactTiesToEven` (unsigned).
+pub(crate) fn d128_toUInt64TiesToEvenSignalInexact_ctxnull(
+    x: D128,
+    ctxnull: Option<&Context>,
+) -> u64 {
+    d128ConvertToUInt64_ctxnull(x, Round::ROUND_TIES_TO_EVEN, false, ctxnull)
+}
+
+/// IEEE 754-2019 §5.4.1 `convertToIntegerExactTiesToAway` (unsigned).
+pub(crate) fn d128_toUInt64TiesToAwaySignalInexact_ctxnull(
+    x: D128,
+    ctxnull: Option<&Context>,
+) -> u64 {
+    d128ConvertToUInt64_ctxnull(x, Round::ROUND_TIES_TO_AWAY, false, ctxnull)
+}
+
+/// IEEE 754-2019 §5.4.1 `convertToIntegerExactTowardZero` (unsigned).
+pub(crate) fn d128_toUInt64TowardZeroSignalInexact_ctxnull(
+    x: D128,
+    ctxnull: Option<&Context>,
+) -> u64 {
+    d128ConvertToUInt64_ctxnull(x, Round::ROUND_TOWARD_ZERO, false, ctxnull)
+}
+
+/// IEEE 754-2019 §5.4.1 `convertToIntegerExactTowardPositive` (unsigned).
+pub(crate) fn d128_toUInt64TowardPositiveSignalInexact_ctxnull(
+    x: D128,
+    ctxnull: Option<&Context>,
+) -> u64 {
+    d128ConvertToUInt64_ctxnull(x, Round::ROUND_TOWARD_POSITIVE, false, ctxnull)
+}
+
+/// IEEE 754-2019 §5.4.1 `convertToIntegerExactTowardNegative` (unsigned).
+pub(crate) fn d128_toUInt64TowardNegativeSignalInexact_ctxnull(
+    x: D128,
+    ctxnull: Option<&Context>,
+) -> u64 {
+    d128ConvertToUInt64_ctxnull(x, Round::ROUND_TOWARD_NEGATIVE, false, ctxnull)
 }
 
 // MARK: - fits{Int64,UInt64} — range predicates

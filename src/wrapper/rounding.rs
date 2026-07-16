@@ -13,7 +13,12 @@ use crate::core_::{
     d128_toInt64TiesToEvenSignalInexact_ctxnull, d128_toInt64TowardNegative_ctxnull,
     d128_toInt64TowardNegativeSignalInexact_ctxnull, d128_toInt64TowardPositive_ctxnull,
     d128_toInt64TowardPositiveSignalInexact_ctxnull, d128_toInt64TowardZero_ctxnull,
-    d128_toInt64TowardZeroSignalInexact_ctxnull,
+    d128_toInt64TowardZeroSignalInexact_ctxnull, d128_toUInt64TiesToAway_ctxnull,
+    d128_toUInt64TiesToAwaySignalInexact_ctxnull, d128_toUInt64TiesToEven_ctxnull,
+    d128_toUInt64TiesToEvenSignalInexact_ctxnull, d128_toUInt64TowardNegative_ctxnull,
+    d128_toUInt64TowardNegativeSignalInexact_ctxnull, d128_toUInt64TowardPositive_ctxnull,
+    d128_toUInt64TowardPositiveSignalInexact_ctxnull, d128_toUInt64TowardZero_ctxnull,
+    d128_toUInt64TowardZeroSignalInexact_ctxnull,
 };
 
 /// IEEE 754-2019 rounding direction. The discriminants mirror the engine's
@@ -127,6 +132,36 @@ impl Rounding {
             }
             Rounding::TowardNegative => {
                 d128_toInt64TowardNegativeSignalInexact_ctxnull(x.core(), None)
+            }
+        }
+    }
+
+    /// Converts `x` to `u64`, discarding any fraction in this direction, with no
+    /// flag tracking. A NaN/infinite/negative/out-of-range operand returns `0`.
+    pub fn to_uint64(self, x: Decimal128) -> u64 {
+        match self {
+            Rounding::TiesToEven => d128_toUInt64TiesToEven_ctxnull(x.core(), None),
+            Rounding::TiesToAway => d128_toUInt64TiesToAway_ctxnull(x.core(), None),
+            Rounding::TowardZero => d128_toUInt64TowardZero_ctxnull(x.core(), None),
+            Rounding::TowardPositive => d128_toUInt64TowardPositive_ctxnull(x.core(), None),
+            Rounding::TowardNegative => d128_toUInt64TowardNegative_ctxnull(x.core(), None),
+        }
+    }
+
+    /// Like [`to_uint64`](Rounding::to_uint64), but the signaling form (IEEE
+    /// convertToIntegerExact). Without a context there is no flag sink, so the
+    /// `inexact` signal is dropped; use
+    /// [`DecimalContext::to_uint64_signaling_inexact`] to capture it.
+    pub fn to_uint64_signaling_inexact(self, x: Decimal128) -> u64 {
+        match self {
+            Rounding::TiesToEven => d128_toUInt64TiesToEvenSignalInexact_ctxnull(x.core(), None),
+            Rounding::TiesToAway => d128_toUInt64TiesToAwaySignalInexact_ctxnull(x.core(), None),
+            Rounding::TowardZero => d128_toUInt64TowardZeroSignalInexact_ctxnull(x.core(), None),
+            Rounding::TowardPositive => {
+                d128_toUInt64TowardPositiveSignalInexact_ctxnull(x.core(), None)
+            }
+            Rounding::TowardNegative => {
+                d128_toUInt64TowardNegativeSignalInexact_ctxnull(x.core(), None)
             }
         }
     }

@@ -720,9 +720,20 @@ fn dispatch(case: &Case, ctx: &Context) -> Option<(Val, Val, bool)> {
         "to_int64_xfloor" => int_conv(case, ctx, d128_toInt64TowardNegativeSignalInexact_ctxnull),
         "to_int64_xint" => int_conv(case, ctx, d128_toInt64TowardZeroSignalInexact_ctxnull),
 
-        // decimal -> unsigned int64, toward zero (the only directed unsigned form
-        // the core provides; see the map note in intel.rs).
+        // decimal -> unsigned int64: the full directed family, mirroring the
+        // signed to_int64 set one-to-one.
+        "to_uint64_rnint" => uint_conv(case, ctx, d128_toUInt64TiesToEven_ctxnull),
+        "to_uint64_rninta" => uint_conv(case, ctx, d128_toUInt64TiesToAway_ctxnull),
+        "to_uint64_ceil" => uint_conv(case, ctx, d128_toUInt64TowardPositive_ctxnull),
+        "to_uint64_floor" => uint_conv(case, ctx, d128_toUInt64TowardNegative_ctxnull),
         "to_uint64_int" => uint_conv(case, ctx, d128_toUInt64TowardZero_ctxnull),
+        "to_uint64_xrnint" => uint_conv(case, ctx, d128_toUInt64TiesToEvenSignalInexact_ctxnull),
+        "to_uint64_xrninta" => uint_conv(case, ctx, d128_toUInt64TiesToAwaySignalInexact_ctxnull),
+        "to_uint64_xceil" => uint_conv(case, ctx, d128_toUInt64TowardPositiveSignalInexact_ctxnull),
+        "to_uint64_xfloor" => {
+            uint_conv(case, ctx, d128_toUInt64TowardNegativeSignalInexact_ctxnull)
+        }
+        "to_uint64_xint" => uint_conv(case, ctx, d128_toUInt64TowardZeroSignalInexact_ctxnull),
 
         // sameQuantum -> Bool, value-only.
         "samequantum" => {

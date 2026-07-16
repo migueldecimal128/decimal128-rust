@@ -88,11 +88,19 @@ fn operation_for(func: &str) -> Option<&'static str> {
         "bid128_to_int64_xint" => "to_int64_xint",
         "bid128_to_int64_xrnint" => "to_int64_xrnint",
         "bid128_to_int64_xrninta" => "to_int64_xrninta",
-        // Unsigned convert-to-integer: only the toward-zero direction has a core
-        // function (d128_toUInt64TowardZero); the other Intel directions
-        // (ceil/floor/rnint/rninta + x-forms) stay out of scope pending a
-        // directed unsigned family in the core (see www/Punchlist.md).
+        // Unsigned convert-to-integer: the full directed family mirrors the
+        // signed to_int64 set (5 directions × plain/SignalInexact). uint8/uint16/
+        // uint32 stay out of scope (no narrower core functions).
+        "bid128_to_uint64_ceil" => "to_uint64_ceil",
+        "bid128_to_uint64_floor" => "to_uint64_floor",
         "bid128_to_uint64_int" => "to_uint64_int",
+        "bid128_to_uint64_rnint" => "to_uint64_rnint",
+        "bid128_to_uint64_rninta" => "to_uint64_rninta",
+        "bid128_to_uint64_xceil" => "to_uint64_xceil",
+        "bid128_to_uint64_xfloor" => "to_uint64_xfloor",
+        "bid128_to_uint64_xint" => "to_uint64_xint",
+        "bid128_to_uint64_xrnint" => "to_uint64_xrnint",
+        "bid128_to_uint64_xrninta" => "to_uint64_xrninta",
         "bid128_totalOrder" => "totalorder",
         "bid128_totalOrderMag" => "totalordermag",
         _ => return None,

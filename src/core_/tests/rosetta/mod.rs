@@ -30,9 +30,10 @@ fn rosetta() {
         );
     }
     // Guard against a silent no-op (wrong corpus path, empty parse). The
-    // implemented op surface currently clears 52820 vectors; ratchet the floor
-    // just under that so a regression that drops coverage trips the gate.
-    assert!(out.passed >= 52820, "too few vectors ran: {}", out.passed);
+    // implemented op surface currently clears 58888 vectors (incl. the full
+    // directed to_uint64 family); ratchet the floor just under that so a
+    // regression that drops coverage trips the gate.
+    assert!(out.passed >= 58888, "too few vectors ran: {}", out.passed);
 }
 
 /// The public-API conformance gate (WrapperLayer.md §7): the dectest + fptest +
@@ -53,6 +54,7 @@ fn wrapper_rosetta() {
             out.failures.len()
         );
     }
-    // Exact parity with the Swift/Kotlin/Java public-API Rosetta: 46,507.
-    assert!(out.passed >= 46_507, "too few vectors ran: {}", out.passed);
+    // Public-API Rosetta coverage floor; the directed to_uint64 family (driven
+    // through `ctx.to_uint64[_signaling_inexact]`) lifts this to 53,947.
+    assert!(out.passed >= 53_947, "too few vectors ran: {}", out.passed);
 }
