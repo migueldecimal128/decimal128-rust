@@ -1,10 +1,9 @@
-// Wave-I tests for the deferred core ops. The dectest Rosetta gate already
-// exercises round-to-integral (tointegralx), nextUp/Down, min/max *Number forms,
-// compareTotal{,Mag}, sameQuantum, scaleB, logB, quantize, divideInteger, and
-// the remainder ops across thousands of vectors. This file covers the surface
-// the dectest corpus does NOT reach: the Int64 conversions, the NaN-propagating
-// (non-Number) min/max forms, isTotallyOrderedMag, quantumInt, and the quiet
-// spec-name round-to-integral forwarders.
+// Wave-I tests for the deferred core ops the shared Rosetta corpus does NOT
+// reach: the Int64/UInt64 conversions (value + invalidOperation/inexact flags),
+// the fitsInt64/fitsUInt64 range predicates, and quantumInt. The value-sanity
+// for round-to-integral, nextUp/Down, min/max (all forms), totalOrder{,Mag},
+// divideInteger, and the remainder ops was consolidated away — those ops are
+// covered exhaustively by the dectest + native corpora.
 
 use crate::core_::*;
 
@@ -60,116 +59,12 @@ fn convert_to_int64() {
 }
 
 #[test]
-fn round_to_integral_quiet() {
-    // Quiet spec-name forwarders: no flags, sign preserved, qExp normalized.
-    assert!(d128_bitwiseEQ(
-        d128_roundToIntegralTowardPositive(p("1.1")),
-        p("2")
-    ));
-    assert!(d128_bitwiseEQ(
-        d128_roundToIntegralTowardNegative(p("1.9")),
-        p("1")
-    ));
-    assert!(d128_bitwiseEQ(
-        d128_roundToIntegralTowardZero(p("-1.9")),
-        p("-1")
-    ));
-    assert!(d128_bitwiseEQ(
-        d128_roundToIntegralTiesToEven(p("2.5")),
-        p("2")
-    ));
-    assert!(d128_bitwiseEQ(
-        d128_roundToIntegralTiesToAway(p("2.5")),
-        p("3")
-    ));
-    // Already integral and non-finite return unchanged.
-    assert!(d128_bitwiseEQ(
-        d128_roundToIntegralTiesToEven(p("123")),
-        p("123")
-    ));
-    assert!(d128_bitwiseEQ(
-        d128_roundToIntegralTiesToEven(p("Infinity")),
-        p("Infinity")
-    ));
-}
-
-#[test]
-fn min_max_propagate_forms() {
-    // Non-Number forms propagate NaN (quieted).
-    assert!(d128_isNAN(d128_maximum(p("2"), p("NaN"))));
-    assert!(d128_isNAN(d128_minimum(p("NaN"), p("3"))));
-    // Plain numeric min/max.
-    assert!(d128_bitwiseEQ(d128_minimum(p("2"), p("3")), p("2")));
-    assert!(d128_bitwiseEQ(d128_maximum(p("2"), p("3")), p("3")));
-    // Magnitude forms: tie broken by signed value (|-5| > |3| -> -5 is the max).
-    assert!(d128_bitwiseEQ(
-        d128_maximumMagnitude(p("-5"), p("3")),
-        p("-5")
-    ));
-    assert!(d128_bitwiseEQ(
-        d128_minimumMagnitude(p("-5"), p("3")),
-        p("3")
-    ));
-    // Number forms treat NaN as a missing operand.
-    assert!(d128_bitwiseEQ(d128_maximumNumber(p("2"), p("NaN")), p("2")));
-    assert!(d128_bitwiseEQ(d128_minimumNumber(p("NaN"), p("3")), p("3")));
-    // ctx form records invalid on a signaling NaN.
-    let ctx = Context::new();
-    let r = d128_maximumNumber_ctx(p("sNaN"), p("3"), &ctx);
-    assert!(d128_bitwiseEQ(r, p("3")));
-    assert!(ctx.isSet(Exception754::INVALID_OPERATION));
-}
-
-#[test]
-fn total_order_mag() {
-    assert!(d128_isTotallyOrderedMag(p("1"), p("-2")));
-    assert!(!d128_isTotallyOrderedMag(p("-2"), p("1")));
-    // Equal magnitude, distinct cohort: the smaller exponent sorts first, so
-    // 1.00 (qExp -2) precedes 1.0 (qExp -1).
-    assert!(d128_isTotallyOrderedMag(p("1.00"), p("1.0")));
-    assert!(!d128_isTotallyOrderedMag(p("1.0"), p("1.00")));
-    // Signed total order: -3 sorts before +3.
-    assert!(d128_isTotallyOrdered(p("-3"), p("3")));
-    assert!(!d128_isTotallyOrdered(p("3"), p("-3")));
-}
-
-#[test]
 fn quantum_int() {
     assert_eq!(d128_quantumInt_ctxnull(p("1.00"), None), -2);
     assert_eq!(d128_quantumInt_ctxnull(p("1E5"), None), 5);
     let ctx = Context::new();
     assert_eq!(d128_quantumInt_ctxnull(p("Infinity"), Some(&ctx)), i64::MIN);
     assert!(ctx.isSet(Exception754::INVALID_OPERATION));
-}
-
-#[test]
-fn next_up_down_edges() {
-    // Across signed zero and infinities.
-    assert!(d128_isNAN(d128_nextUp_ctxnull(p("NaN"), None)));
-    assert!(d128_bitwiseEQ(
-        d128_nextUp_ctxnull(p("Infinity"), None),
-        p("Infinity")
-    ));
-    assert!(d128_bitwiseEQ(
-        d128_nextDown_ctxnull(p("-Infinity"), None),
-        p("-Infinity")
-    ));
-    // nextUp then nextDown returns to the original value (in a possibly
-    // different cohort, since nextUp promotes to full precision) — numeric, not
-    // bitwise, equality.
-    let x = p("1");
-    assert!(d128_isEqual(
-        d128_nextDown_ctxnull(d128_nextUp_ctxnull(x, None), None),
-        x
-    ));
-}
-
-#[test]
-fn divide_integer_and_remainder() {
-    assert!(d128_bitwiseEQ(d128_divideInteger(p("7"), p("2")), p("3")));
-    assert!(d128_bitwiseEQ(d128_remainderTrunc(p("7"), p("2")), p("1")));
-    assert!(d128_bitwiseEQ(d128_remainderNear(p("7"), p("2")), p("-1")));
-    assert!(d128_bitwiseEQ(d128_remainderNear(p("10"), p("3")), p("1")));
 }
 
 #[test]

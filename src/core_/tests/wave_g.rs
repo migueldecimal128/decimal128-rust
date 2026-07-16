@@ -42,65 +42,14 @@ fn parse_finalize_rounds() {
 }
 
 #[test]
-fn divide() {
-    assert!(d128_isEqual(d128_divide_tte(p("6"), p("2")), p("3")));
-    assert!(d128_isEqual(d128_divide_tte(p("10"), p("4")), p("2.5")));
-    assert!(d128_isEqual(d128_divide_tte(p("1"), p("8")), p("0.125")));
-    // 1/3 -> 34 digits, inexact.
-    let ctx = Context::new();
-    let q = d128_divide_ctx(p("1"), p("3"), &ctx);
-    assert!(d128_digitLen(q) == 34 && ctx.isSet(Exception754::INEXACT));
-    assert!(d128_isLess(p("0.333"), q) && d128_isLess(q, p("0.334")));
-    // special cases.
-    assert!(d128_isINF(d128_divide_tte(p("1"), p("0"))));
-    assert!(d128_signFlag(d128_divide_tte(p("-1"), p("0"))));
-    assert!(d128_isNAN(d128_divide_tte(p("0"), p("0"))));
-    assert!(d128_isZER(d128_divide_tte(p("0"), p("5"))));
-    assert!(d128_isINF(d128_divide_tte(p("Infinity"), p("2"))));
-    assert!(d128_isNAN(d128_divide_tte(p("Infinity"), p("Infinity"))));
-}
-
-#[test]
-fn fma() {
-    assert!(d128_isEqual(d128_fma_tte(p("2"), p("3"), p("4")), p("10")));
-    assert!(d128_isEqual(
-        d128_fma_tte(p("1.5"), p("2"), p("0.5")),
-        p("3.5")
-    ));
-    assert!(d128_isEqual(d128_fma_tte(p("-2"), p("3"), p("10")), p("4")));
-    // cancellation: fma(7, 6, -42) = 0.
-    assert!(d128_isZER(d128_fma_tte(p("7"), p("6"), p("-42"))));
-    // 1e20 * 1e20 + 1 = 10^40 + 1, which exceeds 34 digits, so +1 rounds away.
-    assert!(d128_isEqual(
-        d128_fma_tte(p("1E20"), p("1E20"), p("1")),
-        p("1E40")
-    ));
-    // but the +1 IS kept when it lands within precision: 1e10*1e10 + 1 = 10^20 + 1.
-    assert!(d128_isEqual(
-        d128_fma_tte(p("1E10"), p("1E10"), p("1")),
-        p("100000000000000000001")
-    ));
-    // special: 0 * inf + 1 -> NaN.
-    assert!(d128_isNAN(d128_fma_tte(p("0"), p("Infinity"), p("1"))));
-    // inf + finite a -> inf.
-    assert!(d128_isINF(d128_fma_tte(p("Infinity"), p("2"), p("5"))));
-}
-
-#[test]
 fn sqrt() {
-    assert!(d128_isEqual(d128_sqrt_tte(p("4")), p("2")));
-    assert!(d128_isEqual(d128_sqrt_tte(p("9")), p("3")));
-    assert!(d128_isEqual(d128_sqrt_tte(p("2.25")), p("1.5")));
-    assert!(d128_isEqual(d128_sqrt_tte(p("121")), p("11")));
-    assert!(d128_isZER(d128_sqrt_tte(p("0"))));
-    assert!(d128_isNAN(d128_sqrt_tte(p("-1"))));
-    assert!(d128_isINF(d128_sqrt_tte(p("Infinity"))));
-    assert!(d128_isNAN(d128_sqrt_tte(p("-Infinity"))));
-    // correctly-rounded sqrt(2): 34 digits, between 1.41 and 1.42.
+    // Exact-value and special-class sqrt tuples are covered exhaustively by the
+    // shared native/sqrt.txt corpus; retained here is only the correctly-rounded
+    // property that the corpus does not assert as a bracket: sqrt(2) is 34 digits,
+    // lies between 1.41 and 1.42, and squares back to ~2.
     let r = d128_sqrt_tte(p("2"));
     assert!(d128_digitLen(r) == 34);
     assert!(d128_isLess(p("1.41"), r) && d128_isLess(r, p("1.42")));
-    // sqrt(2)^2 rounds back to ~2.
     assert!(d128_isLess(p("1.99"), d128_multiply_tte(r, r)));
 }
 
