@@ -21,8 +21,12 @@ pub(crate) fn d128_add_rnd_ctxnull(
     let hi49_sum = x_hi49.wrapping_add(y_hi49);
     if ushr_64_64(hi49_sum, 48) == 0 && d128_qExpAndSignBit(x) == d128_qExpAndSignBit(y) {
         // Same sign and exponent; sum fits in 112 bits (+ carry). No rounding.
-        let coeff_sum = add_128_128x128(x.ubdLo64, x_hi49, y.ubdLo64, y_hi49);
-        return D128::from_qexpsign_coeff(d128_qExpAndSignBit(x), coeff_sum);
+        // Add y's coefficient (its top 15 bits are zero) straight onto x's full
+        // UBD word: qExpAndSign(x) rides along untouched, so there is no
+        // re-extract/rebuild. The guard above (hi49_sum < 2^48) guarantees the
+        // coefficient carry cannot reach the qExp/sign field.
+        let sum = add_128_128x128(x.ubdLo64, x.ubdHi64, y.ubdLo64, y_hi49);
+        return D128::new(sum.dw0(), sum.dw1());
     }
     d128_add_slow_rnd_ctxnull(x, y, rounding, ctxnull)
 }
