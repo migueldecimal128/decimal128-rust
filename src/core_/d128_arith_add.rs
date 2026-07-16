@@ -6,6 +6,9 @@
 use super::*;
 use crate::primitive::*;
 
+// Fast path: same sign and exponent, coefficient sum fits. Everything else
+// tail-calls d128_add_slow_rnd_ctxnull. (Attributes are set in Step 3; the
+// #[inline(never)] here is unchanged from before the split for now.)
 #[inline(never)]
 pub(crate) fn d128_add_rnd_ctxnull(
     x: D128,
@@ -21,6 +24,16 @@ pub(crate) fn d128_add_rnd_ctxnull(
         let coeff_sum = add_128_128x128(x.ubdLo64, x_hi49, y.ubdLo64, y_hi49);
         return D128::from_qexpsign_coeff(d128_qExpAndSignBit(x), coeff_sum);
     }
+    d128_add_slow_rnd_ctxnull(x, y, rounding, ctxnull)
+}
+
+#[inline(never)]
+pub(crate) fn d128_add_slow_rnd_ctxnull(
+    x: D128,
+    y: D128,
+    rounding: Round,
+    ctxnull: Option<&Context>,
+) -> D128 {
     if d128_isNonFinite(x) || d128_isNonFinite(y) {
         return addNonFinite_rnd_ctxnull(x, y, ctxnull);
     }

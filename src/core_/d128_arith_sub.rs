@@ -7,6 +7,10 @@
 use super::*;
 use crate::primitive::*;
 
+// Fast path: same exponent. Opposite signs -> magnitude add; same signs ->
+// magnitude subtract. A zero magnitude-subtract result falls through to
+// d128_subtract_slow_rnd_ctxnull, as does any non-fast case. (Attributes are
+// set in Step 3; the #[inline(never)] here is unchanged for now.)
 #[inline(never)]
 pub(crate) fn d128_subtract_rnd_ctxnull(
     x: D128,
@@ -28,6 +32,16 @@ pub(crate) fn d128_subtract_rnd_ctxnull(
             return D128::from_qexpsign_coeff(result_qexp_and_sign, ds.diff128());
         }
     }
+    d128_subtract_slow_rnd_ctxnull(x, y, rounding, ctxnull)
+}
+
+#[inline(never)]
+pub(crate) fn d128_subtract_slow_rnd_ctxnull(
+    x: D128,
+    y: D128,
+    rounding: Round,
+    ctxnull: Option<&Context>,
+) -> D128 {
     if d128_isNAN(x) || d128_isNAN(y) {
         return ctxNanOperand2_ctxnull(ctxnull, x, y);
     }
