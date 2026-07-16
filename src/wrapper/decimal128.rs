@@ -444,9 +444,12 @@ impl TryFrom<Decimal128> for u64 {
 }
 
 // MARK: - Static min/max (§2.1, §11). All bare statics on the value: the
-// propagate forms (NaN-propagating) and the `_number` forms (NaN-ignoring). The
-// flag-tracking `_number` forms move onto [`DecimalContext`] as receiver methods
-// (the propagate forms have no `_ctx` core entry, so they stay bare-only).
+// propagate forms (NaN-propagating) and the `_number` forms (NaN-ignoring). Both
+// families also have flag-tracking context forms on [`DecimalContext`] as
+// receiver methods (`ctx.minimum`/`maximum`/… and `ctx.minimum_number`/…): the
+// `_ctx` core entries exist for both, and the propagate forms signal
+// `invalidOperation` on a signaling-NaN operand identically to the `_number`
+// forms — the two families differ only in quiet-NaN handling.
 
 impl Decimal128 {
     pub fn minimum(x: Decimal128, y: Decimal128) -> Decimal128 {

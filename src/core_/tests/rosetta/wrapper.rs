@@ -271,6 +271,12 @@ fn plan(case: &Case, ctx: &DecimalContext, rnd: Rounding) -> Plan {
         "remainder" => bin(case, pc, true, |x, y| ctx.remainder_trunc(x, y)),
         "divideint" => bin(case, pc, true, |x, y| ctx.integer_divided_by(x, y)),
 
+        // min/max NaN-propagating forms (flag-tracked; signal on sNaN).
+        "maximum" => bin(case, pc, true, |x, y| ctx.maximum(x, y)),
+        "minimum" => bin(case, pc, true, |x, y| ctx.minimum(x, y)),
+        "maximummag" => bin(case, pc, true, |x, y| ctx.maximum_magnitude(x, y)),
+        "minimummag" => bin(case, pc, true, |x, y| ctx.minimum_magnitude(x, y)),
+
         // min/max *Number forms.
         "max" => bin(case, pc, true, |x, y| ctx.maximum_number(x, y)),
         "min" => bin(case, pc, true, |x, y| ctx.minimum_number(x, y)),

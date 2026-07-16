@@ -9,11 +9,13 @@ use super::flags::DecimalFlags;
 use super::rounding::Rounding;
 use crate::core_::{
     Context, d128_add_ctx, d128_divide_ctx, d128_divideInteger_ctx, d128_fma_ctx,
-    d128_logB_ctxnull, d128_maximumMagnitudeNumber_ctx, d128_maximumNumber_ctx,
-    d128_minimumMagnitudeNumber_ctx, d128_minimumNumber_ctx, d128_multiply_ctx, d128_parse_ctx,
-    d128_quantize_ctx, d128_quantumInt_ctxnull, d128_remainderNear_ctx, d128_remainderTrunc_ctx,
-    d128_roundToIntegralSignalInexact, d128_scaleB_ctxnull, d128_stripTrailingZeros_ctx,
-    d128_subtract_ctx, d128_toInt64TiesToAway_ctxnull, d128_toInt64TiesToAwaySignalInexact_ctxnull,
+    d128_logB_ctxnull, d128_maximum_ctx, d128_maximumMagnitude_ctx,
+    d128_maximumMagnitudeNumber_ctx, d128_maximumNumber_ctx, d128_minimum_ctx,
+    d128_minimumMagnitude_ctx, d128_minimumMagnitudeNumber_ctx, d128_minimumNumber_ctx,
+    d128_multiply_ctx, d128_parse_ctx, d128_quantize_ctx, d128_quantumInt_ctxnull,
+    d128_remainderNear_ctx, d128_remainderTrunc_ctx, d128_roundToIntegralSignalInexact,
+    d128_scaleB_ctxnull, d128_stripTrailingZeros_ctx, d128_subtract_ctx,
+    d128_toInt64TiesToAway_ctxnull, d128_toInt64TiesToAwaySignalInexact_ctxnull,
     d128_toInt64TiesToEven_ctxnull, d128_toInt64TiesToEvenSignalInexact_ctxnull,
     d128_toInt64TowardNegative_ctxnull, d128_toInt64TowardNegativeSignalInexact_ctxnull,
     d128_toInt64TowardPositive_ctxnull, d128_toInt64TowardPositiveSignalInexact_ctxnull,
@@ -176,6 +178,34 @@ impl DecimalContext {
     /// flag-tracked through this context.
     pub fn stripping_trailing_zeros(&self, x: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_stripTrailingZeros_ctx(x.core(), 99, self.core()))
+    }
+
+    /// The lesser of `x` and `y`, propagating a NaN operand (IEEE `minimum`);
+    /// flag-tracked. Raises `invalidOperation` on a signaling-NaN operand,
+    /// identically to [`minimum_number`](DecimalContext::minimum_number) — the
+    /// families differ only in quiet-NaN handling.
+    pub fn minimum(&self, x: Decimal128, y: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_minimum_ctx(x.core(), y.core(), self.core()))
+    }
+    /// The greater of `x` and `y`, propagating a NaN operand (IEEE `maximum`);
+    /// flag-tracked. Raises `invalidOperation` on a signaling-NaN operand,
+    /// identically to [`maximum_number`](DecimalContext::maximum_number).
+    pub fn maximum(&self, x: Decimal128, y: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_maximum_ctx(x.core(), y.core(), self.core()))
+    }
+    /// The lesser-magnitude operand, propagating a NaN operand (IEEE
+    /// `minimumMagnitude`); flag-tracked. Raises `invalidOperation` on a
+    /// signaling-NaN operand, identically to
+    /// [`minimum_magnitude_number`](DecimalContext::minimum_magnitude_number).
+    pub fn minimum_magnitude(&self, x: Decimal128, y: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_minimumMagnitude_ctx(x.core(), y.core(), self.core()))
+    }
+    /// The greater-magnitude operand, propagating a NaN operand (IEEE
+    /// `maximumMagnitude`); flag-tracked. Raises `invalidOperation` on a
+    /// signaling-NaN operand, identically to
+    /// [`maximum_magnitude_number`](DecimalContext::maximum_magnitude_number).
+    pub fn maximum_magnitude(&self, x: Decimal128, y: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_maximumMagnitude_ctx(x.core(), y.core(), self.core()))
     }
 
     /// The lesser of `x` and `y`, ignoring a single NaN operand; flag-tracked.
