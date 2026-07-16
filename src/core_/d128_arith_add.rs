@@ -7,9 +7,9 @@ use super::*;
 use crate::primitive::*;
 
 // Fast path: same sign and exponent, coefficient sum fits. Everything else
-// tail-calls d128_add_slow_rnd_ctxnull. (Attributes are set in Step 3; the
-// #[inline(never)] here is unchanged from before the split for now.)
-#[inline(never)]
+// tail-calls the #[inline(never)] d128_add_slow_rnd_ctxnull, so this body stays
+// tiny and inlines (through the _tte/_rnd/_ctx wrappers) into the + operator.
+#[inline(always)]
 pub(crate) fn d128_add_rnd_ctxnull(
     x: D128,
     y: D128,
@@ -52,12 +52,15 @@ pub(crate) fn d128_add_slow_rnd_ctxnull(
     addFnzFnz_rnd_ctxnull(x, y, rounding, ctxnull)
 }
 
+#[inline(always)]
 pub(crate) fn d128_add_tte(x: D128, y: D128) -> D128 {
     d128_add_rnd_ctxnull(x, y, Round::ROUND_TIES_TO_EVEN, None)
 }
+#[inline(always)]
 pub(crate) fn d128_add_rnd(x: D128, y: D128, rnd: Round) -> D128 {
     d128_add_rnd_ctxnull(x, y, rnd, None)
 }
+#[inline(always)]
 pub(crate) fn d128_add_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
     d128_add_rnd_ctxnull(x, y, ctx.round, Some(ctx))
 }

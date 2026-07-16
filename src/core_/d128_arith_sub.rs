@@ -8,10 +8,10 @@ use super::*;
 use crate::primitive::*;
 
 // Fast path: same exponent. Opposite signs -> magnitude add; same signs ->
-// magnitude subtract. A zero magnitude-subtract result falls through to
-// d128_subtract_slow_rnd_ctxnull, as does any non-fast case. (Attributes are
-// set in Step 3; the #[inline(never)] here is unchanged for now.)
-#[inline(never)]
+// magnitude subtract. A zero magnitude-subtract result falls through to the
+// #[inline(never)] d128_subtract_slow_rnd_ctxnull, as does any non-fast case,
+// so this body stays tiny and inlines (via _tte/_rnd/_ctx) into the - operator.
+#[inline(always)]
 pub(crate) fn d128_subtract_rnd_ctxnull(
     x: D128,
     y: D128,
@@ -52,12 +52,15 @@ pub(crate) fn d128_subtract_slow_rnd_ctxnull(
     addFnzFnz_rnd_ctxnull(x, y_neg, rounding, ctxnull)
 }
 
+#[inline(always)]
 pub(crate) fn d128_subtract_tte(x: D128, y: D128) -> D128 {
     d128_subtract_rnd_ctxnull(x, y, Round::ROUND_TIES_TO_EVEN, None)
 }
+#[inline(always)]
 pub(crate) fn d128_subtract_rnd(x: D128, y: D128, rnd: Round) -> D128 {
     d128_subtract_rnd_ctxnull(x, y, rnd, None)
 }
+#[inline(always)]
 pub(crate) fn d128_subtract_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
     d128_subtract_rnd_ctxnull(x, y, ctx.round, Some(ctx))
 }
