@@ -23,8 +23,15 @@ pub(crate) fn d128_subtract_rnd_ctxnull(
     let hi49_sum = x_hi49.wrapping_add(y_hi49);
     if ushr_64_64(hi49_sum, 48) == 0 && d128_qExp(x) == d128_qExp(y) {
         if d128_qExpAndSignBit(x) != d128_qExpAndSignBit(y) {
-            let coeff_sum = add_128_128x128(x.ubdLo64, x_hi49, y.ubdLo64, y_hi49);
-            return D128::from_qexpsign_coeff(d128_qExpAndSignBit(x), coeff_sum);
+            // Opposite signs at equal qExp: this is a magnitude ADD. Only the
+            // sign field differs, and x's full UBD word already carries the
+            // correct result qExp+sign. Add y's coefficient (top 15 bits zero)
+            // straight onto x's full word and return via the raw two-word ctor,
+            // exactly as the add fast path does after its "Step 4" (no
+            // re-extract/rebuild). The guard above (hi49_sum < 2^48) guarantees
+            // the coefficient carry cannot reach the qExp/sign field.
+            let sum = add_128_128x128(x.ubdLo64, x.ubdHi64, y.ubdLo64, y_hi49);
+            return D128::new(sum.dw0(), sum.dw1());
         }
         let ds = subAbs_d128swap_128x128(x.ubdLo64, x_hi49, y.ubdLo64, y_hi49);
         if !isZero_bool_128(ds.diff128().dw0(), ds.diff128().dw1()) {

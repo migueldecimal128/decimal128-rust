@@ -72,7 +72,12 @@ pub(crate) fn d128_add_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
 // `pub(crate)` (was file-private) so d128_arith_sub.rs's negate-and-add path
 // can reach it after the Add/Sub file split.
 #[inline(never)]
-pub(crate) fn addFnzFnz_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
+pub(crate) fn addFnzFnz_rnd_ctxnull(
+    x: D128,
+    y: D128,
+    rounding: Round,
+    ctxnull: Option<&Context>,
+) -> D128 {
     let q_aligned = d128_qExp(x).min(d128_qExp(y));
     let abs_x_shift = d128_qExp(x) - q_aligned; // one is zero
     let abs_y_shift = d128_qExp(y) - q_aligned; // one is zero
