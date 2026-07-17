@@ -18,7 +18,7 @@
 //
 // Operators map to the flag-free `_tte` rung (Add/Sub/Mul/Div impls) — invariant
 // (c): time a comparable API rung for the d128-only number. Manual std::time
-// timing, throughput (independent ops, no dependent chain), min over REPS.
+// timing, throughput (independent ops, no dependent chain), median over REPS.
 //
 // Run: cargo bench --bench swept   (release; consolidate into BenchmarkResults.md)
 
@@ -32,7 +32,21 @@ use rust_decimal::Decimal;
 // Sweep each 4096-pair band this many times so total ops ≈ 10M (matches the
 // fixed-operand harness ITERS), enough to swamp timer resolution.
 const PASSES: usize = 2442; // ceil(10_000_000 / 4096)
-const REPS: usize = 5;
+const REPS: usize = 15;
+
+// Median of the per-rep ns samples. Odd rep count (15) ⇒ a true single central order
+// statistic (even branch = mean of two, fallback). Median (not min) is the cross-port estimator: robust to the one-sided
+// right tail of scheduler/interrupt contamination without reporting an unachievable
+// best case, and matches Google Benchmark's median aggregate.
+fn median(mut v: Vec<f64>) -> f64 {
+    v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let m = v.len() / 2;
+    if v.len() % 2 == 1 {
+        v[m]
+    } else {
+        (v[m - 1] + v[m]) / 2.0
+    }
+}
 
 // The band set feasible under each magnitude profile (BenchmarkMatrix.md §2.1;
 // see decimal128-resources/swept/README.md). P-gen = all 12; P-fin folds add/sub
@@ -83,7 +97,7 @@ fn load_band(profile: &str, band: &str) -> Vec<(Decimal128, Decimal128)> {
     out
 }
 
-// Throughput ns/op of a binary op over the whole band, min over REPS. Each
+// Throughput ns/op of a binary op over the whole band, median over REPS. Each
 // operand is black_boxed per iter and the result overwrites a sink observed after
 // the loop, so nothing folds and there is no cross-iter dependency (throughput,
 // not latency). The generic op monomorphizes and inlines in release.
@@ -92,7 +106,7 @@ fn sweep<F: Fn(Decimal128, Decimal128) -> Decimal128>(
     op: F,
 ) -> f64 {
     let n = pairs.len();
-    let mut best = f64::MAX;
+    let mut samples = Vec::with_capacity(REPS);
     for _ in 0..REPS {
         let mut sink = pairs[0].0;
         for &(a, b) in pairs {
@@ -107,12 +121,9 @@ fn sweep<F: Fn(Decimal128, Decimal128) -> Decimal128>(
         }
         let el = t.elapsed().as_nanos() as f64;
         black_box(sink);
-        let v = el / (PASSES as f64 * n as f64);
-        if v < best {
-            best = v;
-        }
+        samples.push(el / (PASSES as f64 * n as f64));
     }
-    best
+    median(samples)
 }
 
 // rust_decimal peer (96-bit / ~28-digit, the idiom baseline — NOT a d128 peer):
@@ -146,7 +157,7 @@ fn load_band_rd(profile: &str, band: &str) -> Option<Vec<(Decimal, Decimal)>> {
 // Same throughput method as `sweep`, over rust_decimal.
 fn sweep_rd<F: Fn(Decimal, Decimal) -> Decimal>(pairs: &[(Decimal, Decimal)], op: F) -> f64 {
     let n = pairs.len();
-    let mut best = f64::MAX;
+    let mut samples = Vec::with_capacity(REPS);
     for _ in 0..REPS {
         let mut sink = pairs[0].0;
         for &(a, b) in pairs {
@@ -161,12 +172,9 @@ fn sweep_rd<F: Fn(Decimal, Decimal) -> Decimal>(pairs: &[(Decimal, Decimal)], op
         }
         let el = t.elapsed().as_nanos() as f64;
         black_box(sink);
-        let v = el / (PASSES as f64 * n as f64);
-        if v < best {
-            best = v;
-        }
+        samples.push(el / (PASSES as f64 * n as f64));
     }
-    best
+    median(samples)
 }
 
 // Load one FMA band file (3 space-separated canonical strings per line: self lhs
@@ -203,14 +211,14 @@ fn load_band3(profile: &str, band: &str) -> Vec<(Decimal128, Decimal128, Decimal
     out
 }
 
-// Throughput ns/op of the ternary FMA over the whole band, min over REPS. Same
+// Throughput ns/op of the ternary FMA over the whole band, median over REPS. Same
 // anti-fold/anti-LICM structure as `sweep`.
 fn sweep3<F: Fn(Decimal128, Decimal128, Decimal128) -> Decimal128>(
     triples: &[(Decimal128, Decimal128, Decimal128)],
     op: F,
 ) -> f64 {
     let n = triples.len();
-    let mut best = f64::MAX;
+    let mut samples = Vec::with_capacity(REPS);
     for _ in 0..REPS {
         let mut sink = triples[0].0;
         for &(s, l, r) in triples {
@@ -225,12 +233,9 @@ fn sweep3<F: Fn(Decimal128, Decimal128, Decimal128) -> Decimal128>(
         }
         let el = t.elapsed().as_nanos() as f64;
         black_box(sink);
-        let v = el / (PASSES as f64 * n as f64);
-        if v < best {
-            best = v;
-        }
+        samples.push(el / (PASSES as f64 * n as f64));
     }
-    best
+    median(samples)
 }
 
 // Emit one store row. With SWEPT_JSONL set, print a `results.rust.jsonl`-shaped
