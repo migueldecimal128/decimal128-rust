@@ -1,13 +1,57 @@
-// D128 multiply / square. `_rnd_ctxnull` is the general body with a 113-bit
-// fast path; `_tte` keeps a cheaper 64x64 prologue; the rest are thin
-// specializations. Non-finite cases follow IEEE 754 (NaN propagation, 0*Inf
-// invalid).
+// D128 multiply / square. `d128_multiply_rnd_ctxnull` is the general body; the
+// `_tte` (bare), `_rnd`, and `_ctx` forms are thin specializations of it
+// (rounding/ctx folded in).
+//
+// Fast/slow split (mirrors d128_arith_add): the fast entry carries the cheap
+// 64x64 compact-product guard inline and tail-calls the slow entry for every
+// other case. The slow entry does the full 128x128->256 product (with its own
+// fits-in-112 early-out before finalize), plus the FNZ and non-finite cases.
 
 use super::*;
 use crate::primitive::*;
 
-#[inline(never)]
+#[inline(always)]
+pub(crate) fn d128_multiply_tte(x: D128, y: D128) -> D128 {
+    d128_multiply_rnd_ctxnull(x, y, Round::ROUND_TIES_TO_EVEN, None)
+}
+
+#[inline(always)]
+pub(crate) fn d128_multiply_rnd(x: D128, y: D128, rnd: Round) -> D128 {
+    d128_multiply_rnd_ctxnull(x, y, rnd, None)
+}
+
+#[inline(always)]
+pub(crate) fn d128_multiply_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
+    d128_multiply_rnd_ctxnull(x, y, ctx.round, Some(ctx))
+}
+
+#[inline(always)]
 pub(crate) fn d128_multiply_rnd_ctxnull(
+    x: D128,
+    y: D128,
+    rounding: Round,
+    ctxnull: Option<&Context>,
+) -> D128 {
+    // Fast path: both coefficients fit in 64 bits (compact product), so the
+    // product is a cheap 64x64->128. The exponent sum stays in range and the
+    // product fits in 112 bits (canonical significand) => return directly, no
+    // rounding, no flags. Otherwise tail-call the slow entry.
+    let x128 = d128_u128(x);
+    let y128 = d128_u128(y);
+    let all_hi_bits = x128.dw1() | y128.dw1();
+    let prod_q_exp = d128_qExp(x).wrapping_add(d128_qExp(y));
+    if all_hi_bits == 0 && prod_q_exp >= -6176 && prod_q_exp <= 6111 {
+        let prod_sign_flag = d128_signFlag(x) != d128_signFlag(y);
+        let prod = mul_128_64x64(x128.dw0(), y128.dw0());
+        if ushr_64_64(prod.dw1(), 48) == 0 {
+            return D128::from_sign_qexp_coeff(prod_sign_flag, prod_q_exp, prod);
+        }
+    }
+    d128_multiply_slow_rnd_ctxnull(x, y, rounding, ctxnull)
+}
+
+#[inline(never)]
+pub(crate) fn d128_multiply_slow_rnd_ctxnull(
     x: D128,
     y: D128,
     rounding: Round,
@@ -19,6 +63,8 @@ pub(crate) fn d128_multiply_rnd_ctxnull(
     let hi49_sum = x_hi49.wrapping_add(y_hi49);
     let prod_q_exp = d128_qExp(x).wrapping_add(d128_qExp(y));
     let prod_sign_flag = d128_signFlag(x) != d128_signFlag(y);
+    // Secondary fast return: coefficients too wide for the 64x64 guard, but the
+    // full product still fits in 112 bits canonical => skip finalize.
     if ushr_64_64(hi49_sum, 48) == 0
         && prod_q_exp >= -6176
         && prod_q_exp <= 6111
@@ -40,35 +86,29 @@ pub(crate) fn d128_multiply_rnd_ctxnull(
     d128_infinity(prod_sign_flag)
 }
 
-pub(crate) fn d128_multiply_tte(x: D128, y: D128) -> D128 {
-    let x128 = d128_u128(x);
-    let y128 = d128_u128(y);
-    let all_hi_bits = x128.dw1() | y128.dw1();
-    let prod_q_exp = d128_qExp(x).wrapping_add(d128_qExp(y));
-    if all_hi_bits == 0 && prod_q_exp >= -6176 && prod_q_exp <= 6111 {
-        let prod_sign_flag = d128_signFlag(x) != d128_signFlag(y);
-        let prod = mul_128_64x64(x128.dw0(), y128.dw0());
-        if ushr_64_64(prod.dw1(), 48) == 0 {
-            return D128::from_sign_qexp_coeff(prod_sign_flag, prod_q_exp, prod);
-        }
-    }
-    d128_multiply_rnd_ctxnull(x, y, Round::ROUND_TIES_TO_EVEN, None)
-}
-
-pub(crate) fn d128_multiply_rnd(x: D128, y: D128, rnd: Round) -> D128 {
-    d128_multiply_rnd_ctxnull(x, y, rnd, None)
-}
-pub(crate) fn d128_multiply_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
-    d128_multiply_rnd_ctxnull(x, y, ctx.round, Some(ctx))
-}
-
 // MARK: - Square
+//
+// `x²` is `x · x`; the square fast entry carries an x²-specialized compact
+// guard (single operand check, sign always non-negative) and tail-calls the
+// shared multiply slow entry for everything else.
 
-pub(crate) fn d128_square_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
-    d128_multiply_rnd_ctxnull(x, x, rounding, ctxnull)
+#[inline(always)]
+pub(crate) fn d128_square_tte(x: D128) -> D128 {
+    d128_square_rnd_ctxnull(x, Round::ROUND_TIES_TO_EVEN, None)
 }
 
-pub(crate) fn d128_square_tte(x: D128) -> D128 {
+#[inline(always)]
+pub(crate) fn d128_square_rnd(x: D128, rnd: Round) -> D128 {
+    d128_square_rnd_ctxnull(x, rnd, None)
+}
+
+#[inline(always)]
+pub(crate) fn d128_square_ctx(x: D128, ctx: &Context) -> D128 {
+    d128_square_rnd_ctxnull(x, ctx.round, Some(ctx))
+}
+
+#[inline(always)]
+pub(crate) fn d128_square_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     let x128 = d128_u128(x);
     let x_q = d128_qExp(x);
     let prod_q_exp = x_q.wrapping_add(x_q);
@@ -78,14 +118,7 @@ pub(crate) fn d128_square_tte(x: D128) -> D128 {
             return D128::from_sign_qexp_coeff(false, prod_q_exp, prod); // a square is non-negative
         }
     }
-    d128_multiply_rnd_ctxnull(x, x, Round::ROUND_TIES_TO_EVEN, None)
-}
-
-pub(crate) fn d128_square_rnd(x: D128, rnd: Round) -> D128 {
-    d128_multiply_rnd_ctxnull(x, x, rnd, None)
-}
-pub(crate) fn d128_square_ctx(x: D128, ctx: &Context) -> D128 {
-    d128_multiply_rnd_ctxnull(x, x, ctx.round, Some(ctx))
+    d128_multiply_slow_rnd_ctxnull(x, x, rounding, ctxnull)
 }
 
 fn mulFnzFnz_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
