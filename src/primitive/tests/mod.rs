@@ -4,6 +4,7 @@
 // crate sees only the public API.
 
 mod recipmul;
+mod recipmul192;
 mod recipmul256;
 mod u256_div;
 mod wave1;
