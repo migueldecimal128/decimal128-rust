@@ -9,9 +9,10 @@ use super::residue::{
 };
 use crate::primitive::{
     BARRETT_POW10_MAX, Quot128Residue, Quot256Residue, RESIDUE_EXACT, RESIDUE_LT_HALF, U128, U256,
-    digitLen_int_128, digitLen_int_256, div1e1_q128res_128_magic, divPow10_q128res_128_barrett,
-    divPow10_q128res_128_recipmul, divPow10_q128res_256_recipmul, divPow10_q256res_256_barrett,
-    fromLoHi_128_64x64, isZero_bool_128,
+    bitLen_int_256, digitLen_int_128, digitLen_int_256, div1e1_q128res_128_magic,
+    divPow10_q128res_128_barrett, divPow10_q128res_128_recipmul, divPow10_q128res_192_recipmul,
+    divPow10_q128res_256_recipmul, divPow10_q256res_256_barrett, fromLoHi_128_64x64,
+    isZero_bool_128,
 };
 use crate::verify::impossible;
 
@@ -121,6 +122,13 @@ pub(crate) fn div_256_pow10_q128res(x: U256, pow10: i64) -> Quot128Residue {
     }
     if isZero_bool_128(x.dw2, x.dw3) {
         return div_128_pow10_q128res(fromLoHi_128_64x64(x.dw0, x.dw1), pow10);
+    }
+    // 3x3 fast path: when the stripped dividend A = x>>(pow10-1) fits 3 limbs
+    // (A < 2^191) the reciprocal also fits 3 limbs, so the recip multiply is a
+    // 192x192 comba -- 9 macs vs the 4x4's 16 (DivPow10RecipMul192WorkOrder.md).
+    // aBits(A) = bitLen(x)-(pow10-1), so A < 2^191  <=>  bitLen(x) <= 190 + pow10.
+    if bitLen_int_256(x.dw0, x.dw1, x.dw2, x.dw3) <= 190 + pow10 {
+        return divPow10_q128res_192_recipmul(x.dw0, x.dw1, x.dw2, x.dw3, pow10);
     }
     // A single reciprocal-multiply kernel (D47) covers the whole 256-bit-dividend
     // q128res range pow10 1..77, replacing the former barrett(<=13)/barrett-loop(>13)
