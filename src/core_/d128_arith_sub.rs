@@ -97,6 +97,21 @@ pub(crate) fn subMagUnalignedFnzFnz_rnd_ctxnull(
     }
     verify!("", m_digit_len <= 34);
 
+    let headroom = 34 - m_digit_len;
+    // MQ FAST TAIL (magnitude subtraction): gap fully absorbed into m's headroom
+    // (gap <= headroom), so s already sits at the result scale and m*10^gap - s is
+    // EXACT — no guard digit, no divide, no residue. diff < 10^34 because |m| > |s|
+    // and m*10^gap has <= 34 digits; result exponent s_q is the preferred (minimum)
+    // exponent for an exact subtraction.
+    if gap <= headroom {
+        let m_scaled = mulPow10_128_128(m_coeff.dw0(), m_coeff.dw1(), gap);
+        let diff = sub_128_128x128(m_scaled.dw0(), m_scaled.dw1(), s_coeff.dw0(), s_coeff.dw1());
+        if isLt_pow10_34_bool_128(diff.dw0(), diff.dw1()) {
+            return D128::from_sign_qexp_coeff(zSign, s_q, diff);
+        }
+        return finalize_128_ctxnull(zSign, s_q, diff, RESIDUE_EXACT, rounding, ctxnull);
+    }
+
     // Fully + Borderline Swamped fast path, at 34-digit (headroom) scale. s lies at
     // or below the result's least-significant digit, contributing only a sub-ULP
     // residue (quot = 0): the result is m filled to 34 digits, minus a borrow for
@@ -107,7 +122,6 @@ pub(crate) fn subMagUnalignedFnzFnz_rnd_ctxnull(
     // digit and the exact result needs a finer exponent the 34-digit alignment
     // cannot represent (e.g. 1 - 77e-36 -> 34 nines one decade finer). That case
     // alone routes to the guard path below.
-    let headroom = 34 - m_digit_len;
     let shift_m34 = gap.min(headroom);
     let q_align34 = m_q - shift_m34;
     let shift_s34 = q_align34 - s_q;

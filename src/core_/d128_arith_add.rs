@@ -176,6 +176,24 @@ fn addFnzFnzUnalignedLikeSign_rnd_ctxnull(
     };
     let q_align = m_q - shift_left;
     let shift_right = q_align - n_q;
+    // MQ FAST TAIL: gap fully absorbed into m's headroom (shift_right == 0), so n
+    // already sits at the result scale and, being the same sign, its coefficient
+    // simply adds. The sum is EXACT: skip the div-by-zero and residue finalize.
+    if shift_right == 0 {
+        let n_coeff = d128_u128(n);
+        let sum = add_128_128x128(z_coeff.dw0(), z_coeff.dw1(), n_coeff.dw0(), n_coeff.dw1());
+        if isLt_pow10_34_bool_128(sum.dw0(), sum.dw1()) {
+            return D128::from_sign_qexp_coeff(d128_signFlag(m), q_align, sum);
+        }
+        return finalize_128_ctxnull(
+            d128_signFlag(m),
+            q_align,
+            sum,
+            RESIDUE_EXACT,
+            rounding,
+            ctxnull,
+        );
+    }
     // Fully Swamped fast path: n lies strictly below the result's least-
     // significant digit (shift_right > digitLen(n)), so its whole value is a
     // strictly-less-than-half sticky residue and adds nothing to the coefficient.
