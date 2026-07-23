@@ -74,7 +74,8 @@ pub(crate) fn d128_multiply_slow_rnd_ctxnull(
         return D128::from_sign_qexp_coeff(prod_sign_flag, prod_q_exp, U128(prod.lo()));
     }
     if bothFinite(x, y) {
-        return mulFnzFnz_rnd_ctxnull(x, y, rounding, ctxnull);
+        // Reuse the product computed above (no recompute) and round.
+        return finalize_256_ctxnull(prod_sign_flag, prod_q_exp, prod, RESIDUE_EXACT, rounding, ctxnull);
     }
     if d128_isNAN(x) || d128_isNAN(y) {
         return ctxNanOperand2_ctxnull(ctxnull, x, y);
@@ -119,18 +120,4 @@ pub(crate) fn d128_square_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<
         }
     }
     d128_multiply_slow_rnd_ctxnull(x, x, rounding, ctxnull)
-}
-
-fn mulFnzFnz_rnd_ctxnull(x: D128, y: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
-    let prod = mul_256_128x128(x.ubdLo64, d128_hi49(x), y.ubdLo64, d128_hi49(y));
-    let prod_sign = d128_signFlag(x) != d128_signFlag(y);
-    let prod_q_exp = d128_qExp(x).wrapping_add(d128_qExp(y));
-    finalize_256_ctxnull(
-        prod_sign,
-        prod_q_exp,
-        prod,
-        RESIDUE_EXACT,
-        rounding,
-        ctxnull,
-    )
 }
