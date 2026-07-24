@@ -75,7 +75,14 @@ pub(crate) fn d128_multiply_slow_rnd_ctxnull(
     }
     if bothFinite(x, y) {
         // Reuse the product computed above (no recompute) and round.
-        return finalize_256_ctxnull(prod_sign_flag, prod_q_exp, prod, RESIDUE_EXACT, rounding, ctxnull);
+        return finalize_256_ctxnull(
+            prod_sign_flag,
+            prod_q_exp,
+            prod,
+            RESIDUE_EXACT,
+            rounding,
+            ctxnull,
+        );
     }
     if d128_isNAN(x) || d128_isNAN(y) {
         return ctxNanOperand2_ctxnull(ctxnull, x, y);
