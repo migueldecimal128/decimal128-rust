@@ -66,26 +66,50 @@ fn divFnzFnz_rnd_ctx(
         return divPow10Divisor_rnd_ctx(x, resultSign, q_preferred, m, rounding, ctxnull);
     }
 
-    // Quotient-first path for a CD-width divisor (digitLen(y) <= 4, so m <= 3; ET is
-    // drawn at CD width too): integer-divide the coefficients, then fill the fractional
-    // digits from the remainder only. The dividend stays 128 bits in the integer step,
-    // and an exact quotient (R0 == 0) terminates with no rounding and no strip. Wider
-    // divisors (WD/XD) keep the scaled-numerator divide below: there the extra integer
-    // divide is pure overhead (the result is rarely exact and the fractional divide is
-    // no cheaper). A sub-unit quotient (cx < cy) also falls through.
+    // CD-width divisor (digitLen(y) <= 4, so m <= 3). Two sub-paths:
+    //   (a) integer-exact: cx / cy has remainder 0, so qI already sits at the preferred
+    //       exponent as the canonical cohort member -- return it directly, no scale and
+    //       no trailing-zero strip. This is the ET band: one 128/64 divide.
+    //   (b) inexact: the scaled dividend is exactly 34 + digitLen(y) <= 38 digits, so it
+    //       fits 128 bits, and the divisor fits 64 bits -- the whole correctly-rounded
+    //       result is a single 128/64 on the scaled numerator. This is the WD/XD
+    //       scaled-numerator path (below) narrowed to 128-bit width; it stays 128 bits
+    //       throughout rather than widening the dividend to 256 for a full-width divide.
     if m <= 3 {
         let cx = d128_u128(x);
-        let qr = divRem_q128r64_128x64(cx.dw0(), cx.dw1(), y_coeff.dw0());
-        if !isZero_bool_128(qr.quotDw0, qr.quotDw1) {
-            return divQuotientFirstFinish_rnd_ctx(
-                qr,
-                y_coeff.dw0(),
+        let qint = divRem_q128r64_128x64(cx.dw0(), cx.dw1(), y_coeff.dw0());
+        if qint.remDw0 == 0 && !isZero_bool_128(qint.quotDw0, qint.quotDw1) {
+            return finalize_128_ctxnull(
                 resultSign,
                 q_preferred,
+                fromLoHi_128_64x64(qint.quotDw0, qint.quotDw1),
+                RESIDUE_EXACT,
                 rounding,
                 ctxnull,
             );
         }
+        let digit_len_delta_cd = d128_digitLen(x) - (m + 1);
+        let numerator_scale_cd = 34 - digit_len_delta_cd;
+        verify!("", numerator_scale_cd > 0);
+        let scaled_num_cd = mulPow10_128_128(x.ubdLo64, d128_hi49(x), numerator_scale_cd);
+        let qr = divRem_q128r64_128x64(scaled_num_cd.dw0(), scaled_num_cd.dw1(), y_coeff.dw0());
+        let residue_cd = residueFromRemainderDivisor_64(qr.remDw0, y_coeff.dw0());
+        let mut q_z_cd = q_preferred - numerator_scale_cd;
+        let mut coefficient_cd = fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
+        if residue_cd == RESIDUE_EXACT && q_z_cd < q_preferred {
+            let ss =
+                strip_s128sc_128(coefficient_cd.dw0(), coefficient_cd.dw1(), q_preferred - q_z_cd);
+            coefficient_cd = ss.stripped128();
+            q_z_cd += ss.stripCount;
+        }
+        return finalize_128_ctxnull(
+            resultSign,
+            q_z_cd,
+            coefficient_cd,
+            residue_cd,
+            rounding,
+            ctxnull,
+        );
     }
 
     let digit_len_delta = d128_digitLen(x) - (m + 1);
@@ -135,81 +159,6 @@ fn divPow10Divisor_rnd_ctx(
         q_z,
         coefficient,
         RESIDUE_EXACT,
-        rounding,
-        ctxnull,
-    )
-}
-
-// Quotient-first divide finish for a CD-width divisor (digitLen(y) <= 4; ET is drawn at
-// CD width). The caller has integer-divided the coefficients cx / cy -> (qr.quot = qI,
-// qr.rem = R0) for single-dword divisor cy, with qI >= 1.
-//
-// qI supplies the high digitLen(qI) significant digits at the preferred exponent
-// q_preferred = qExp(x) - qExp(y); the remaining frac_scale = 34 - digitLen(qI) low digits
-// come from the remainder alone: qF = (R0 * 10^frac_scale) / cy. Since
-// cx*10^frac_scale = cy*(qI*10^frac_scale + qF) + remF, the combined coefficient and remF
-// are exactly the truncated quotient and residue a scale-by-frac_scale divide would
-// produce, so finalize rounds identically -- but the dividend never widened to 256 bits.
-//
-// R0 == 0: integer-exact, already at the preferred exponent -> no strip. remF == 0
-// (residue EXACT, frac_scale > 0): terminating fraction sits frac_scale digits below
-// preferred with trailing zeros -> strip back toward preferred.
-fn divQuotientFirstFinish_rnd_ctx(
-    qr: Quot128Rem64,
-    cy: i64,
-    resultSign: bool,
-    q_preferred: i64,
-    rounding: Round,
-    ctxnull: Option<&Context>,
-) -> D128 {
-    // Exact: qI is already at the preferred exponent -- no strip, no fraction.
-    if qr.remDw0 == 0 {
-        return finalize_128_ctxnull(
-            resultSign,
-            q_preferred,
-            fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1),
-            RESIDUE_EXACT,
-            rounding,
-            ctxnull,
-        );
-    }
-
-    let q_i_len = digitLen_int_128(qr.quotDw0, qr.quotDw1);
-    let frac_scale = 34 - q_i_len;
-    if frac_scale == 0 {
-        // qI fills all 34 digits (cy is a single digit), so R0 < cy <= 9 -- within the
-        // 64-bit residue classifier's range. The integer remainder is the whole residue.
-        let residue = residueFromRemainderDivisor_64(qr.remDw0, cy);
-        return finalize_128_ctxnull(
-            resultSign,
-            q_preferred,
-            fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1),
-            residue,
-            rounding,
-            ctxnull,
-        );
-    }
-
-    // Fractional digits from the remainder only: (R0 * 10^frac_scale) / cy.
-    let scaled_remainder = mulPow10_256_128(qr.remDw0, 0, frac_scale);
-    let frac = u256DivResidue_128(scaled_remainder, fromLoHi_128_64x64(cy, 0));
-    let qi_scaled = mulPow10_128_128(qr.quotDw0, qr.quotDw1, frac_scale);
-    let mut coefficient =
-        add_128_128x128(qi_scaled.dw0(), qi_scaled.dw1(), frac.quotDw0, frac.quotDw1);
-    let mut q_z = q_preferred - frac_scale;
-    // A terminating fraction (remF == 0) is exact but frac_scale digits below the preferred
-    // exponent with trailing zeros -- strip them back toward preferred (capped at
-    // frac_scale). Unlike the integer-exact case above, the fraction did scale.
-    if frac.residue == RESIDUE_EXACT {
-        let ss = strip_s128sc_128(coefficient.dw0(), coefficient.dw1(), frac_scale);
-        coefficient = ss.stripped128();
-        q_z += ss.stripCount;
-    }
-    finalize_128_ctxnull(
-        resultSign,
-        q_z,
-        coefficient,
-        frac.residue,
         rounding,
         ctxnull,
     )
