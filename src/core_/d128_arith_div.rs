@@ -97,8 +97,11 @@ fn divFnzFnz_rnd_ctx(
         let mut q_z_cd = q_preferred - numerator_scale_cd;
         let mut coefficient_cd = fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
         if residue_cd == RESIDUE_EXACT && q_z_cd < q_preferred {
-            let ss =
-                strip_s128sc_128(coefficient_cd.dw0(), coefficient_cd.dw1(), q_preferred - q_z_cd);
+            let ss = strip_s128sc_128(
+                coefficient_cd.dw0(),
+                coefficient_cd.dw1(),
+                q_preferred - q_z_cd,
+            );
             coefficient_cd = ss.stripped128();
             q_z_cd += ss.stripCount;
         }
