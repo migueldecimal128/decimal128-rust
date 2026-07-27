@@ -36,13 +36,14 @@ pub(crate) fn d128_multiply_rnd_ctxnull(
     // product is a cheap 64x64->128. The exponent sum stays in range and the
     // product fits in 112 bits (canonical significand) => return directly, no
     // rounding, no flags. Otherwise tail-call the slow entry.
-    let x128 = d128_u128(x);
-    let y128 = d128_u128(y);
-    let all_hi_bits = x128.dw1() | y128.dw1();
+    // ubdHi64 is [ qExp:14 | sign:1 | coeffHi:49 ]; a 15-bit left shift drops
+    // sign+qExp, so the OR is zero iff both coeffHi49 fields are zero (both
+    // coefficients fit in 64 bits) => no per-operand mask needed.
+    let all_hi_bits = (x.ubdHi64 | y.ubdHi64) << 15;
     let prod_q_exp = d128_qExp(x).wrapping_add(d128_qExp(y));
     if all_hi_bits == 0 && prod_q_exp >= -6176 && prod_q_exp <= 6111 {
         let prod_sign_flag = d128_signFlag(x) != d128_signFlag(y);
-        let prod = mul_128_64x64(x128.dw0(), y128.dw0());
+        let prod = mul_128_64x64(x.ubdLo64, y.ubdLo64);
         if ushr_64_64(prod.dw1(), 48) == 0 {
             return D128::from_sign_qexp_coeff(prod_sign_flag, prod_q_exp, prod);
         }
@@ -117,11 +118,13 @@ pub(crate) fn d128_square_ctx(x: D128, ctx: &Context) -> D128 {
 
 #[inline(always)]
 pub(crate) fn d128_square_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
-    let x128 = d128_u128(x);
+    // See d128_multiply_rnd_ctxnull: the 15-bit left shift drops sign+qExp, so
+    // this is zero iff x's coeffHi49 is zero (x fits in 64 bits).
+    let all_hi_bits = x.ubdHi64 << 15;
     let x_q = d128_qExp(x);
     let prod_q_exp = x_q.wrapping_add(x_q);
-    if x128.dw1() == 0 && prod_q_exp >= -6176 && prod_q_exp <= 6111 {
-        let prod = mul_128_64x64(x128.dw0(), x128.dw0());
+    if all_hi_bits == 0 && prod_q_exp >= -6176 && prod_q_exp <= 6111 {
+        let prod = mul_128_64x64(x.ubdLo64, x.ubdLo64);
         if ushr_64_64(prod.dw1(), 48) == 0 {
             return D128::from_sign_qexp_coeff(false, prod_q_exp, prod); // a square is non-negative
         }
