@@ -51,14 +51,20 @@ fn median(mut v: Vec<f64>) -> f64 {
 // The band set feasible under each magnitude profile (BenchmarkMatrix.md §2.1;
 // see decimal128-resources/swept/README.md). P-gen = all 12; P-fin folds add/sub
 // into the single realistic MIX stream and drops the >19-digit XP/XD; P-max keeps
-// only the wide-path bands.
+// only the wide-path bands. Add/sub alignment bands are sign-split dataset pairs
+// (AddSubSignSplitWorkOrder): <band>_ss (same-sign) / <band>_os (opposite-sign),
+// identical magnitudes; each runs on BOTH add and sub so every cell is one path.
+// MIX stays blended by design (workload realism).
 fn profile_bands(profile: &str) -> &'static [&'static str] {
     match profile {
         "P-gen" => &[
-            "SQ", "NQ", "MQ", "OQ", "FQ", "CP", "WP", "XP", "CD", "WD", "XD", "ET", "PT",
+            "SQ_ss", "SQ_os", "NQ_ss", "NQ_os", "MQ_ss", "MQ_os", "OQ_ss", "OQ_os", "FQ_ss",
+            "FQ_os", "CP", "WP", "XP", "CD", "WD", "XD", "ET", "PT",
         ],
         "P-fin" => &["MIX", "CP", "WP", "CD", "WD", "ET", "PT"],
-        "P-max" => &["SQ", "OQ", "FQ", "XP", "XD"],
+        "P-max" => &[
+            "SQ_ss", "SQ_os", "OQ_ss", "OQ_os", "FQ_ss", "FQ_os", "XP", "XD",
+        ],
         // FMA is regime-based (3-operand self+lhs*rhs), not a magnitude profile:
         // FN (near ⇒ Barrett) and FF (far ⇒ fits-128).
         "FMA" => &["FN", "FF"],
@@ -284,35 +290,41 @@ fn main() {
         }
         let d = load_band(&profile, band);
         let rd = load_band_rd(&profile, band);
+        // Store cat = band file name minus the underscore ("SQ_ss" -> "SQss").
+        let cat_owned = band.replace('_', "");
+        let cat = cat_owned.as_str();
+        let addsub_split = ["SQ", "NQ", "MQ", "OQ", "FQ"]
+            .iter()
+            .any(|b| band.starts_with(b) && band.len() > 2);
         match band {
-            "SQ" | "NQ" | "MQ" | "OQ" | "FQ" | "MIX" => {
-                emit(jsonl, &run, "d128", "add", band, &profile, sweep(&d, add));
+            _ if band == "MIX" || addsub_split => {
+                emit(jsonl, &run, "d128", "add", cat, &profile, sweep(&d, add));
                 if let Some(p) = &rd {
                     emit(
                         jsonl,
                         &run,
                         "rust_decimal",
                         "add",
-                        band,
+                        cat,
                         &profile,
                         sweep_rd(p, |a, b| a + b),
                     );
                 }
-                emit(jsonl, &run, "d128", "sub", band, &profile, sweep(&d, sub));
+                emit(jsonl, &run, "d128", "sub", cat, &profile, sweep(&d, sub));
                 if let Some(p) = &rd {
                     emit(
                         jsonl,
                         &run,
                         "rust_decimal",
                         "sub",
-                        band,
+                        cat,
                         &profile,
                         sweep_rd(p, |a, b| a - b),
                     );
                 }
             }
             "CP" | "WP" | "XP" => {
-                emit(jsonl, &run, "d128", "mul", band, &profile, sweep(&d, mul));
+                emit(jsonl, &run, "d128", "mul", cat, &profile, sweep(&d, mul));
                 // peer only when every product stays inside rust_decimal's 28 digits
                 if let Some(p) = &rd {
                     if p.iter().all(|&(a, b)| a.checked_mul(b).is_some()) {
@@ -321,7 +333,7 @@ fn main() {
                             &run,
                             "rust_decimal",
                             "mul",
-                            band,
+                            cat,
                             &profile,
                             sweep_rd(p, |a, b| a * b),
                         );
@@ -329,7 +341,7 @@ fn main() {
                 }
             }
             "CD" | "WD" | "XD" | "ET" | "PT" => {
-                emit(jsonl, &run, "d128", "div", band, &profile, sweep(&d, div));
+                emit(jsonl, &run, "d128", "div", cat, &profile, sweep(&d, div));
                 if let Some(p) = &rd {
                     if p.iter().all(|&(a, b)| a.checked_div(b).is_some()) {
                         emit(
@@ -337,7 +349,7 @@ fn main() {
                             &run,
                             "rust_decimal",
                             "div",
-                            band,
+                            cat,
                             &profile,
                             sweep_rd(p, |a, b| a / b),
                         );
