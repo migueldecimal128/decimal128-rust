@@ -33,6 +33,13 @@
 // The port lands bottom-up: lower-tier items exist before their callers across
 // Phases 1–7. Remove once the public wrapper surface is complete.
 #![allow(dead_code, unused_macros, unused_imports)]
+// `let x: T;` followed by branch assignment is the shape the cross-port
+// constraint regime produces — it transliterates line-for-line to C, Java,
+// Kotlin, Go and Zig, none of which have Rust's if-as-expression. Rewriting
+// these ~46 sites to `let x = if … { … } else { … };` would be more idiomatic
+// Rust and *less* verifiable against the other eight ports, which is the
+// trade CrossPlatformArchitecture.md decides against. Permanent, not a TODO.
+#![allow(clippy::needless_late_init)]
 
 #[macro_use]
 mod verify;

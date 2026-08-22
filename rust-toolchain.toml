@@ -1,0 +1,16 @@
+# Pin the toolchain so a new stable release cannot turn CI red on a day nobody
+# touched the code.
+#
+# CI runs `dtolnay/rust-toolchain@stable`, which honours this file. Before this
+# pin existed, stable 1.98.0 (2026-08-18) strengthened `clippy::needless_late_init`
+# and broke the next push — a pure file rename — four days later, with the two
+# flagged sites untouched by that commit and one of them in a file it never
+# opened. Toolchain drift should surface as a deliberate bump, not as an
+# unrelated commit's failure.
+#
+# Bumping: raise `channel`, run `cargo clippy --all-targets --all-features --
+# -D warnings` plus `cargo fmt --check` locally, fix what the new release
+# flags, and land that as its own commit.
+[toolchain]
+channel = "1.98.0"
+components = ["rustfmt", "clippy"]
