@@ -1,6 +1,6 @@
-// Tests for the Phase-3 wave-H print + BID/DPD serde.
+// Tests for the Phase-3 wave-H print + BID/DPD codec.
 
-use crate::core_::tests::serde_hex::{bid128ParseIntelHex, dpd128ParseDecTestHex};
+use crate::core_::tests::codec_hex::{bid128ParseIntelHex, dpd128ParseDecTestHex};
 use crate::core_::*;
 use crate::primitive::U128;
 
@@ -65,7 +65,7 @@ fn rt_dpd(d: D128) {
 }
 
 #[test]
-fn serde_roundtrips() {
+fn codec_roundtrips() {
     for s in [
         "1.5",
         "-1.5",
@@ -124,7 +124,7 @@ fn hex_parsers() {
 
 #[cfg(feature = "std")]
 #[test]
-fn serde_value_via_string() {
+fn codec_value_via_string() {
     // Decode a BID/DPD encoding of a parsed value and confirm it prints back.
     for s in ["3.14159", "-2.5", "1000000", "42"] {
         let d = p(s);

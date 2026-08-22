@@ -1,8 +1,8 @@
 // Test-corpus operand hex parsers. `bid128ParseIntelHex` decodes the Intel BID
 // readtest `[hi,lo]` / `[hilo]` hex dialect; `dpd128ParseDecTestHex` decodes the
 // IBM dectest `#`-prefixed DPD hex dialect. These parse test-corpus operand
-// dialects, not a core serde concern, so they live in the cfg(test) harness
-// rather than in core_ serde. Both return `None` on any malformed input. Names
+// dialects, not a core codec concern, so they live in the cfg(test) harness
+// rather than in core_ codec. Both return `None` on any malformed input. Names
 // stay camelCase to match sibling ports.
 #![allow(non_snake_case)]
 
