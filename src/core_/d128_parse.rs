@@ -285,6 +285,9 @@ fn parseFiniteValueText(
             if has_dot {
                 return FiniteParseResult::failure(ParseStatus::DOUBLE_DOT);
             }
+            if ch_prev == ascii_underbar {
+                return FiniteParseResult::failure(ParseStatus::INVALID_UNDERSCORE_LOCATION);
+            }
             has_dot = true;
         } else if ch == ascii_underbar {
             if ch_prev < ascii_0 || ch_prev > ascii_9 {
@@ -298,6 +301,9 @@ fn parseFiniteValueText(
     }
     if !has_coefficient_digit {
         return FiniteParseResult::failure(ParseStatus::NO_COEFFICIENT_DIGIT);
+    }
+    if ch_prev == ascii_underbar {
+        return FiniteParseResult::failure(ParseStatus::INVALID_UNDERSCORE_LOCATION);
     }
     if (ch | 0x20) == ascii_e {
         if ch_prev == ascii_underbar {
