@@ -5,6 +5,7 @@
 // harness (std-only, since it reads the corpora from the filesystem).
 
 mod codec_hex;
+mod nan_paren_payload;
 
 mod wave_a;
 mod wave_b;

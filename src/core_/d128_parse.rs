@@ -188,6 +188,19 @@ fn parseInfinityText(sign: bool, chFirst: u8, txt: &mut Txt) -> D128ParseResult 
     D128ParseResult::success(d128_infinity(sign))
 }
 
+// Parse "NaN", "qNaN" or "sNaN" (case-insensitive) with an optional decimal
+// payload. The payload may be written bare (NaN123) or parenthesised
+// (NaN(123)); the two spellings produce bit-identical values.
+//
+// The parenthesised form is positional and balanced: the '(' must follow the
+// word immediately, at least one digit must appear, and the ')' must be the
+// last character of the input. So "NaN()", "NaN(1", "NaN(1]", "NaN(1)2(3)"
+// and "NaN (1)" are all rejected, and "NaN[1]" / "NaN{1}" are not this form
+// at all. The payload alphabet stays decimal digits -- this is a
+// paren-tolerant spelling of our own payload syntax, not C strtod's
+// NAN(n-char-sequence), which reads letters and underscores too.
+//
+// Rendering never emits parentheses: NaN(123) prints back as NaN123.
 fn parseNanText(sign: bool, chFirst: u8, txt: &mut Txt) -> D128ParseResult {
     let mut ch = chFirst | 0x20;
     let has_s = ch == ascii_s;
@@ -202,11 +215,14 @@ fn parseNanText(sign: bool, chFirst: u8, txt: &mut Txt) -> D128ParseResult {
     let mut first19accumulator: i64 = 0;
     let mut remaining_digit_count = 0;
     ch = txt.nextChar();
+    let has_paren = ch == ascii_lParen;
+    if has_paren {
+        ch = txt.nextChar();
+    }
     let mut payload_digit_count = 0;
-    while ch != 0 {
-        if ch < ascii_0 || ch > ascii_9 {
-            return D128ParseResult::failure(ParseStatus::FAILURE_PARSING_NAN);
-        }
+    // The loop stops ON the first non-digit rather than failing there, so the
+    // terminating character is available to the balance check below.
+    while ch >= ascii_0 && ch <= ascii_9 {
         if payload_digit_count < 33 {
             let d = ch.wrapping_sub(ascii_0);
             if payload_digit_count < 19 {
@@ -226,6 +242,15 @@ fn parseNanText(sign: bool, chFirst: u8, txt: &mut Txt) -> D128ParseResult {
         }
         payload_digit_count += 1;
         ch = txt.nextChar();
+    }
+    if has_paren {
+        // at least one digit, and the ')' must be the last character of the input
+        if payload_digit_count == 0 || ch != ascii_rParen || txt.nextChar() != 0 {
+            return D128ParseResult::failure(ParseStatus::FAILURE_PARSING_NAN);
+        }
+    } else if ch != 0 {
+        // unchanged: a bare payload runs to end of input
+        return D128ParseResult::failure(ParseStatus::FAILURE_PARSING_NAN);
     }
     let payload = if first19accumulator == 0 {
         U128(accumulator as u64 as u128)
