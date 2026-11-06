@@ -92,6 +92,11 @@ fn rootnFNZ(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D128
     // General case: |x|^(1/n), with the sign restored for odd n.
     let abs_x = d128_abs(x);
     let n_reciprocal = d128_divide_tte(d128_fromInt64(1), d128_fromInt64(n));
-    let z = d128_pow_rnd_ctxnull(abs_x, n_reciprocal, rounding, ctxnull);
+    let z = d128_pow_rnd_ctxnull(
+        abs_x,
+        n_reciprocal,
+        forMagnitude(rounding, d128_signFlag(x)),
+        ctxnull,
+    );
     if d128_signFlag(x) { d128_negate(z) } else { z }
 }

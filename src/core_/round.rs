@@ -62,7 +62,7 @@ fn ulpBias(rounding: Round, isOdd: bool, residue: Residue) -> i64 {
 /// operating on the unsigned magnitude. The two directional rules swap on a
 /// negative sign; the three sign-symmetric rules are unchanged.
 #[inline(always)]
-fn forMagnitude(rounding: Round, sign: bool) -> Round {
+pub(crate) fn forMagnitude(rounding: Round, sign: bool) -> Round {
     let magnitude_map: i64 = 0x0003_4210_0004_3210;
     let index = ((sign as i64) << 3) | rounding.code;
     let shift = index << 2; // index * 4
