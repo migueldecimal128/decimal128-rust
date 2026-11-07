@@ -75,17 +75,17 @@ fn expImplFNZ(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     let xd = D38::from_sign_qexp(d128_signFlag(x), d128_qExp(x), x.ubdLo64, d128_hi49(x));
 
     // Range reduction: n = round(x / ln10), r = x − n·ln10 ∈ [−ln10/2, ln10/2].
-    let n_dec = d38_roundToIntegralTiesToAway(d38_divide(xd, LN10));
+    let n_dec = d38_roundToIntegralTiesToAway(d38_divide(xd, D38_LN10));
     let n = d38_toLongOrMin(n_dec);
     let mut r = xd;
     if n != 0 {
         // n·ln10 with the 50-digit ln10; r = x − n·ln10 via the wide signed add.
         let n_mag = n.unsigned_abs() as i64;
         let n_ln10 = mul_256_256x256(
-            LN10_50_COEFF.dw0,
-            LN10_50_COEFF.dw1,
-            LN10_50_COEFF.dw2,
-            LN10_50_COEFF.dw3,
+            U256_LN10_50_COEFF.dw0,
+            U256_LN10_50_COEFF.dw1,
+            U256_LN10_50_COEFF.dw2,
+            U256_LN10_50_COEFF.dw3,
             n_mag,
             0,
             0,

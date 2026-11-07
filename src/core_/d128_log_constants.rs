@@ -8,7 +8,7 @@ pub(crate) const D38_ONE: D38 = D38::from_raw(0, 0x1, 0); // 1
 
 /// The square-root reduction stops once |c' − 1| < this, so the [9,9] Padé
 /// delivers ≥34 correct digits.
-pub(crate) const Z_THRESHOLD: D38 = D38::from_raw(-4, 0x2, 0); // 0.02
+pub(crate) const D38_Z_THRESHOLD: D38 = D38::from_raw(-4, 0x2, 0); // 0.02
 
 /// D38 from a signed integer (exact, qExp 0).
 pub(crate) fn d38_fromInt32(n: i64) -> D38 {
@@ -22,7 +22,7 @@ pub(crate) fn d38_sciExp(x: D38) -> i64 {
 }
 
 // ln(10), 38 significant digits.
-pub(crate) const LN10: D38 = D38::from_raw(-74, 0x00f92d091faa68dc, 0x11529e19baaed959); // 2.3025850929940456840179914546843642076
+pub(crate) const D38_LN10: D38 = D38::from_raw(-74, 0x00f92d091faa68dc, 0x11529e19baaed959); // 2.3025850929940456840179914546843642076
 
 // [9,9] Padé numerator weights for ln(1+z).
 pub(crate) const padeLnPWeights: [D38; 9] = [
@@ -65,7 +65,7 @@ pub(crate) const padeLogQWeights: [D38; 10] = [
 ];
 
 // ln(k) for the leading digit k ∈ [1,9]; indices 0 and 1 are zero.
-pub(crate) const LN_TABLE: [D38; 10] = [
+pub(crate) const D38_LN_TABLE: [D38; 10] = [
     D38::from_raw(0, 0, 0),                                               // 0
     D38::from_raw(0, 0, 0),                                               // 0
     D38::from_raw(-76, 0x43d4c3f714899de8, 0x34258773b151f6b7), // 0.69314718055994530941723212145817656808
@@ -79,7 +79,7 @@ pub(crate) const LN_TABLE: [D38; 10] = [
 ];
 
 // log10(k) for the leading digit k ∈ [1,9]; indices 0 and 1 are zero.
-pub(crate) const LOG10_TABLE: [D38; 10] = [
+pub(crate) const D38_LOG10_TABLE: [D38; 10] = [
     D38::from_raw(0, 0, 0),                                               // 0
     D38::from_raw(0, 0, 0),                                               // 0
     D38::from_raw(-76, 0x68f5642dab7d5095, 0x16a5a077ce18b916), // 0.30102999566398119521373889472449302677

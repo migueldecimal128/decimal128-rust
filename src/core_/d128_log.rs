@@ -112,7 +112,7 @@ pub(crate) fn d38_logMagnitude(xd: D38, isLog10: bool) -> D38 {
     // enough for the [9,9] Padé. ln(c') = 2^N · ln(c'^(1/2^N)).
     let mut z_arg = d38_subtract(c_prime, D38_ONE);
     let mut sqrt_count: i64 = 0;
-    while d38_cmpMag(z_arg, Z_THRESHOLD) >= 0 {
+    while d38_cmpMag(z_arg, D38_Z_THRESHOLD) >= 0 {
         c_prime = d38_sqrt(c_prime);
         z_arg = d38_subtract(c_prime, D38_ONE);
         sqrt_count += 1;
@@ -130,12 +130,12 @@ pub(crate) fn d38_logMagnitude(xd: D38, isLog10: bool) -> D38 {
 
     if isLog10 {
         // log10(x) = 2^N·r + log10(k) + e
-        r = d38_fma(r, two_pow_n, LOG10_TABLE[k as usize]);
+        r = d38_fma(r, two_pow_n, D38_LOG10_TABLE[k as usize]);
         r = d38_add(r, e_val);
     } else {
         // ln(x) = 2^N·r + ln(k) + e·ln(10)
-        r = d38_fma(r, two_pow_n, LN_TABLE[k as usize]);
-        r = d38_fma(e_val, LN10, r);
+        r = d38_fma(r, two_pow_n, D38_LN_TABLE[k as usize]);
+        r = d38_fma(e_val, D38_LN10, r);
     }
     r
 }

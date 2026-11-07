@@ -135,7 +135,7 @@ pub(crate) fn d38_subMagUnalignedFnzFnz(zSign: bool, m: D38, s: D38) -> D38 {
             s_scaled.dw3,
         );
         verify!("", isZero_bool_128(diff.dw2, diff.dw3));
-        verify!("", diff.lo() < POW10_38().0);
+        verify!("", diff.lo() < U128_POW10_38().0);
         return D38::from_sign_qexp(zSign, m_q, diff.dw0, diff.dw1);
     }
 

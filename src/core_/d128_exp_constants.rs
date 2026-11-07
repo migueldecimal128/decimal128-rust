@@ -11,7 +11,7 @@ pub(crate) const D38_EIGHT: D38 = D38::from_raw(0, 0x8, 0); // 8
 // ln(10) to 50 significant digits, as a U256 coefficient × 10^-49. The exp range
 // reduction r = x − n·ln10 cancels ~5 leading digits of x, so a 38-digit ln10
 // would lose precision; this carries enough guard digits.
-pub(crate) const LN10_50_COEFF: U256 = U256 {
+pub(crate) const U256_LN10_50_COEFF: U256 = U256 {
     dw0: 15733924570658476943u64 as i64,
     dw1: 10197472284333201977u64 as i64,
     dw2: 67666894227,

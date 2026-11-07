@@ -5,7 +5,7 @@ use super::d38::{D38, D38_ZERO};
 use super::div_pow10::div_256_pow10_q128res;
 use super::residue::residueMerge;
 use crate::primitive::{
-    POW10_38, RESIDUE_GT_HALF, RESIDUE_HALF, Residue, U128, U256, add_128_128x128,
+    RESIDUE_GT_HALF, RESIDUE_HALF, Residue, U128, U128_POW10_38, U256, add_128_128x128,
     cmp_int_128x128_pow10, digitLen_int_256, div1e1_q128res_128_magic, fromLoHi_128_64x64,
     isZero_bool_128, pow10_128_dw0, pow10_128_dw1,
 };
@@ -25,7 +25,7 @@ pub(crate) fn d38_finalize_128(sign: bool, qExp: i64, u128: U128, residue: Resid
         if cmp_int_128x128_pow10(rounded.dw0(), rounded.dw1(), 38) < 0 {
             return D38::from_sign_qexp(sign, qExp, rounded.dw0(), rounded.dw1());
         }
-        verify!("", rounded == POW10_38());
+        verify!("", rounded == U128_POW10_38());
         return D38::from_sign_qexp(
             sign,
             qExp.wrapping_add(1),
@@ -33,7 +33,7 @@ pub(crate) fn d38_finalize_128(sign: bool, qExp: i64, u128: U128, residue: Resid
             pow10_128_dw1(37),
         );
     }
-    // u128 >= POW10_38: scale down by 10, merging residues.
+    // u128 >= U128_POW10_38: scale down by 10, merging residues.
     let qr = div1e1_q128res_128_magic(u128.dw0(), u128.dw1());
     let scaled_residue = qr.residue;
     let total_residue = residueMerge(scaled_residue, residue);
@@ -79,8 +79,8 @@ fn d38_scaleDownTail(sign: bool, qExp: i64, u128Dw0: i64, u128Dw1: i64, residue:
         }
         return D38::from_sign_qexp(sign, qExp, candidate.dw0(), candidate.dw1());
     }
-    verify!("", candidate == POW10_38());
-    // Round pushed us to == POW10_38: scale down by 10 (exact).
+    verify!("", candidate == U128_POW10_38());
+    // Round pushed us to == U128_POW10_38: scale down by 10 (exact).
     D38::from_sign_qexp(
         sign,
         qExp.wrapping_add(1),

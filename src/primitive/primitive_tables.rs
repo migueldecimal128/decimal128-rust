@@ -180,7 +180,7 @@ pub(crate) fn pow5_64(p: i64) -> i64 {
 }
 
 // Whole-value 10^p as a U128 — a direct Region-A element read. Used only by the
-// verify carve-out below (debug-only) and POW10_34/_38; non-verify core reads the
+// verify carve-out below (debug-only) and U128_POW10_38; non-verify core reads the
 // dword surface, so no whole-value table read reaches a hot path. Mirrors the
 // Java/Kotlin pow10U128.
 #[inline(always)]
@@ -189,16 +189,12 @@ pub(crate) fn pow10U128(p: i64) -> U128 {
 }
 
 #[inline(always)]
-pub(crate) fn POW10_34() -> U128 {
-    pow10U128(34)
-}
-#[inline(always)]
-pub(crate) fn POW10_38() -> U128 {
+pub(crate) fn U128_POW10_38() -> U128 {
     pow10U128(38)
 }
 
 // The FNZ/canonical coefficient bound predicates over 10^34, the seam form of
-// Core's `coeff < POW10_34` / `coeff >= POW10_34`.
+// Core's `coeff < 10^34` / `coeff >= 10^34`.
 #[inline(always)]
 pub(crate) fn isLt_pow10_34_bool_128(dw0: i64, dw1: i64) -> bool {
     cmp_int_128x128(dw0, dw1, pow10_128_dw0(34), pow10_128_dw1(34)) < 0
