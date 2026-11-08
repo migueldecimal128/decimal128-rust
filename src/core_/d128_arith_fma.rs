@@ -234,6 +234,16 @@ fn addWideAndFinalize_rnd_ctxnull(
     }
 }
 
+// FMA_EXACT_ALIGN_DIGITS is how far the larger-exponent operand may be scaled up so
+// that alignment is exact. If scaling m by the whole exponent gap keeps it within
+// this many digits, m is scaled all the way, nothing is shifted off n, and
+// finalize_256 does the one and only divide. Any bound up to 76 is correct (both
+// aligned operands are then below 10^76, so their sum is below 2*10^76 < 2^256);
+// 69 covers the product's 68 digits plus one, and measured the same as 71.
+// Past it, m is scaled only toward the 34-digit result precision and n is shifted
+// right with a residue, which keeps the far-addend case on finalize's 128-bit path.
+const FMA_EXACT_ALIGN_DIGITS: i64 = 69;
+
 #[inline(always)]
 fn addWideAndFinalizeLikeSign_rnd_ctxnull(
     sign: bool,
@@ -248,8 +258,10 @@ fn addWideAndFinalizeLikeSign_rnd_ctxnull(
     verify!("", q_delta >= 0);
 
     let m_digit_len = digitLen_int_256(mCoeff.dw0, mCoeff.dw1, mCoeff.dw2, mCoeff.dw3);
-    let headroom = (34 - m_digit_len).max(0);
-    let shift_left = q_delta.min(headroom);
+    let mut shift_left = q_delta;
+    if q_delta > FMA_EXACT_ALIGN_DIGITS - m_digit_len {
+        shift_left = q_delta.min((34 - m_digit_len).max(0));
+    }
 
     let m_aligned = if shift_left == 0 {
         mCoeff
@@ -291,11 +303,13 @@ fn addWideAndFinalizeUnlikeSign_rnd_ctxnull(
     verify!("", q_delta >= 0);
 
     let m_digit_len = digitLen_int_256(mCoeff.dw0, mCoeff.dw1, mCoeff.dw2, mCoeff.dw3);
-    let n_digit_len = digitLen_int_256(nCoeff.dw0, nCoeff.dw1, nCoeff.dw2, nCoeff.dw3);
-    let max_cancellation = m_digit_len.min(n_digit_len);
-    let guard_digit = 1;
-    let headroom = (34 + max_cancellation + guard_digit - m_digit_len).max(0);
-    let shift_left = q_delta.min(headroom);
+    let mut shift_left = q_delta;
+    if q_delta > FMA_EXACT_ALIGN_DIGITS - m_digit_len {
+        let n_digit_len = digitLen_int_256(nCoeff.dw0, nCoeff.dw1, nCoeff.dw2, nCoeff.dw3);
+        let max_cancellation = m_digit_len.min(n_digit_len);
+        let guard_digit = 1;
+        shift_left = q_delta.min((34 + max_cancellation + guard_digit - m_digit_len).max(0));
+    }
 
     let m_aligned = if shift_left == 0 {
         mCoeff

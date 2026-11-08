@@ -26,7 +26,7 @@ pub(crate) fn d38_fma(x: D38, y: D38, c: D38) -> D38 {
     )
 }
 
-/// Adds two wide signed values (sign, qExp, <=77-digit U256) and rounds the sum
+/// Adds two wide signed values (sign, qExp, <=76-digit U256) and rounds the sum
 /// to a 38-digit D38 (round-half-even). Shared with the exp range reduction.
 pub(crate) fn d38_addWide(
     prodSign: bool,
@@ -64,14 +64,23 @@ pub(crate) fn d38_addWide(
     d38_addWideUnlikeSign(m_sign, m_q, m_coeff, n_sign, n_q, n_coeff)
 }
 
-// |m| + |n| >= |m|; no cancellation. Keep m's digits, align n down (its tail
-// <= half an ULP at qAlign, captured as residue).
+// D38_EXACT_ALIGN_DIGITS bounds how far m may be scaled up so that alignment is exact.
+// Both operands are then below 10^76 (callers pass at most 76-digit coefficients),
+// so their sum is below 2*10^76 < 2^256.
+const D38_EXACT_ALIGN_DIGITS: i64 = 76;
+
+// |m| + |n| >= |m|; no cancellation. If scaling m by the whole exponent gap keeps it
+// within D38_EXACT_ALIGN_DIGITS, the alignment is exact and d38_finalize_256 does the
+// only divide. Otherwise m is scaled toward 38 digits and n is aligned down (its
+// truncated tail captured as residue).
 fn d38_addWideLikeSign(sign: bool, mQ: i64, mCoeff: U256, nQ: i64, nCoeff: U256) -> D38 {
     let q_delta = mQ - nQ;
     verify!("", q_delta >= 0);
     let m_digit_len = digitLen_int_256(mCoeff.dw0, mCoeff.dw1, mCoeff.dw2, mCoeff.dw3);
-    let headroom = (38 - m_digit_len).max(0);
-    let shift_left = q_delta.min(headroom);
+    let mut shift_left = q_delta;
+    if q_delta > D38_EXACT_ALIGN_DIGITS - m_digit_len {
+        shift_left = q_delta.min((38 - m_digit_len).max(0));
+    }
 
     let m_aligned = if shift_left == 0 {
         mCoeff
