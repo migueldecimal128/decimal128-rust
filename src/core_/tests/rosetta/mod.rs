@@ -11,6 +11,7 @@ mod dispatch;
 mod fptest;
 mod intel;
 mod native;
+mod native_corpus;
 mod wrapper;
 
 #[test]

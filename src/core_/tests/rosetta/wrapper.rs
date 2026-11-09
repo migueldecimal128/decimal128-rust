@@ -56,17 +56,9 @@ pub(super) fn run_all_wrapper() -> Outcome {
     }
     // Native corpus — the sole vectors exercising pow/pown/rootn/compound (no
     // dectest/Intel op for them), so these drive the newly-surfaced wrapper
-    // math methods through both the `_ctx` and `_rnd` surfaces. Every `.txt`
-    // under resources/rosetta/native, as the core harness loads them.
-    let native_dir = root.join("native");
-    let mut native_files: Vec<std::path::PathBuf> = std::fs::read_dir(&native_dir)
-        .unwrap_or_else(|e| panic!("cannot read native dir {}: {e}", native_dir.display()))
-        .filter_map(|e| e.ok())
-        .map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|x| x == "txt"))
-        .collect();
-    native_files.sort();
-    for path in native_files {
+    // math methods through both the `_ctx` and `_rnd` surfaces. The files are
+    // native.index minus this port's `wrapper` exclusions (native_corpus.rs).
+    for path in super::native_corpus::files(&root, "wrapper") {
         let text = read(&path);
         for case in native::parse(&text) {
             evaluate(&case, &mut out);

@@ -958,16 +958,8 @@ pub(super) fn run_all() -> Outcome {
         run_case(&case, &mut out);
     }
 
-    // Native: every .txt under tests/resources/native (hand-authored cases).
-    let native_dir = root.join("native");
-    let mut native_files: Vec<std::path::PathBuf> = std::fs::read_dir(&native_dir)
-        .unwrap_or_else(|e| panic!("cannot read native dir {}: {e}", native_dir.display()))
-        .filter_map(|e| e.ok())
-        .map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|x| x == "txt"))
-        .collect();
-    native_files.sort();
-    for path in native_files {
+    // Native: native.index minus this port's exclusions (native_corpus.rs).
+    for path in super::native_corpus::files(&root, "core") {
         let text = std::fs::read_to_string(&path)
             .unwrap_or_else(|e| panic!("cannot read corpus file {}: {e}", path.display()));
         for case in native::parse(&text) {
