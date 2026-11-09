@@ -2,6 +2,7 @@
 
 use super::quot128_rem64::Quot128Rem64;
 use super::quot128_rem128::Quot128Rem128;
+use super::reciprocal_div_mg::{divRem_q64r64_128x64x64_v_mg, vReciprocal_64_64_mg};
 use super::u128::U128;
 use super::u128_arith::fromLoHi_128_64x64;
 use crate::verify::demand;
@@ -24,6 +25,30 @@ pub(crate) fn divRem_q128r64_128x64(xDw0: i64, xDw1: i64, y: i64) -> Quot128Rem6
     let q0 = (num / (yu as u128)) as u64;
     let r0 = (num % (yu as u128)) as u64;
     Quot128Rem64::new(q0 as i64, q1 as i64, r0 as i64)
+}
+
+/// Returns `(x / y, x % y)` for a 192-bit dividend `(xDw2:xDw1:xDw0)` and a 64-bit
+/// divisor, when the quotient fits 128 bits (PrimitiveLayer.md D54). Precondition:
+/// `xDw2 <u y`, which is exactly that bound and also excludes `y == 0`. Two quotient
+/// words, high first: one M&G reciprocal build + two DIV2BY1 steps (the native
+/// `u128 / u64` lowers to a `__udivti3` call on arm64, measured slower).
+#[inline(always)]
+pub(crate) fn divRem_q128r64_192x64(xDw0: i64, xDw1: i64, xDw2: i64, y: i64) -> Quot128Rem64 {
+    verify!("quotient exceeds 128 bits", (xDw2 as u64) < (y as u64));
+    let d = y as u64;
+    let shift = d.leading_zeros();
+    let dn = d << shift;
+    let v = vReciprocal_64_64_mg(dn as i64);
+    let (x0, x1, x2) = (xDw0 as u64, xDw1 as u64, xDw2 as u64);
+    let (mut u2, mut u1, mut u0) = (x2, x1, x0);
+    if shift != 0 {
+        u2 = (x2 << shift) | (x1 >> (64 - shift));
+        u1 = (x1 << shift) | (x0 >> (64 - shift));
+        u0 = x0 << shift;
+    }
+    let s1 = divRem_q64r64_128x64x64_v_mg(u2 as i64, u1 as i64, dn as i64, v);
+    let s0 = divRem_q64r64_128x64x64_v_mg(s1.remDw0, u0 as i64, dn as i64, v);
+    Quot128Rem64::new(s0.quotDw0, s1.quotDw0, ((s0.remDw0 as u64) >> shift) as i64)
 }
 
 /// Returns `(x / y, x % y)`; `y` nonzero (D15). The native `u128` divide

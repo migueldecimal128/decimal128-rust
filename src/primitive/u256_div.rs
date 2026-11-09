@@ -4,7 +4,7 @@
 use super::u256_div_mg::{div_256_128_q128r128_mg, div_256_128_q256r128_mg};
 use crate::primitive::{
     Quot128Rem128, Quot128Residue, Quot256Rem128, U128, U256, cmp_int_128x128,
-    divRem_q128r128_128x128, divRem_q256r64_256x64, isZero_bool_128,
+    divRem_q128r64_192x64, divRem_q128r128_128x128, divRem_q256r64_256x64, isZero_bool_128,
     residueFromRemainderDivisor_128,
 };
 
@@ -32,10 +32,21 @@ pub(crate) fn u256DivRem128(x: U256, y: U128) -> Quot256Rem128 {
 }
 
 pub(crate) fn u256DivRem_128(x: U256, y: U128) -> Quot128Rem128 {
-    // The D128 divide path (quotient <= 128 bits by contract) routes its class-N
-    // case (x > 2^128, y > 2^64) through the branch-light 2-step M&G divide;
+    // The D128 divide path (quotient <= 128 bits by contract) routes a one-word
+    // divisor through the 192/64 primitive (D54) and its class-N case
+    // (x > 2^128, y > 2^64) through the branch-light 2-step M&G divide;
     // sqrt/D38 reach the wide-quotient loop via u256DivRem128 directly.
-    if !isZero_bool_128(x.dw2, x.dw3) && (y.0 >> 64) != 0 {
+    if (y.0 >> 64) == 0 {
+        // The 128-bit quotient bound means x.dw3 == 0 and x.dw2 <u y, so two
+        // chained 128/64 steps suffice.
+        verify!(
+            "quotient exceeds 128 bits",
+            x.dw3 == 0 && (x.dw2 as u64) < (y.dw0() as u64)
+        );
+        let qr = divRem_q128r64_192x64(x.dw0, x.dw1, x.dw2, y.dw0());
+        return Quot128Rem128::new(qr.quotDw0, qr.quotDw1, qr.remDw0, 0);
+    }
+    if !isZero_bool_128(x.dw2, x.dw3) {
         return div_256_128_q128r128_mg(x, y);
     }
     let qr = u256DivRem128(x, y);
@@ -43,6 +54,7 @@ pub(crate) fn u256DivRem_128(x: U256, y: U128) -> Quot128Rem128 {
     Quot128Rem128::new(qr.quotDw0, qr.quotDw1, qr.remDw0, qr.remDw1)
 }
 
+#[inline(always)]
 pub(crate) fn u256DivResidue_128(x: U256, y: U128) -> Quot128Residue {
     let qr = u256DivRem_128(x, y);
     let residue = residueFromRemainderDivisor_128(qr.remDw0, qr.remDw1, y.dw0(), y.dw1());
