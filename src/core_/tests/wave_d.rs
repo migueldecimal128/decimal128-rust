@@ -1,4 +1,4 @@
-// Tests for the Phase-3 wave-D finalize pipeline + D38 engine.
+// Tests for the Phase-3 wave-D finalize pipeline.
 
 use crate::core_::*;
 use crate::primitive::*;
@@ -145,25 +145,4 @@ fn finalize_subnormal() {
     );
     assert_fnz(d, false, -6176, 1);
     assert!(ctx.isSet(Exception754::UNDERFLOW) && ctx.isSet(Exception754::INEXACT));
-}
-
-#[test]
-fn d38_multiply_basic() {
-    let a = D38::from_sign_qexp(false, 2, 7, 0); // 7 e2
-    let b = D38::from_sign_qexp(true, 3, 6, 0); // 6 e3
-    let z = d38_multiply(a, b);
-    assert!(d38_signFlag(z) && d38_qExp(z) == 5 && d38_u128(z).0 == 42);
-    assert!(!d38_isZero(z));
-}
-
-#[test]
-fn d38_multiply_scaledown() {
-    // 10^20 e20 squared = 10^40 e40 (41 digits) -> reduce to 38 -> 10^37 e43.
-    let c = pow10U128(20);
-    let a = D38::from_sign_qexp(false, 20, c.dw0(), c.dw1());
-    let z = d38_multiply(a, a);
-    assert!(!d38_signFlag(z));
-    assert!(d38_qExp(z) == 43);
-    assert!(d38_u128(z).0 == pow10U128(37).0);
-    assert!(d38_digitLen(z) == 38);
 }

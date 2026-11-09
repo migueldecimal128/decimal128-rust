@@ -1,6 +1,6 @@
-// String -> D128 / D38 parser. Recognizes signed finite decimals (with optional
+// String -> D128 / D48 parser. Recognizes signed finite decimals (with optional
 // fraction, exponent, and `_` digit separators), Infinity, and (s/q)NaN with an
-// optional payload. Returns None on syntactic failure (D128) / aborts (D38).
+// optional payload. Returns None on syntactic failure (D128) / aborts (D48).
 
 use super::*;
 use crate::primitive::*;
@@ -108,19 +108,79 @@ pub(crate) fn d128_parseOrNaN(s: &str) -> D128 {
     d128_parse(s).unwrap_or(D128_QNAN0)
 }
 
-pub(crate) fn d38_parse(s: &str) -> D38 {
-    let mut txt = Txt::new(s);
-    let ch_first = txt.nextChar();
-    let mut ch = ch_first;
-    let sign = ch == ascii_minus;
-    if ch == ascii_plus || ch == ascii_minus {
-        ch = txt.nextChar();
+/// Parse a `D48` exactly: an optional sign, digits with at most one '.', an
+/// optional exponent; at most 48 significant digits. Panics on malformed or
+/// inexact input (Swift/Zig d48_parse; the D128 parser stops at 34 digits). A
+/// zero parses to D48_ZERO (no -0).
+pub(crate) fn d48_parse(s: &str) -> D48 {
+    use crate::primitive::{U320, add_320_320x64, mulPow10_320};
+    use crate::verify::impossible;
+    let b = s.as_bytes();
+    let mut i = 0;
+    let mut sign = false;
+    if (i < b.len()) && ((b[i] == ascii_plus) || (b[i] == ascii_minus)) {
+        sign = b[i] == ascii_minus;
+        i += 1;
     }
-    let r = parseFiniteValueText(sign, ch, &mut txt, 38);
-    if r.status == ParseStatus::SUCCESS && r.residue == RESIDUE_EXACT {
-        return D38::from_sign_qexp(r.sign, r.qExp, r.coeff.dw0(), r.coeff.dw1());
+    let mut coeff = U320::zero();
+    let mut sig_digits = 0;
+    let mut any_digit = false;
+    let mut frac_digits: i64 = 0;
+    let mut has_dot = false;
+    while i < b.len() {
+        let ch = b[i];
+        if (ch >= ascii_0) && (ch <= ascii_9) {
+            any_digit = true;
+            if has_dot {
+                frac_digits += 1;
+            }
+            if !coeff.is_zero() || (ch != ascii_0) {
+                sig_digits += 1;
+            }
+            if sig_digits > 48 {
+                impossible("D48 parse: more than 48 significant digits");
+            }
+            coeff = add_320_320x64(mulPow10_320(coeff, 1), (ch - ascii_0) as i64);
+        } else if (ch == ascii_dot) && !has_dot {
+            has_dot = true;
+        } else {
+            break;
+        }
+        i += 1;
     }
-    crate::verify::impossible("D38 parse error")
+    if !any_digit {
+        impossible("D48 parse error");
+    }
+    let mut exp: i64 = 0;
+    if (i < b.len()) && ((b[i] == b'e') || (b[i] == b'E')) {
+        i += 1;
+        let mut exp_sign = false;
+        if (i < b.len()) && ((b[i] == ascii_plus) || (b[i] == ascii_minus)) {
+            exp_sign = b[i] == ascii_minus;
+            i += 1;
+        }
+        let start = i;
+        while (i < b.len()) && (b[i] >= ascii_0) && (b[i] <= ascii_9) {
+            exp = exp * 10 + (b[i] - ascii_0) as i64;
+            if exp > 1_000_000_000 {
+                impossible("D48 parse: exponent out of range");
+            }
+            i += 1;
+        }
+        if i == start {
+            impossible("D48 parse error");
+        }
+        if exp_sign {
+            exp = -exp;
+        }
+    }
+    if i != b.len() {
+        impossible("D48 parse error");
+    }
+    if coeff.is_zero() {
+        return D48_ZERO; // the internal domain has no -0
+    }
+    d48_fromSignQExp_160(sign, exp - frac_digits, coeff.to_u192())
 }
 
 // MARK: - Layers

@@ -5,13 +5,19 @@
 // harness (std-only, since it reads the corpora from the filesystem).
 
 mod codec_hex;
+mod d48;
+#[cfg(feature = "std")]
+mod d48_bounds;
+mod d48_constants;
+#[cfg(feature = "std")]
+mod d48_gap_lines;
+mod d48_n_edges;
 mod nan_paren_payload;
 
 mod wave_a;
 mod wave_b;
 mod wave_c;
 mod wave_d;
-mod wave_e;
 mod wave_f;
 mod wave_g;
 mod wave_h;

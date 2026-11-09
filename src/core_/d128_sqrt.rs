@@ -1,5 +1,5 @@
 // IEEE 754-2019 §5.4.1 squareRoot. The dispatch handles the special classes;
-// the finite magnitude is an exact integer floor root (shared with D38),
+// the finite magnitude is an exact integer floor root (u256_sqrt.rs),
 // finalized at 34 digits, then reduced toward the GDAS ideal exponent for exact
 // (perfect-square) results.
 

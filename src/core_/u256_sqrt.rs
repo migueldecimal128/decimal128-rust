@@ -1,4 +1,4 @@
-// Exact integer floor square root over U256, shared by the D128 and D38 sqrt.
+// Exact integer floor square root over U256, for the D128 sqrt (D48 has its own, u320_sqrt.rs).
 // Scales the coefficient into a 75-76 digit integer R whose exact floor root is
 // 38 digits, then rounds from the exact remainder.
 

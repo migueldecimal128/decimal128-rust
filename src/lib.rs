@@ -15,7 +15,7 @@
 //! | tier        | visibility    | contents                                            |
 //! |-------------|---------------|-----------------------------------------------------|
 //! | [`primitive`] | `pub(crate)` | U128/U256, pow10 tables, divPow10 kernels           |
-//! | [`core_`]     | `pub(crate)` | D128/D38 engine, finalize, round, ops, math, codec  |
+//! | [`core_`]     | `pub(crate)` | D128/D48 engine, finalize, round, ops, math, codec  |
 //! | crate root    | `pub`        | the [`Decimal128`] value-struct wrapper (Phase 7)   |
 //!
 //! ## Cross-cutting conventions

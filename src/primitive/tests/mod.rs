@@ -8,6 +8,7 @@ mod recipmul;
 mod recipmul192;
 mod recipmul256;
 mod u256_div;
+mod u320;
 mod wave1;
 mod wave2;
 mod wave3;

@@ -58,11 +58,23 @@ pub(super) fn run_all_wrapper() -> Outcome {
     // dectest/Intel op for them), so these drive the newly-surfaced wrapper
     // math methods through both the `_ctx` and `_rnd` surfaces. The files are
     // native.index minus this port's `wrapper` exclusions (native_corpus.rs).
+    // Per-file counts, so a gate can compare each file's cases with its active
+    // lines (D48RustWorkOrder.md R-10).
     for path in super::native_corpus::files(&root, "wrapper") {
         let text = read(&path);
-        for case in native::parse(&text) {
-            evaluate(&case, &mut out);
+        let name = super::native_corpus::file_name(&path);
+        let cases = native::parse(&text, &name);
+        let (passed, failed, skipped) = (out.passed, out.failed, out.skipped);
+        for case in &cases {
+            evaluate(case, &mut out);
         }
+        println!(
+            "    native wrapper {name}: {} cases, {} passed, {} failed, {} skipped",
+            cases.len(),
+            out.passed - passed,
+            out.failed - failed,
+            out.skipped - skipped
+        );
     }
     out
 }
@@ -95,6 +107,17 @@ fn evaluate(case: &Case, out: &mut Outcome) {
     }
     let rnd = ctx.rounding();
     match plan(case, &ctx, rnd) {
+        // A native line is written for this library, so a line the wrapper
+        // can't run is a failure, not a skip (D48RustWorkOrder.md R-10).
+        Plan::Skip if matches!(case.source, Source::Native) => {
+            out.failed += 1;
+            if out.failures.len() < FAILURE_CAP {
+                out.failures.push(format!(
+                    "[native] {}\n  the wrapper runner has no plan for this op",
+                    case.text
+                ));
+            }
+        }
         Plan::Skip => out.skipped += 1,
         Plan::Dec(actual, style, check_flags) => {
             compare_dec(case, actual, style, &ctx, check_flags, out)
@@ -437,6 +460,8 @@ fn plan(case: &Case, ctx: &DecimalContext, rnd: Rounding) -> Plan {
         // Formatting (parse already rounded + flagged an over-precision literal).
         "tosci" => un(case, pc, true, DecimalStyle::Automatic, |x| x),
         "toeng" => un(case, pc, true, DecimalStyle::Engineering, |x| x),
+        "toexp" => un(case, pc, true, DecimalStyle::Exponential, |x| x),
+        "toraw" => un(case, pc, true, DecimalStyle::CoefficientExponent, |x| x),
 
         _ => Plan::Skip,
     }

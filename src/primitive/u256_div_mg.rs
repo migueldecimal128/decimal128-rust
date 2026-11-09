@@ -1,7 +1,7 @@
 // Möller & Granlund reciprocal-divide wrappers (core), replacing Knuth Algorithm
 // D for x > 2^128, y > 2^64. Two wrappers, deliberately distinct: the divide hot
 // path needs only a <=128-bit quotient (D128 contract) -> the branch-light 2-step
-// div_256_128_q128r128_mg; sqrt / D38 consume the full U256 quotient -> the
+// div_256_128_q128r128_mg; sqrt consumes the full U256 quotient -> the
 // div_256_128_q256r128_mg schoolbook loop. Do NOT collapse one into the other.
 //
 // The 128-bit intermediates are synthesized from (rem_hi, rem_lo) dword pairs, so
@@ -87,7 +87,7 @@ pub(crate) fn div_256_128_q128r128_mg(x: U256, y: U128) -> Quot128Rem128 {
     )
 }
 
-/// 256/128 -> full quotient (sqrt / D38), up to ~192 bits. The Knuth replacement.
+/// 256/128 -> full quotient (sqrt), up to ~192 bits. The Knuth replacement.
 /// Schoolbook over the 5-limb dividend / 2-limb divisor: the top two limbs give
 /// the 2^192 digit (qh in {0,1}, normalized-divisor property), then one DIV3BY2
 /// per lower limb.

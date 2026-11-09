@@ -959,12 +959,23 @@ pub(super) fn run_all() -> Outcome {
     }
 
     // Native: native.index minus this port's exclusions (native_corpus.rs).
+    // Per-file counts, so a gate can compare each file's cases with its active
+    // lines (D48RustWorkOrder.md R-10).
     for path in super::native_corpus::files(&root, "core") {
         let text = std::fs::read_to_string(&path)
             .unwrap_or_else(|e| panic!("cannot read corpus file {}: {e}", path.display()));
-        for case in native::parse(&text) {
-            run_case(&case, &mut out);
+        let name = super::native_corpus::file_name(&path);
+        let cases = native::parse(&text, &name);
+        let (passed, failed) = (out.passed, out.failed);
+        for case in &cases {
+            run_case(case, &mut out);
         }
+        println!(
+            "    native core {name}: {} cases, {} passed, {} failed",
+            cases.len(),
+            out.passed - passed,
+            out.failed - failed
+        );
     }
     out
 }
@@ -984,7 +995,17 @@ fn run_case(case: &Case, out: &mut Outcome) {
 
     let ctx = Context::with_rounding(case.rounding);
     let Some((observed, expected, value_only)) = dispatch(case, &ctx) else {
-        out.unimplemented += 1;
+        // A native line is written for this library, so a line the dispatcher
+        // can't run is a failure, not a gap (D48RustWorkOrder.md R-10).
+        if matches!(case.source, Source::Native) {
+            out.failed += 1;
+            if out.failures.len() < FAILURE_CAP {
+                out.failures
+                    .push(format!("[native] {}\n  no dispatch for this op", case.text));
+            }
+        } else {
+            out.unimplemented += 1;
+        }
         return;
     };
 

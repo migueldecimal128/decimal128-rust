@@ -26,7 +26,7 @@ pub(crate) fn u256DivRem128(x: U256, y: U128) -> Quot256Rem128 {
     }
 
     // x > 2^128 and y > 2^64: Möller–Granlund reciprocal divide, full quotient
-    // (the sqrt / D38 callers consume the whole U256 quotient; the <=128-bit
+    // (the sqrt caller consumes the whole U256 quotient; the <=128-bit
     // divide path is intercepted earlier in u256DivRem_128).
     div_256_128_q256r128_mg(x, y)
 }
@@ -35,7 +35,7 @@ pub(crate) fn u256DivRem_128(x: U256, y: U128) -> Quot128Rem128 {
     // The D128 divide path (quotient <= 128 bits by contract) routes a one-word
     // divisor through the 192/64 primitive (D54) and its class-N case
     // (x > 2^128, y > 2^64) through the branch-light 2-step M&G divide;
-    // sqrt/D38 reach the wide-quotient loop via u256DivRem128 directly.
+    // sqrt reaches the wide-quotient loop via u256DivRem128 directly.
     if (y.0 >> 64) == 0 {
         // The 128-bit quotient bound means x.dw3 == 0 and x.dw2 <u y, so two
         // chained 128/64 steps suffice.

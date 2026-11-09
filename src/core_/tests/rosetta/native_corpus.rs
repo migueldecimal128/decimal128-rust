@@ -119,6 +119,14 @@ pub fn files(rosetta: &Path, runner: &str) -> Vec<PathBuf> {
     paths
 }
 
+/// The file name of a native corpus path (`transcsweep.txt`), for messages and
+/// the per-file counts.
+pub fn file_name(path: &Path) -> String {
+    path.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| path.display().to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

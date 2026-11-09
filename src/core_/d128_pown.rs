@@ -1,7 +1,15 @@
-// IEEE 754-2019 §9.2 pown(x, n): x raised to a signed integer power.
-// Transliterated from Swift D128Pown — left-to-right binary exponentiation in
-// decimal128 precision, with exact fast paths for n ∈ {0,1,2} and |x| ∈ {1,10}
-// plus the special classes (zero / infinity / NaN).
+// IEEE 754-2019 §9.2 pown(x, n): x raised to a signed integer power. Left-to-
+// right binary exponentiation in the 48-digit D48 domain with a single final
+// round (n >= 3 and n <= -2; n <= -2 first tries the exact 2^a / 5^b rule), exact
+// fast paths for n in {0, +-1, 2} and |x| in {1, 10}, plus the special classes
+// (zero / infinity / NaN). Correctly rounded except in the documented 1-ulp gap
+// for bases very close to 1 in directed modes (CrossPlatformArchitecture.md
+// §12).
+//
+// n is i64 and every value of it is valid (D48RustWorkOrder.md R-9): |n| is
+// taken as u64 (unsigned_abs) and every product with n is formed in i128, so
+// n = i64::MIN follows the rules (overflow / full underflow / +-1) instead of
+// overflowing. Swift traps there; this is a deliberate difference.
 
 use super::*;
 use crate::primitive::*;
@@ -70,6 +78,11 @@ fn pownZER(x: D128, n: i64, ctxnull: Option<&Context>) -> D128 {
 
 // MARK: - finite non-zero magnitude
 
+/// v clamped into i64 (for n * qExp products formed in i128).
+fn clamp_i64(v: i128) -> i64 {
+    v.clamp(i64::MIN as i128, i64::MAX as i128) as i64
+}
+
 fn pownFNZ(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     if n == 0 {
         return d128_fromInt64(1);
@@ -83,9 +96,10 @@ fn pownFNZ(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D128 
 
     let negative = d128_signFlag(x) && (n & 1) != 0;
 
-    // |x| == 1: result is ±1 carrying the preferred exponent n·Q(x), clamped to [-33, 0].
+    // |x| == 1: result is +-1 carrying the preferred exponent n*Q(x), clamped to
+    // [-33, 0] (the product in i128: n may be i64::MIN).
     if cmpMagFnzFnz(x, d128_fromInt64(1)) == 0 {
-        let result_q_exp = (n * d128_qExp(x)).clamp(-33, 0);
+        let result_q_exp = clamp_i64((n as i128 * d128_qExp(x) as i128).clamp(-33, 0));
         return d128_oneWithQExp(negative, result_q_exp);
     }
 
@@ -97,75 +111,185 @@ fn pownFNZ(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D128 
         if n < -6176 {
             return finalizeUnderflowFullySwamped(negative, rounding, ctxnull);
         }
-        let preferred_q_exp_long = n * d128_qExp(x);
+        let preferred_q_exp_long = n * d128_qExp(x); // |n| <= 6176 here
         let min_preferred_q_exp = (n - 33).clamp(-32, 0);
         let preferred_q_exp = preferred_q_exp_long.max(min_preferred_q_exp);
         return tenPowN(negative, n, preferred_q_exp, rounding, ctxnull);
     }
 
-    // Negative power: raise to |n| then reciprocate. Choose raise-first vs
-    // reciprocate-first by the estimated result exponent to avoid a spurious
-    // subnormal underflow on the intermediate.
+    // n <= -2: |x|^|n| and the reciprocal in D48, rounded once
+    // (pownFNZ_negative_d48). n = -1 is a single correctly rounded divide, so it
+    // keeps the D128 path below.
+    if n < -1 {
+        return pownFNZ_negative_d48(x, n.unsigned_abs(), rounding, ctxnull);
+    }
+    // n = -1: one correctly rounded divide. (Swift's raise-first /
+    // reciprocate-first branch computes 1/x on both arms when |n| = 1.)
     if n < 0 {
-        let abs_pow = -n;
-        let estimated_result_exp = d128_sciExp(x) * abs_pow;
-        if estimated_result_exp < 6100 {
-            let raised = pownFNZ(x, abs_pow, rounding, ctxnull);
-            return d128_divide_rnd_ctxnull(d128_fromInt64(1), raised, rounding, ctxnull);
-        }
-        let reciprocal = d128_divide_rnd_ctxnull(d128_fromInt64(1), x, rounding, ctxnull);
-        return pownFNZ(reciprocal, abs_pow, rounding, ctxnull);
+        return d128_divide_rnd_ctxnull(d128_fromInt64(1), x, rounding, ctxnull);
     }
 
-    pownFNZ_powGE3(x, n, rounding, ctxnull)
+    pownFNZ_powGE3(x, n as u64, rounding, ctxnull)
 }
 
-// Quantum-exponent guard band on the running D38 ladder value. D38 is a bare
-// finite carrier — it has no infinity, and it traps if the quantum exponent
-// leaves i64 — so the ladder guards qExp instead of relying on saturation. A
-// D38 coefficient is at most 38 digits, so a value with qExp > OVER has
-// magnitude ≥ 10^6200 and one with qExp < UNDER has magnitude < 10^-6213 — both
-// unrepresentable in every decimal128 cohort — hence clamping here never drops a
-// representable result. The ladder magnitude is monotonic (grows for |x|>1,
-// shrinks for |x|<1), so the first band crossing is terminal → the
-// correctly-signed overflow / underflow.
+// Quantum-exponent guard band on the running D48 ladder value. D48 is a bare
+// finite carrier -- it has no infinity -- so the ladder guards qExp instead of
+// relying on saturation. A D48 coefficient is at most 48 digits, so a value with
+// qExp > OVER has magnitude >= 10^6200 and one with qExp < UNDER has magnitude
+// < 10^-6203 -- both unrepresentable in every decimal128 cohort -- hence clamping
+// here never drops a representable result. The ladder magnitude is monotonic,
+// so the first band crossing is terminal -> the correctly-signed overflow /
+// underflow.
 const POWN_QEXP_OVER: i64 = 6200;
 const POWN_QEXP_UNDER: i64 = -6250;
 
-fn pownFNZ_powGE3(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D128 {
+/// The ladder's first bit below |n|'s top bit (|n| >= 2), as u64.
+fn ladder_start_bit(m: u64) -> u64 {
+    let top = 63 - m.leading_zeros();
+    if top == 0 { 0 } else { 1u64 << (top - 1) }
+}
+
+fn pownFNZ_powGE3(x: D128, n: u64, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     verify!("", n >= 3);
     let result_sign = d128_signFlag(x) && (n & 1) != 0;
-    // Left-to-right binary exponentiation in the 38-digit D38 domain (4 guard
-    // digits over decimal128), lowered to the result with a single final round —
-    // the round-once discipline of `pow`. Each square/multiply rounds only to 38
-    // digits (round-half-even), so the ladder no longer accumulates a decimal128
-    // rounding at every step, and the caller's rounding mode is applied exactly
-    // once (no directed-mode double rounding). The sign falls out of the
-    // multiplies, so no separate sign bookkeeping in the loop.
-    let m = D38::from_sign_qexp(d128_signFlag(x), d128_qExp(x), x.ubdLo64, d128_hi49(x));
+    // Left-to-right binary exponentiation in the 48-digit D48 domain, rounded
+    // once into the result (the round-once discipline of pow).
+    let m = d48_fromD128(x, d128_signFlag(x));
     let mut z = m;
-    let mut bit = 1i64 << (62 - n.leading_zeros() as i64);
+    let mut bit = ladder_start_bit(n);
     while bit != 0 {
-        z = d38_square(z);
+        z = d48_square(z);
         if (n & bit) != 0 {
-            z = d38_multiply(z, m);
+            z = d48_multiply(z, m);
         }
-        if d38_qExp(z) > POWN_QEXP_OVER {
+        if d48_qExp(z) > POWN_QEXP_OVER {
             return finalizeOverflow_ctxnull(result_sign, rounding, ctxnull);
         }
-        if d38_qExp(z) < POWN_QEXP_UNDER {
+        if d48_qExp(z) < POWN_QEXP_UNDER {
             return finalizeUnderflowFullySwamped(result_sign, rounding, ctxnull);
         }
         bit >>= 1;
     }
-    finalize_128_ctxnull(
-        d38_signFlag(z),
-        d38_qExp(z),
-        d38_u128(z),
-        RESIDUE_EXACT,
+    // No boundary test: pown n >= 3 has no exact rule to gate (an exact x^n never
+    // leaves 48 digits, so the ladder never rounded it), so z is rounded as is
+    // (the documented 1-ulp gap near 1). Its tail can still fall below 48 digits
+    // and land z on a decimal128 point: Inexact comes from the operands, not z.
+    let r = finalizeD48_ctxnull(z, rounding, ctxnull);
+    if pownPositiveExact(x, n) {
+        r
+    } else {
+        d48_forceInexact(r, ctxnull)
+    }
+}
+
+const POW10_34: u128 = 10_000_000_000_000_000_000_000_000_000_000_000;
+
+/// True if x^n (n >= 3) has at most 34 significant digits, i.e. is exact in
+/// decimal128 before range limits: c'^n < 10^34 with c' the coefficient of x
+/// stripped of trailing zeros (c' not a multiple of 10, so neither is c'^n).
+fn pownPositiveExact(x: D128, n: u64) -> bool {
+    let mut c = d128_u128(x).0;
+    while c % 10 == 0 {
+        c /= 10;
+    }
+    if c == 1 {
+        return true;
+    }
+    let mut p: u128 = 1;
+    let mut i: u64 = 0;
+    while i < n {
+        // c >= 2: at most 113 rounds before p >= 10^34
+        match p.checked_mul(c) {
+            Some(t) if t < POW10_34 => p = t,
+            _ => return false,
+        }
+        i += 1;
+    }
+    true
+}
+
+fn saturate(v: i128) -> i64 {
+    v.clamp(-1_000_000_000, 1_000_000_000) as i64
+}
+
+/// Exact 1/x^m (m >= 2) when it exists in decimal128, else None. Strip x's
+/// trailing zeros: x = c'*10^e. 1/x^m is a terminating decimal iff c' = 2^a or
+/// 5^b (or 1), and fits 34 digits iff a*m <= 48 (5^48 < 10^34) or b*m <= 112
+/// (2^112 < 10^34). The result takes the exponent closest to the preferred
+/// n*Q(x). m is |n| as u64 and every product with it is i128 (R-9).
+fn pownNegativeExact(x: D128, m: u64, rounding: Round, ctxnull: Option<&Context>) -> Option<D128> {
+    let c = d128_u128(x).0;
+    let p2 = c.trailing_zeros() as i64;
+    let mut odd = c >> p2;
+    let mut q5: i64 = 0;
+    while odd % 5 == 0 {
+        odd /= 5;
+        q5 += 1;
+    }
+    if odd != 1 {
+        return None; // c' has a prime factor other than 2 and 5
+    }
+    let t = p2.min(q5);
+    let a = p2 - t; // power of two left after stripping tens
+    let b = q5 - t; // power of five left (a and b are not both > 0)
+    let e = d128_qExp(x) + t;
+    let mi = m as i128;
+    let mut coeff: u128 = 1;
+    let mut k: i128 = 0; // 1/x^m = coeff * 10^(-k - e*m)
+    if a > 0 {
+        if a as i128 * mi > 48 {
+            return None;
+        }
+        for _ in 0..(a as u64 * m) {
+            coeff *= 5;
+        }
+        k = a as i128 * mi;
+    } else if b > 0 {
+        if b as i128 * mi > 112 {
+            return None;
+        }
+        coeff <<= b as u64 * m;
+        k = b as i128 * mi;
+    }
+    let sign = d128_signFlag(x) && ((m & 1) != 0);
+    Some(d48_exactWithPreferred(
+        sign,
+        U128(coeff),
+        saturate(-k - e as i128 * mi),
+        saturate(-mi * d128_qExp(x) as i128),
         rounding,
         ctxnull,
-    )
+    ))
+}
+
+/// pown for n <= -2 over D48, m = |n| as u64: ladder on m, one D48 divide 1/z,
+/// one final rounding. The guard bands are inverted: a huge z means 1/z fully
+/// underflows, a tiny z means 1/z overflows.
+fn pownFNZ_negative_d48(x: D128, m: u64, rounding: Round, ctxnull: Option<&Context>) -> D128 {
+    verify!("", m >= 2);
+    if let Some(exact) = pownNegativeExact(x, m, rounding, ctxnull) {
+        return exact;
+    }
+    let result_sign = d128_signFlag(x) && (m & 1) != 0;
+    let mm = d48_fromD128(x, d128_signFlag(x));
+    let mut z = mm;
+    let mut bit = ladder_start_bit(m);
+    while bit != 0 {
+        z = d48_square(z);
+        if (m & bit) != 0 {
+            z = d48_multiply(z, mm);
+        }
+        if d48_qExp(z) > POWN_QEXP_OVER {
+            return finalizeUnderflowFullySwamped(result_sign, rounding, ctxnull);
+        }
+        if d48_qExp(z) < POWN_QEXP_UNDER {
+            return finalizeOverflow_ctxnull(result_sign, rounding, ctxnull);
+        }
+        bit >>= 1;
+    }
+    // The exact rule ran first, so 1/x^m is inexact.
+    let r = finalizeD48_ctxnull(d48_divide(d48_fromInt32(1), z), rounding, ctxnull);
+    d48_forceInexact(r, ctxnull)
 }
 
 // MARK: - exact builders

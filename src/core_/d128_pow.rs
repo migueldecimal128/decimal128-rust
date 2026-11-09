@@ -1,7 +1,10 @@
-// IEEE 754-2019 §9.2 pow(x, y). Transliterated from Swift D128Pow. Integer
-// exponents delegate to pown; the finite-nonzero transcendental core computes
-// x^y = exp10(y · log10(x)) entirely in the 38-digit D38 intermediate (a single
-// final round), then applies the GDAS preferred exponent ⌊y·Q(x)⌋.
+// IEEE 754-2019 §9.2 pow(x, y): x raised to a decimal power. Integer exponents
+// delegate to d128_pown; the finite-nonzero transcendental core computes
+// x^y = exp10(y * log10(x)) entirely in the 48-digit D48 intermediate (a single
+// final round), with an integer exactness test for results that are exact
+// decimals, then applies the GDAS preferred exponent floor(y*Q(x)). Correctly
+// rounded except in the documented 1-ulp gap for results very close to 1 in
+// directed modes (CrossPlatformArchitecture.md §12).
 
 use super::*;
 use crate::primitive::*;
@@ -119,29 +122,23 @@ fn powFnzInf(x: D128, y: D128) -> D128 {
 // MARK: - finite non-zero core
 
 fn powFnzFnz(x: D128, y: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
-    // Negative base with non-integer exponent → invalid.
+    // Negative base with non-integer exponent -> invalid.
     if d128_signFlag(x) {
         return ctxSignalInvalidOperation_ctxnull(
             ctxnull,
             InvalidCause::POWER_OF_NEG_BASE_NON_INTEGER_EXPONENT,
         );
     }
-    let xd = D38::from_sign_qexp(false, d128_qExp(x), x.ubdLo64, d128_hi49(x));
-    let yd = D38::from_sign_qexp(d128_signFlag(y), d128_qExp(y), y.ubdLo64, d128_hi49(y));
-
-    // x^y = exp10(y · log10(x)), full 38-digit precision through the product.
-    let log10_x = d38_logMagnitude(xd, true);
-    let y_log10_x = d38_multiply(yd, log10_x);
-    let result = d128_exp10_from_d38(y_log10_x, rounding, ctxnull);
-
-    // GDAS preferred exponent ⌊y·Q(x)⌋ (only for a finite-nonzero result).
+    // GDAS preferred exponent floor(y*Q(x)) (applied to a finite-nonzero result).
+    let preferred = powPreferredQExp(x, y);
+    let result = powFromD48(x, y, preferred, rounding, ctxnull);
     if d128_isFNZ(result) {
-        return applyPreferredScale(result, powPreferredQExp(x, y, yd));
+        return applyPreferredScale(result, preferred);
     }
     result
 }
 
-fn powPreferredQExp(x: D128, y: D128, yd: D38) -> i64 {
+fn powPreferredQExp(x: D128, y: D128) -> i64 {
     let q_x = d128_qExp(x);
     if q_x == 0 {
         return 0;
@@ -149,10 +146,195 @@ fn powPreferredQExp(x: D128, y: D128, yd: D38) -> i64 {
     if d128_sciExp(y) >= 5 {
         return if d128_signFlag(y) { Q_TINY } else { Q_MAX };
     }
-    let prod = d38_multiply(yd, d38_fromInt32(q_x));
-    let floored = d38_roundToIntegralTowardNegative(prod);
-    let l = d38_toLongOrMin(floored);
+    // y*Q(x) is exact in D48 (34 + 5 digits).
+    let prod = d48_multiply(d48_fromD128(y, d128_signFlag(y)), d48_fromInt32(q_x));
+    let floored = d48_roundToIntegralTowardNegative(prod);
+    let l = d48_toLongOrMin(floored);
     l.clamp(Q_TINY, Q_MAX)
+}
+
+/// pow(x, y) = 10^u, u = y*log10(x), over D48, rounded once. The D48 bound grows
+/// with |u|: log10(x)'s relative error becomes an absolute error |u|*1e-44 in u,
+/// a relative error ~2.3*|u|*1e-44 of 10^u: < 1000*|u| units. An ambiguous
+/// result goes to the exact rules (powExact, then the tiny-argument rule); one
+/// they don't decide is rounded as is (the documented 1-ulp gap).
+fn powFromD48(
+    x: D128,
+    y: D128,
+    preferred: i64,
+    rounding: Round,
+    ctxnull: Option<&Context>,
+) -> D128 {
+    let log10_x48 = d48_logMagnitude(d48_fromD128(x, false), true);
+    let u = d48_multiply(d48_fromD128(y, d128_signFlag(y)), log10_x48);
+    if let Some(t) = exp10Trivial(u, rounding, ctxnull) {
+        return t;
+    }
+    let s = exp10Scaled_d48(u);
+    let u_mag = mulPow10_320(U320::from_dw0(1000), (d48_sciExp(u) + 1).max(0));
+    if ambiguousScaled(s, add_320_320x320(E_EXP_D48, u_mag)) {
+        if let Some(r) = powExact(x, y, preferred, rounding, ctxnull) {
+            return r;
+        }
+        if !d48_isZero(u) && (d48_sciExp(u) < TINY_SCI_EXP - 1) {
+            return d48_forceInexact(
+                d48_onePlusTiny(!d48_signFlag(u), rounding, ctxnull),
+                ctxnull,
+            );
+        }
+    }
+    finalizeScaled(s.z, s.n, rounding, ctxnull)
+}
+
+const POW10_34: u128 = 10_000_000_000_000_000_000_000_000_000_000_000;
+
+/// x^y when it is exactly a decimal128 value (D48ZigPrototypeWorkOrder.md §6.7),
+/// for x > 0 and y not an integer; None otherwise. Write y = m/n in lowest terms
+/// (n = 2^a2*5^a5 >= 2) and x = 2^A*5^B*w with w coprime to 10. x^y is a finite
+/// decimal iff n | A, n | B and w = r^n; then x^y = 2^(A*m/n)*5^(B*m/n)*r^m. For
+/// w > 1, r >= 3 and r^m < 10^34 bound n and m by 71, and m must be positive (a
+/// negative power of r doesn't terminate). Integer operations only; the result
+/// takes the exponent closest to `preferred` (pow's preferred exponent).
+fn powExact(
+    x: D128,
+    y: D128,
+    preferred: i64,
+    rounding: Round,
+    ctxnull: Option<&Context>,
+) -> Option<D128> {
+    // y = +-cy*10^-k with cy free of trailing zeros, then reduced to m/n.
+    let mut cy = d128_u128(y).0;
+    let mut qy = d128_qExp(y);
+    while cy % 10 == 0 {
+        cy /= 10;
+        qy += 1;
+    }
+    if qy >= 0 {
+        return None; // an integer y never reaches this path
+    }
+    let k = -qy;
+    let mut t2 = 0;
+    while (t2 < k) && ((cy & 1) == 0) {
+        cy >>= 1;
+        t2 += 1;
+    }
+    let mut t5 = 0;
+    while (t5 < k) && (cy % 5 == 0) {
+        cy /= 5;
+        t5 += 1;
+    }
+    let m = cy;
+    let a2 = k - t2;
+    let a5 = k - t5;
+    // |A|, |B| < 2^14: a larger n divides them only when x = 1 (decided elsewhere).
+    if (a2 > 20) || (a5 > 10) {
+        return None;
+    }
+    let mut n: i64 = 1 << a2;
+    for _ in 0..a5 {
+        n *= 5;
+    }
+
+    // x = 2^A*5^B*w.
+    let mut cx = d128_u128(x).0;
+    let p2 = cx.trailing_zeros() as i64;
+    cx >>= p2;
+    let mut p5 = 0;
+    while cx % 5 == 0 {
+        cx /= 5;
+        p5 += 1;
+    }
+    let big_a = p2 + d128_qExp(x);
+    let big_b = p5 + d128_qExp(x);
+    if ((big_a % n) != 0) || ((big_b % n) != 0) {
+        return None;
+    }
+
+    // r^m, with w = r^n checked one root at a time (each step must be exact).
+    let mut rm: u128 = 1;
+    if cx != 1 {
+        if (n > 71) || d128_signFlag(y) || (m > 71) {
+            return None;
+        }
+        let mut r = cx;
+        for _ in 0..a5 {
+            r = iroot5(r)?;
+        }
+        for _ in 0..a2 {
+            let sq = r.isqrt(); // exact, no floating point (R-8)
+            if sq * sq != r {
+                return None;
+            }
+            r = sq;
+        }
+        let mut j: u128 = 0;
+        while j < m {
+            match rm.checked_mul(r) {
+                Some(t) if t < POW10_34 => rm = t,
+                _ => return None,
+            }
+            j += 1;
+        }
+    }
+
+    // x^y = 2^ap*5^bp*r^m = coeff*10^min(ap, bp).
+    let m_s: i128 = if d128_signFlag(y) {
+        -(m as i128)
+    } else {
+        m as i128
+    };
+    let ap = (big_a / n) as i128 * m_s;
+    let bp = (big_b / n) as i128 * m_s;
+    let dd = ap - bp;
+    if (dd > 112) || (dd < -48) {
+        return None; // 2^dd or 5^-dd alone is over 34 digits
+    }
+    let e = ap.min(bp);
+    if (e < -6176 - 40) || (e > 6144 + 40) {
+        return None; // fully out of range: the D48 path decides
+    }
+    let mut f: u128 = 1;
+    if dd >= 0 {
+        f <<= dd as u32;
+    } else {
+        for _ in 0..(-dd) {
+            f *= 5;
+        }
+    }
+    match rm.checked_mul(f) {
+        Some(coeff) if coeff < POW10_34 => Some(d48_exactWithPreferred(
+            false,
+            U128(coeff),
+            e as i64,
+            preferred,
+            rounding,
+            ctxnull,
+        )),
+        _ => None,
+    }
+}
+
+/// The exact integer fifth root of v, or None: binary search over r < 7*10^6
+/// (r^5 < 10^34), so no floating point and at most 23 steps.
+fn iroot5(v: u128) -> Option<u128> {
+    if v >= POW10_34 {
+        return None;
+    }
+    let mut lo: u128 = 0;
+    let mut hi: u128 = 7_000_000;
+    while lo < hi {
+        let mid = (lo + hi + 1) >> 1;
+        if mid * mid * mid * mid * mid <= v {
+            lo = mid;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    if lo * lo * lo * lo * lo == v {
+        Some(lo)
+    } else {
+        None
+    }
 }
 
 // Re-express a finite-nonzero result with quantum exponent `preferredQExp` when

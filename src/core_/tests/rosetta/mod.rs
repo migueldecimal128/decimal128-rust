@@ -31,10 +31,10 @@ fn rosetta() {
         );
     }
     // Guard against a silent no-op (wrong corpus path, empty parse). The
-    // implemented op surface currently clears 58888 vectors (incl. the full
-    // directed to_uint64 family); ratchet the floor just under that so a
-    // regression that drops coverage trips the gate.
-    assert!(out.passed >= 58888, "too few vectors ran: {}", out.passed);
+    // implemented op surface currently clears 87978 vectors (incl. the full
+    // directed to_uint64 family and, since the D48 switch, the four D48 native
+    // files); a regression that drops coverage trips the gate.
+    assert!(out.passed >= 87978, "too few vectors ran: {}", out.passed);
 }
 
 /// The public-API conformance gate (WrapperLayer.md §7): the dectest + fptest +
@@ -56,6 +56,8 @@ fn wrapper_rosetta() {
         );
     }
     // Public-API Rosetta coverage floor; the directed to_uint64 family (driven
-    // through `ctx.to_uint64[_signaling_inexact]`) lifts this to 53,947.
-    assert!(out.passed >= 53_947, "too few vectors ran: {}", out.passed);
+    // through `ctx.to_uint64[_signaling_inexact]`) lifts this to 53,947, and the
+    // native toexp/toraw format lines to 54,334, and the D48 switch's four
+    // native files to 83,131.
+    assert!(out.passed >= 83_131, "too few vectors ran: {}", out.passed);
 }

@@ -15,7 +15,7 @@ use super::case::{Case, Source, flag_letters_canonical};
 use crate::core_::Round;
 
 /// Map a canonical d128 op name to the dispatch op token, or `None` if unknown
-/// (a loud authoring error in Swift; here it drops the line).
+/// (the caller turns that into a loud authoring error, as Swift does).
 fn operation_for(name: &str) -> Option<&'static str> {
     let op = match name {
         "d128_add_ctx" => "add",
@@ -84,29 +84,34 @@ fn rounding_for(name: &str) -> Round {
     }
 }
 
-/// Parse a whole native resource file into cases, dropping blank/comment lines.
-pub(super) fn parse(input: &str) -> Vec<Case> {
+/// Parse a whole native resource file into cases. Blank and `//` comment lines
+/// are skipped; every other line must be a case. A line that isn't (no `->`,
+/// too few tokens, an unknown op name) panics with `file:line`, so no line is
+/// lost silently and the case count always equals the file's active lines
+/// (D48RustWorkOrder.md R-10).
+pub(super) fn parse(input: &str, file: &str) -> Vec<Case> {
     let mut out: Vec<Case> = Vec::new();
-    for line in input.lines() {
-        if let Some(case) = parse_line(line) {
-            out.push(case);
+    for (i, line) in input.lines().enumerate() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with("//") {
+            continue;
+        }
+        match parse_line(trimmed) {
+            Ok(case) => out.push(case),
+            Err(why) => panic!("native {file}:{}: {why}: {trimmed}", i + 1),
         }
     }
     out
 }
 
-fn parse_line(line: &str) -> Option<Case> {
-    let trimmed = line.trim();
-    if trimmed.is_empty() || trimmed.starts_with("//") {
-        return None;
-    }
+fn parse_line(trimmed: &str) -> Result<Case, &'static str> {
     let tokens: Vec<&str> = trimmed.split_whitespace().collect();
-    let arrow = tokens.iter().position(|&t| t == "->")?;
+    let arrow = tokens.iter().position(|&t| t == "->").ok_or("no '->'")?;
     // op rounding op1 [op2 op3] -> result [flags]
-    if arrow < 3 || arrow + 1 >= tokens.len() {
-        return None;
+    if (arrow < 3) || (arrow + 1 >= tokens.len()) {
+        return Err("malformed line");
     }
-    let operation = operation_for(tokens[0])?;
+    let operation = operation_for(tokens[0]).ok_or("unknown op name")?;
     let rounding = rounding_for(tokens[1]);
     let operands: Vec<String> = tokens[2..arrow].iter().map(|s| s.to_string()).collect();
     let result = tokens[arrow + 1].to_string();
@@ -116,7 +121,7 @@ fn parse_line(line: &str) -> Option<Case> {
         ""
     };
 
-    Some(Case {
+    Ok(Case {
         source: Source::Native,
         text: trimmed.to_string(),
         operation: operation.to_string(),

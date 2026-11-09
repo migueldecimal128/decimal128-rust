@@ -1,0 +1,128 @@
+// D48 gap-line identity (D48RustWorkOrder.md Phase 4 gate; Swift
+// TestD48GapLines, C test_d48_gap_lines). The D48 files in
+// resources/rosetta/native comment out each line the D48 configuration doesn't
+// get right, recording the reference D48 answer:
+//   // gap: <line with the correct result> | d48: <D48 result>
+//   // pow-cohort: ...   // compound-1+x: ...   (punchlist bugs, same note shape)
+// Rust must give exactly the recorded D48 answer on every such line (bitwise:
+// value and cohort). A difference -- including a line Rust now gets right -- is
+// a bug in one of the ports.
+
+use std::collections::BTreeMap;
+
+use crate::core_::*;
+
+fn mode(name: &str) -> Round {
+    match name {
+        "TIES_TO_EVEN" => Round::ROUND_TIES_TO_EVEN,
+        "TIES_TO_AWAY" => Round::ROUND_TIES_TO_AWAY,
+        "TOWARD_ZERO" => Round::ROUND_TOWARD_ZERO,
+        "TOWARD_POSITIVE" => Round::ROUND_TOWARD_POSITIVE,
+        "TOWARD_NEGATIVE" => Round::ROUND_TOWARD_NEGATIVE,
+        _ => panic!("unknown rounding {name}"),
+    }
+}
+
+/// Run one native-dialect line's operation through the core `_rnd` entry.
+fn evaluate(op: &str, rnd: Round, args: &[&str]) -> D128 {
+    let x = d128_parse(args[0]).expect("x");
+    let int = |s: &str| s.parse::<i64>().expect("n");
+    match op {
+        "d128_exp_ctx" => d128_exp_rnd(x, rnd),
+        "d128_exp10_ctx" => d128_exp10_rnd(x, rnd),
+        "d128_ln_ctx" => d128_ln_rnd(x, rnd),
+        "d128_log10_ctx" => d128_log10_rnd(x, rnd),
+        "d128_pow_ctx" => d128_pow_rnd(x, d128_parse(args[1]).expect("y"), rnd),
+        "d128_pown_ctx" => d128_pown_rnd(x, int(args[1]), rnd),
+        "d128_rootn_ctx" => d128_rootn_rnd(x, int(args[1]), rnd),
+        "d128_compound_ctx" => d128_compound_rnd(x, int(args[1]), rnd),
+        _ => panic!("unknown op {op}"),
+    }
+}
+
+/// (counts per tag, differences) for one file.
+fn check_file(file: &str) -> (BTreeMap<String, usize>, Vec<String>) {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("resources/rosetta/native")
+        .join(file);
+    let text = std::fs::read_to_string(&path)
+        .unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()));
+    let mut counts: BTreeMap<String, usize> = BTreeMap::new();
+    let mut diffs = Vec::new();
+    for line in text.lines() {
+        let Some(rest) = line.strip_prefix("// ") else {
+            continue;
+        };
+        let (Some(colon), Some(bar)) = (rest.find(':'), rest.find(" | d48: ")) else {
+            continue;
+        };
+        let tag = &rest[..colon];
+        if !["gap", "pow-cohort", "compound-1+x"].contains(&tag) {
+            continue;
+        }
+        let body: Vec<&str> = rest[colon + 1..bar].split_whitespace().collect();
+        let d48_text = &rest[bar + " | d48: ".len()..];
+        let arrow = body
+            .iter()
+            .position(|t| *t == "->")
+            .unwrap_or_else(|| panic!("no '->': {line}"));
+        let got = evaluate(body[0], mode(body[1]), &body[2..arrow]);
+        *counts.entry(tag.to_string()).or_default() += 1;
+        let want = d128_parse(d48_text).expect("recorded d48 answer");
+        if !d128_bitwiseEQ(got, want) {
+            diffs.push(format!(
+                "{tag}: {} | d48: {d48_text} | rust: {}",
+                body.join(" "),
+                d128_format(got, FORMAT_AUTO)
+            ));
+        }
+    }
+    (counts, diffs)
+}
+
+#[test]
+fn every_recorded_d48_answer_matches() {
+    // Swift / C (D48CWorkOrder.md Phase 4): gap 49 / 350 / 5, pow-cohort
+    // 238 / 36 / 16, compound-1+x 1,330 / 0 / 0 -- 2,024 lines in all.
+    let expected: [(&str, [(&str, usize); 3]); 3] = [
+        (
+            "transcsweep.txt",
+            [("gap", 49), ("pow-cohort", 238), ("compound-1+x", 1330)],
+        ),
+        (
+            "transcstress.txt",
+            [("gap", 350), ("pow-cohort", 36), ("compound-1+x", 0)],
+        ),
+        (
+            "transcoracle.txt",
+            [("gap", 5), ("pow-cohort", 16), ("compound-1+x", 0)],
+        ),
+    ];
+    let mut total = 0;
+    let mut all_diffs = Vec::new();
+    for (file, want) in expected {
+        let (counts, diffs) = check_file(file);
+        println!(
+            "=== {file} recorded D48 answers: {counts:?}, {} differ ===",
+            diffs.len()
+        );
+        for d in diffs.iter().take(20) {
+            println!("    {d}");
+        }
+        for (tag, n) in want {
+            assert_eq!(
+                counts.get(tag).copied().unwrap_or(0),
+                n,
+                "{file}: {tag} line count"
+            );
+            total += n;
+        }
+        all_diffs.extend(diffs);
+    }
+    assert_eq!(total, 2024);
+    assert!(
+        all_diffs.is_empty(),
+        "{} lines where Rust differs from the recorded D48 answer",
+        all_diffs.len()
+    );
+}
