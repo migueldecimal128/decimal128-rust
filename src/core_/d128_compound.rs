@@ -72,7 +72,8 @@ fn compoundMinusOne(x: D128, n: i64, ctxnull: Option<&Context>) -> D128 {
 /// A zero power takes the preferred exponent ⌊|n|·min(0, Q(x))⌋.
 fn compoundZeroResult(x: D128, n: i64, result: D128) -> D128 {
     if d128_isZER(result) {
-        let q_preferred = (n.unsigned_abs() as i128 * d128_qExp(x).min(0) as i128).clamp(-6176, 6111);
+        let q_preferred =
+            (n.unsigned_abs() as i128 * d128_qExp(x).min(0) as i128).clamp(-6176, 6111);
         return d128_zero(false, q_preferred as i64);
     }
     result
@@ -145,7 +146,13 @@ fn compoundStripToU128(t: D48) -> D48 {
 /// t^n (n not in {0, 1}) for t = 1 + x > 0 held in D48, rounded once into
 /// decimal128. `t_exact`: t is 1 + x exactly (else it is rounded to odd and the
 /// result inexact).
-fn compoundPowerD48(t: D48, t_exact: bool, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D128 {
+fn compoundPowerD48(
+    t: D48,
+    t_exact: bool,
+    n: i64,
+    rounding: Round,
+    ctxnull: Option<&Context>,
+) -> D128 {
     // The exact rules need t exact and its stripped coefficient in a U128.
     let mut s = t;
     let mut rules_apply = false;
@@ -161,7 +168,15 @@ fn compoundPowerD48(t: D48, t_exact: bool, n: i64, rounding: Round, ctxnull: Opt
     let abs_pow = n.unsigned_abs();
     if rules_apply {
         // The preferred exponent is -absPow·Q(t), from t before stripping.
-        if let Some(exact) = pown_negativeExactCoeff(false, sc, d48_qExp(s), d48_qExp(t), abs_pow, rounding, ctxnull) {
+        if let Some(exact) = pown_negativeExactCoeff(
+            false,
+            sc,
+            d48_qExp(s),
+            d48_qExp(t),
+            abs_pow,
+            rounding,
+            ctxnull,
+        ) {
             return exact;
         }
     }
@@ -202,5 +217,9 @@ fn compoundFNZ(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D
     if span > D48_DIGITS {
         t = compoundRoundToOdd(x, t);
     }
-    compoundZeroResult(x, n, compoundPowerD48(t, span <= D48_DIGITS, n, rounding, ctxnull))
+    compoundZeroResult(
+        x,
+        n,
+        compoundPowerD48(t, span <= D48_DIGITS, n, rounding, ctxnull),
+    )
 }

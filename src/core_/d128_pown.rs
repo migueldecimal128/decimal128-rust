@@ -151,7 +151,13 @@ fn ladder_start_bit(m: u64) -> u64 {
 
 fn pownFNZ_powGE3(x: D128, n: u64, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     verify!("", n >= 3);
-    pown_d48Positive(d48_fromD128(x, d128_signFlag(x)), n, pownPositiveExact(x, n), rounding, ctxnull)
+    pown_d48Positive(
+        d48_fromD128(x, d128_signFlag(x)),
+        n,
+        pownPositiveExact(x, n),
+        rounding,
+        ctxnull,
+    )
 }
 
 // MARK: - D48-base bodies (shared with compound, CompoundD48OnePlusXWorkOrder.md CX-2)
@@ -184,7 +190,13 @@ pub(crate) fn pown_d48Ladder(m: D48, n: u64) -> D48 {
 /// it), so z is rounded as is -- the documented 1-ulp gap near 1. Its tail can
 /// still fall below 48 digits and land z on a decimal128 point: Inexact comes
 /// from the operands, not z.
-pub(crate) fn pown_d48Positive(m: D48, n: u64, exact: bool, rounding: Round, ctxnull: Option<&Context>) -> D128 {
+pub(crate) fn pown_d48Positive(
+    m: D48,
+    n: u64,
+    exact: bool,
+    rounding: Round,
+    ctxnull: Option<&Context>,
+) -> D128 {
     verify!("", n >= 2);
     let result_sign = d48_signFlag(m) && (n & 1) != 0;
     let z = pown_d48Ladder(m, n);
@@ -206,7 +218,12 @@ pub(crate) fn pown_d48Positive(m: D48, n: u64, exact: bool, rounding: Round, ctx
 /// final rounding. The caller has already run the exact rule, so the result is
 /// inexact. The guard bands are inverted: a huge z means 1/z fully underflows,
 /// a tiny z means 1/z overflows.
-pub(crate) fn pown_d48Negative(m: D48, absPow: u64, rounding: Round, ctxnull: Option<&Context>) -> D128 {
+pub(crate) fn pown_d48Negative(
+    m: D48,
+    absPow: u64,
+    rounding: Round,
+    ctxnull: Option<&Context>,
+) -> D128 {
     verify!("", absPow >= 1);
     let result_sign = d48_signFlag(m) && (absPow & 1) != 0;
     let z = pown_d48Ladder(m, absPow);
@@ -261,7 +278,15 @@ fn saturate(v: i128) -> i64 {
 /// (2^112 < 10^34). The result takes the exponent closest to the preferred
 /// n*Q(x). m is |n| as u64 and every product with it is i128 (R-9).
 fn pownNegativeExact(x: D128, m: u64, rounding: Round, ctxnull: Option<&Context>) -> Option<D128> {
-    pown_negativeExactCoeff(d128_signFlag(x), d128_u128(x).0, d128_qExp(x), d128_qExp(x), m, rounding, ctxnull)
+    pown_negativeExactCoeff(
+        d128_signFlag(x),
+        d128_u128(x).0,
+        d128_qExp(x),
+        d128_qExp(x),
+        m,
+        rounding,
+        ctxnull,
+    )
 }
 
 /// pownNegativeExact on a value +-c*10^qExp (m >= 1); an exact result takes the
