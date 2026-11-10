@@ -1,6 +1,6 @@
 // Transcendental microbenchmark (D48RustWorkOrder.md R-12; Swift
-// Decimal128Transc, C benchmark/transc): exp, exp10, ln, log10, pow, pown n > 0
-// and pown n < 0, each over its 64-input pool from the shared
+// Decimal128Transc, C benchmark/transc): exp, exp10, ln, log10, pow, pown n > 0,
+// pown n < 0 and compound (CompoundD48OnePlusXWorkOrder.md), each over its 64-input pool from the shared
 // decimal128-resources/d48/bench_pool.txt, ties-to-even (the flag-free `_tte`
 // rung through the wrapper). Same pools and method as Swift, C and zig
 // bench/transcendental.zig, so the ns/op line up across ports: each rep cycles
@@ -29,9 +29,10 @@ enum Op {
     Pow,
     PownPos,
     PownNeg,
+    Compound,
 }
 
-const OPS: [(Op, &str); 7] = [
+const OPS: [(Op, &str); 8] = [
     (Op::Exp, "exp"),
     (Op::Exp10, "exp10"),
     (Op::Ln, "ln"),
@@ -39,6 +40,7 @@ const OPS: [(Op, &str); 7] = [
     (Op::Pow, "pow"),
     (Op::PownPos, "pown_pos"),
     (Op::PownNeg, "pown_neg"),
+    (Op::Compound, "compound"),
 ];
 
 #[derive(Clone, Copy)]
@@ -94,6 +96,7 @@ fn apply(op: Op, a: Arg) -> Decimal128 {
         Op::Log10 => a.x.log10(),
         Op::Pow => a.x.powf(a.y),
         Op::PownPos | Op::PownNeg => a.x.raised_to_int(a.n),
+        Op::Compound => a.x.compounded(a.n),
     }
 }
 

@@ -83,11 +83,12 @@ fn check_file(file: &str) -> (BTreeMap<String, usize>, Vec<String>) {
 #[test]
 fn every_recorded_d48_answer_matches() {
     // Swift / C (D48CWorkOrder.md Phase 4): gap 49 / 350 / 5, pow-cohort
-    // 238 / 36 / 16, compound-1+x 1,330 / 0 / 0 -- 2,024 lines in all.
+    // 238 / 36 / 16 -- 694 lines in all. The 1,330 compound-1+x lines moved to
+    // transccompound.txt (CompoundD48OnePlusXWorkOrder.md CX-6), where they are active.
     let expected: [(&str, [(&str, usize); 3]); 3] = [
         (
             "transcsweep.txt",
-            [("gap", 49), ("pow-cohort", 238), ("compound-1+x", 1330)],
+            [("gap", 49), ("pow-cohort", 238), ("compound-1+x", 0)],
         ),
         (
             "transcstress.txt",
@@ -119,7 +120,7 @@ fn every_recorded_d48_answer_matches() {
         }
         all_diffs.extend(diffs);
     }
-    assert_eq!(total, 2024);
+    assert_eq!(total, 694);
     assert!(
         all_diffs.is_empty(),
         "{} lines where Rust differs from the recorded D48 answer",
