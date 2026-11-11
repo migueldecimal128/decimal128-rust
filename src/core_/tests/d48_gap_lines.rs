@@ -84,24 +84,24 @@ fn check_file(file: &str) -> (BTreeMap<String, usize>, Vec<String>) {
 fn every_recorded_d48_answer_matches() {
     // Swift / C (D48CWorkOrder.md Phase 4): gap 49 / 350 / 5, pow-cohort
     // 238 / 36 / 16 -- 694 lines in all. The 1,330 compound-1+x lines moved to
-    // transccompound.txt (CompoundD48OnePlusXWorkOrder.md CX-6), where they are active.
-    // translargen.txt: 21 gap lines, the large-n route's near-1 family
+    // transcendental_compound.txt (CompoundD48OnePlusXWorkOrder.md CX-6), where they are active.
+    // transcendental_large_n.txt: 21 gap lines, the large-n route's near-1 family
     // (PownLargeNWorkOrder.md LN-6).
     let expected: [(&str, [(&str, usize); 3]); 4] = [
         (
-            "transcsweep.txt",
+            "transcendental_sweep.txt",
             [("gap", 49), ("pow-cohort", 238), ("compound-1+x", 0)],
         ),
         (
-            "transcstress.txt",
+            "transcendental_stress.txt",
             [("gap", 350), ("pow-cohort", 36), ("compound-1+x", 0)],
         ),
         (
-            "transcoracle.txt",
+            "transcendental_pown_rootn.txt",
             [("gap", 5), ("pow-cohort", 16), ("compound-1+x", 0)],
         ),
         (
-            "translargen.txt",
+            "transcendental_large_n.txt",
             [("gap", 21), ("pow-cohort", 0), ("compound-1+x", 0)],
         ),
     ];

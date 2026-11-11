@@ -119,7 +119,7 @@ pub fn files(rosetta: &Path, runner: &str) -> Vec<PathBuf> {
     paths
 }
 
-/// The file name of a native corpus path (`transcsweep.txt`), for messages and
+/// The file name of a native corpus path (`transcendental_sweep.txt`), for messages and
 /// the per-file counts.
 pub fn file_name(path: &Path) -> String {
     path.file_name()
