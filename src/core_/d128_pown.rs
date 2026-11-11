@@ -9,7 +9,8 @@
 // n is i64 and every value of it is valid (D48RustWorkOrder.md R-9): |n| is
 // taken as u64 (unsigned_abs) and every product with n is formed in i128, so
 // n = i64::MIN follows the rules (overflow / full underflow / +-1) instead of
-// overflowing. Swift traps there; this is a deliberate difference.
+// overflowing. For |n| > 2^31 the result comes from pown_largeN's log route,
+// whose error does not grow with n (PownLargeNWorkOrder.md).
 
 use super::*;
 use crate::primitive::*;
@@ -117,6 +118,13 @@ fn pownFNZ(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D128 
         return tenPowN(negative, n, preferred_q_exp, rounding, ctxnull);
     }
 
+    // |n| > 2^31: 10^(n*log1p(e)/ln10) with e = |x| - 1, whose error does not grow
+    // with n (pown_largeN).
+    if n.unsigned_abs() > POWN_LARGE_N {
+        let eps = d48_subtract(d48_fromD128(x, false), d48_fromInt32(1));
+        return pown_largeN(eps, n, negative, false, rounding, ctxnull);
+    }
+
     // n <= -2: |x|^|n| and the reciprocal in D48, rounded once
     // (pownFNZ_negative_d48). n = -1 is a single correctly rounded divide, so it
     // keeps the D128 path below.
@@ -158,6 +166,71 @@ fn pownFNZ_powGE3(x: D128, n: u64, rounding: Round, ctxnull: Option<&Context>) -
         rounding,
         ctxnull,
     )
+}
+
+// MARK: - large n (PownLargeNWorkOrder.md)
+
+/// |n| above which pown and compound take the log route (LN-1). Up to it the D48
+/// ladder's error, about |n|*5*10^-48, stays below 10^-38; past about 10^12 it
+/// exceeds an ulp.
+pub(crate) const POWN_LARGE_N: u64 = 1 << 31;
+
+/// log1p(e) for |e| < 10^-5: e * sum (-1)^(k+1) * e^(k-1) / k, Horner in D48. Ten
+/// terms reach 48 digits relative to e however small e is; the general
+/// d48_logMagnitude is only absolutely accurate near 1.
+pub(crate) fn d48_log1pSeries(eps: D48) -> D48 {
+    let w = &D48_LOG1P_WEIGHTS;
+    let mut acc = w[w.len() - 1];
+    let mut k = w.len() - 1;
+    while k > 0 {
+        k -= 1;
+        acc = d48_fma(acc, eps, w[k]);
+    }
+    d48_multiply(acc, eps)
+}
+
+/// +-(1 + e)^n for |n| > 2^31, rounded once: e = |x| - 1 (pown) or x (compound),
+/// exact in D48. |e| >= 10^-5 certainly overflows or fully underflows; below it
+/// z = n*log1p(e)/ln10 has absolute error about 10^-43 for any finite result, so
+/// 10^z keeps about 8 guard digits whatever n is. No exact rule applies (x^n is
+/// exact here only for |x| in {1, 10}, handled before), so a result too close to
+/// a rounding boundary is rounded as is: the documented 1-ulp gap, which here
+/// includes bases a few ulps from 1 in every mode (PownLargeNWorkOrder.md LN-6).
+/// `tiny_rule` (compound only, whose e can be far below 10^-34): |z| < 10^-35
+/// makes 10^z 1 +- tiny, decided by z's sign.
+pub(crate) fn pown_largeN(
+    eps: D48,
+    n: i64,
+    result_sign: bool,
+    tiny_rule: bool,
+    rounding: Round,
+    ctxnull: Option<&Context>,
+) -> D128 {
+    verify!("", n.unsigned_abs() > POWN_LARGE_N && !d48_isZero(eps));
+    // |n*ln(1 + e)| > 2*10^4: the magnitude exceeds 1 iff e and n share a sign (LN-3).
+    if d48_sciExp(eps) >= -5 {
+        return if d48_signFlag(eps) == (n < 0) {
+            finalizeOverflow_ctxnull(result_sign, rounding, ctxnull)
+        } else {
+            finalizeUnderflowFullySwamped(result_sign, rounding, ctxnull)
+        };
+    }
+    let z = d48_divide(
+        d48_multiply(d48_log1pSeries(eps), d48_fromInt32(n)),
+        D48_LN10,
+    );
+    if tiny_rule && (d48_sciExp(z) < TINY_SCI_EXP) {
+        return d48_forceInexact(
+            d48_onePlusTiny(!d48_signFlag(z), rounding, ctxnull),
+            ctxnull,
+        );
+    }
+    // z on an integer is a D48 accident (the true z is irrational): still Inexact.
+    if let Some(t) = exp10Trivial(result_sign, z, rounding, ctxnull) {
+        return d48_forceInexact(t, ctxnull);
+    }
+    let s = exp10Scaled_d48(z);
+    finalizeScaled(result_sign, s.z, s.n, rounding, ctxnull)
 }
 
 // MARK: - D48-base bodies (shared with compound, CompoundD48OnePlusXWorkOrder.md CX-2)

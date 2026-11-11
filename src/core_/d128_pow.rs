@@ -167,7 +167,7 @@ fn powFromD48(
 ) -> D128 {
     let log10_x48 = d48_logMagnitude(d48_fromD128(x, false), true);
     let u = d48_multiply(d48_fromD128(y, d128_signFlag(y)), log10_x48);
-    if let Some(t) = exp10Trivial(u, rounding, ctxnull) {
+    if let Some(t) = exp10Trivial(false, u, rounding, ctxnull) {
         return t;
     }
     let s = exp10Scaled_d48(u);
@@ -183,7 +183,7 @@ fn powFromD48(
             );
         }
     }
-    finalizeScaled(s.z, s.n, rounding, ctxnull)
+    finalizeScaled(false, s.z, s.n, rounding, ctxnull)
 }
 
 const POW10_34: u128 = 10_000_000_000_000_000_000_000_000_000_000_000;

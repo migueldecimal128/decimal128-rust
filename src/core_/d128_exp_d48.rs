@@ -83,12 +83,20 @@ pub(crate) fn exp10Scaled_d48(xd: D48) -> Scaled {
 /// measured maximum on transc_truth.txt is 42 (d48_bounds); x250 slack.
 pub(crate) const E_EXP_D48: U320 = U320::from_dw0(10_000);
 
-/// exp(z)^8 scaled by 10^n, rounded once into decimal128; a non-special exp /
-/// exp10 / pow result is irrational, hence Inexact.
-pub(crate) fn finalizeScaled(e: D48, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D128 {
+/// +-exp(z)^8 scaled by 10^n, rounded once into decimal128; a non-special exp /
+/// exp10 / pow / large-n pown result is irrational, hence Inexact. `sign` is the
+/// result's sign: false except for pown of a negative base to an odd large n
+/// (PownLargeNWorkOrder.md LN-5).
+pub(crate) fn finalizeScaled(
+    sign: bool,
+    e: D48,
+    n: i64,
+    rounding: Round,
+    ctxnull: Option<&Context>,
+) -> D128 {
     let c = d48_u320(e);
     let result = finalize_256_ctxnull(
-        false,
+        sign,
         d48_qExp(e) + n,
         U256::new(c.dw0, c.dw1, c.dw2, 0),
         RESIDUE_EXACT,
@@ -102,19 +110,24 @@ pub(crate) fn ambiguousScaled(s: Scaled, e: U320) -> bool {
     d48_ambiguous(d48_u320(s.z), d48_qExp(s.z) + s.n, e)
 }
 
-/// 10^xd when it needs no kernel: an exact integer power, or certain overflow /
-/// underflow. None otherwise.
-pub(crate) fn exp10Trivial(xd: D48, rounding: Round, ctxnull: Option<&Context>) -> Option<D128> {
+/// +-10^xd when it needs no kernel: an exact integer power, or certain overflow /
+/// underflow. None otherwise. `sign` as for finalizeScaled.
+pub(crate) fn exp10Trivial(
+    sign: bool,
+    xd: D48,
+    rounding: Round,
+    ctxnull: Option<&Context>,
+) -> Option<D128> {
     let l = d48_toLongOrMin(xd);
     if l != i64::MIN {
         if l > 6144 {
-            return Some(finalizeOverflow_ctxnull(false, rounding, ctxnull));
+            return Some(finalizeOverflow_ctxnull(sign, rounding, ctxnull));
         }
         if l < -6176 {
-            return Some(finalizeUnderflowFullySwamped(false, rounding, ctxnull));
+            return Some(finalizeUnderflowFullySwamped(sign, rounding, ctxnull));
         }
         return Some(finalize_128_ctxnull(
-            false,
+            sign,
             l,
             U128(1),
             RESIDUE_EXACT,
@@ -125,16 +138,16 @@ pub(crate) fn exp10Trivial(xd: D48, rounding: Round, ctxnull: Option<&Context>) 
     let n_long = d48_toLongOrMin(d48_roundToIntegralTiesToAway(xd));
     if n_long == i64::MIN {
         return Some(if d48_signFlag(xd) {
-            finalizeUnderflowFullySwamped(false, rounding, ctxnull)
+            finalizeUnderflowFullySwamped(sign, rounding, ctxnull)
         } else {
-            finalizeOverflow_ctxnull(false, rounding, ctxnull)
+            finalizeOverflow_ctxnull(sign, rounding, ctxnull)
         });
     }
     if n_long > 6200 {
-        return Some(finalizeOverflow_ctxnull(false, rounding, ctxnull));
+        return Some(finalizeOverflow_ctxnull(sign, rounding, ctxnull));
     }
     if n_long < -6200 {
-        return Some(finalizeUnderflowFullySwamped(false, rounding, ctxnull));
+        return Some(finalizeUnderflowFullySwamped(sign, rounding, ctxnull));
     }
     None
 }
@@ -158,22 +171,22 @@ pub(crate) fn expImplFNZ_d48(x: D128, rounding: Round, ctxnull: Option<&Context>
             ctxnull,
         );
     }
-    finalizeScaled(s.z, s.n, rounding, ctxnull)
+    finalizeScaled(false, s.z, s.n, rounding, ctxnull)
 }
 
 /// 10^xd for a D48 argument, rounded once (the exp10 entry; also tests).
 pub(crate) fn d128_exp10_from_d48(xd: D48, rounding: Round, ctxnull: Option<&Context>) -> D128 {
-    if let Some(t) = exp10Trivial(xd, rounding, ctxnull) {
+    if let Some(t) = exp10Trivial(false, xd, rounding, ctxnull) {
         return t;
     }
     let s = exp10Scaled_d48(xd);
-    finalizeScaled(s.z, s.n, rounding, ctxnull)
+    finalizeScaled(false, s.z, s.n, rounding, ctxnull)
 }
 
 /// exp10(x) for a finite non-zero x; the tiny rule as for exp, on u = x*ln10.
 pub(crate) fn exp10ImplFNZ_d48(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     let xd = d48_fromD128(x, d128_signFlag(x));
-    if let Some(t) = exp10Trivial(xd, rounding, ctxnull) {
+    if let Some(t) = exp10Trivial(false, xd, rounding, ctxnull) {
         return t;
     }
     let s = exp10Scaled_d48(xd);
@@ -183,5 +196,5 @@ pub(crate) fn exp10ImplFNZ_d48(x: D128, rounding: Round, ctxnull: Option<&Contex
             ctxnull,
         );
     }
-    finalizeScaled(s.z, s.n, rounding, ctxnull)
+    finalizeScaled(false, s.z, s.n, rounding, ctxnull)
 }

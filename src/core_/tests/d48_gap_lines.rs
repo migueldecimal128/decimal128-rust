@@ -85,7 +85,9 @@ fn every_recorded_d48_answer_matches() {
     // Swift / C (D48CWorkOrder.md Phase 4): gap 49 / 350 / 5, pow-cohort
     // 238 / 36 / 16 -- 694 lines in all. The 1,330 compound-1+x lines moved to
     // transccompound.txt (CompoundD48OnePlusXWorkOrder.md CX-6), where they are active.
-    let expected: [(&str, [(&str, usize); 3]); 3] = [
+    // translargen.txt: 21 gap lines, the large-n route's near-1 family
+    // (PownLargeNWorkOrder.md LN-6).
+    let expected: [(&str, [(&str, usize); 3]); 4] = [
         (
             "transcsweep.txt",
             [("gap", 49), ("pow-cohort", 238), ("compound-1+x", 0)],
@@ -97,6 +99,10 @@ fn every_recorded_d48_answer_matches() {
         (
             "transcoracle.txt",
             [("gap", 5), ("pow-cohort", 16), ("compound-1+x", 0)],
+        ),
+        (
+            "translargen.txt",
+            [("gap", 21), ("pow-cohort", 0), ("compound-1+x", 0)],
         ),
     ];
     let mut total = 0;
@@ -120,7 +126,7 @@ fn every_recorded_d48_answer_matches() {
         }
         all_diffs.extend(diffs);
     }
-    assert_eq!(total, 694);
+    assert_eq!(total, 715);
     assert!(
         all_diffs.is_empty(),
         "{} lines where Rust differs from the recorded D48 answer",
