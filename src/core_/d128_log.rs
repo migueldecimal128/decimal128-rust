@@ -85,7 +85,7 @@ fn logImplFNZ(x: D128, isLog10: bool, rounding: Round, ctxnull: Option<&Context>
 }
 
 /// True iff x is exactly an integer power of ten (1·10^n) — the log10 fast path.
-fn isExactPowerOf10(x: D128) -> bool {
+pub(crate) fn isExactPowerOf10(x: D128) -> bool {
     let digit_len = d128_digitLen(x);
     let c = d128_u128(x);
     cmp_int_128x128_pow10(c.dw0(), c.dw1(), digit_len - 1) == 0

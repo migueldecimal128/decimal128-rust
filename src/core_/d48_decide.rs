@@ -5,7 +5,7 @@
 // is -- the documented 1-ulp gap (CrossPlatformArchitecture.md §12).
 
 use super::context::{Context, ctxSignalInexact_ctxnull};
-use super::d48::{D48, d48_qExp, d48_signFlag, d48_u320};
+use super::d48::{D48, D48_DIGITS, d48_isZero, d48_qExp, d48_signFlag, d48_u320};
 use super::d128::D128;
 use super::finalize::{finalize_128_ctxnull, finalize_256_ctxnull};
 use super::round::Round;
@@ -110,25 +110,66 @@ pub(crate) const TINY_SCI_EXP: i64 = -35;
 /// e^u for a tiny u (see TINY_SCI_EXP): 1 + u, decided by u's sign alone.
 /// Rounds 1+ (just above one) or 1- (just below) into decimal128.
 pub(crate) fn d48_onePlusTiny(positive: bool, rounding: Round, ctxnull: Option<&Context>) -> D128 {
-    if positive {
-        return finalize_128_ctxnull(
-            false,
-            -33,
-            fromLoHi_128_64x64(pow10_128_dw0(33), pow10_128_dw1(33)),
-            RESIDUE_LT_HALF,
-            rounding,
-            ctxnull,
-        );
+    d48_nudge_320(false, 0, U320::from_dw0(1), positive, rounding, ctxnull)
+}
+
+/// round(v +- tiny) for an exact value v = +-coeff*10^qExp (coeff != 0, below
+/// 10^77): v moved toward +inf (`up`) or -inf by less than any ulp, rounded once
+/// into decimal128, Inexact (LogP1ExpM1WorkOrder.md §3, the nudge helper;
+/// d48_onePlusTiny is v = 1). v may be a decimal128 point, a midpoint, or any
+/// other value. coeff is first scaled to at least 35 digits, so the final round
+/// always drops a digit; the tiny is then a residue below coeff's last digit:
+/// magnitude up is coeff + (0, 1/2), magnitude down (coeff - 1) + (1/2, 1).
+pub(crate) fn d48_nudge_320(
+    sign: bool,
+    qExp: i64,
+    coeff_in: U320,
+    up: bool,
+    rounding: Round,
+    ctxnull: Option<&Context>,
+) -> D128 {
+    let mut c = coeff_in;
+    let mut q = qExp;
+    let len = digitLen_320(c);
+    if len < 35 {
+        c = mulPow10_320(c, 35 - len);
+        q -= 35 - len;
     }
-    let ten34 = fromLoHi_128_64x64(pow10_128_dw0(34), pow10_128_dw1(34));
-    finalize_128_ctxnull(
-        false,
-        -34,
-        U128(ten34.0 - 1),
-        RESIDUE_GT_HALF,
+    let magnitude_up = up != sign;
+    if !magnitude_up {
+        c = sub_320_320x320(c, U320::from_dw0(1));
+    }
+    verify!("", c.dw4 == 0);
+    let residue = if magnitude_up {
+        RESIDUE_LT_HALF
+    } else {
+        RESIDUE_GT_HALF
+    };
+    finalize_256_ctxnull(
+        sign,
+        q,
+        U256::new(c.dw0, c.dw1, c.dw2, c.dw3),
+        residue,
         rounding,
         ctxnull,
     )
+}
+
+/// d48_ambiguous on a D48 result with e in units of its 48th significant digit:
+/// the coefficient is padded to 48 digits first, so the test does not depend on
+/// how many trailing zeros the D48 operation left.
+pub(crate) fn d48_ambiguous48(r: D48, e: U320) -> bool {
+    if d48_isZero(r) {
+        return false;
+    }
+    let mut c = d48_u320(r);
+    let mut q = d48_qExp(r);
+    let len = digitLen_320(c);
+    if len < D48_DIGITS {
+        c = mulPow10_320(c, D48_DIGITS - len);
+        q -= D48_DIGITS - len;
+    }
+    d48_ambiguous(c, q, e)
 }
 
 /// Round a D48 result once into decimal128.

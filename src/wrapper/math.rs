@@ -8,11 +8,14 @@
 use super::{Decimal128, DecimalContext, Rounding};
 use crate::core_::{
     d128_compound_ctx, d128_compound_rnd, d128_compound_tte, d128_exp_ctx, d128_exp_rnd,
-    d128_exp_tte, d128_exp10_ctx, d128_exp10_rnd, d128_exp10_tte, d128_fma_rnd, d128_ln_ctx,
-    d128_ln_rnd, d128_ln_tte, d128_log10_ctx, d128_log10_rnd, d128_log10_tte, d128_pow_ctx,
-    d128_pow_rnd, d128_pow_tte, d128_pown_ctx, d128_pown_rnd, d128_pown_tte, d128_rootn_ctx,
-    d128_rootn_rnd, d128_rootn_tte, d128_sqrt_ctx, d128_sqrt_rnd, d128_sqrt_tte, d128_square_ctx,
-    d128_square_rnd, d128_square_tte,
+    d128_exp_tte, d128_exp10_ctx, d128_exp10_rnd, d128_exp10_tte, d128_exp10m1_ctx,
+    d128_exp10m1_rnd, d128_exp10m1_tte, d128_expm1_ctx, d128_expm1_rnd, d128_expm1_tte,
+    d128_fma_rnd, d128_ln_ctx, d128_ln_rnd, d128_ln_tte, d128_lnp1_ctx, d128_lnp1_rnd,
+    d128_lnp1_tte, d128_log2p1_ctx, d128_log2p1_rnd, d128_log2p1_tte, d128_log10_ctx,
+    d128_log10_rnd, d128_log10_tte, d128_log10p1_ctx, d128_log10p1_rnd, d128_log10p1_tte,
+    d128_pow_ctx, d128_pow_rnd, d128_pow_tte, d128_pown_ctx, d128_pown_rnd, d128_pown_tte,
+    d128_rootn_ctx, d128_rootn_rnd, d128_rootn_tte, d128_sqrt_ctx, d128_sqrt_rnd, d128_sqrt_tte,
+    d128_square_ctx, d128_square_rnd, d128_square_tte,
 };
 
 impl Decimal128 {
@@ -59,6 +62,51 @@ impl Decimal128 {
     /// accuracy").
     pub fn log10(self) -> Decimal128 {
         Decimal128::from_core(d128_log10_tte(self.core()))
+    }
+
+    /// `ln(1 + self)`, accurate for self near 0 (IEEE 754 `logp1`).
+    ///
+    /// Correctly rounded, except that a result very close to a rounding boundary
+    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
+    /// "Transcendental accuracy").
+    pub fn ln_p1(self) -> Decimal128 {
+        Decimal128::from_core(d128_lnp1_tte(self.core()))
+    }
+
+    /// `log₂(1 + self)` (IEEE 754 `log2p1`).
+    ///
+    /// Correctly rounded, except that a result very close to a rounding boundary
+    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
+    /// "Transcendental accuracy").
+    pub fn log2_p1(self) -> Decimal128 {
+        Decimal128::from_core(d128_log2p1_tte(self.core()))
+    }
+
+    /// `log₁₀(1 + self)` (IEEE 754 `log10p1`).
+    ///
+    /// Correctly rounded, except that a result very close to a rounding boundary
+    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
+    /// "Transcendental accuracy").
+    pub fn log10_p1(self) -> Decimal128 {
+        Decimal128::from_core(d128_log10p1_tte(self.core()))
+    }
+
+    /// `e^self − 1`, accurate for self near 0 (IEEE 754 `expm1`).
+    ///
+    /// Correctly rounded, except that a result very close to a rounding boundary
+    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
+    /// "Transcendental accuracy").
+    pub fn exp_m1(self) -> Decimal128 {
+        Decimal128::from_core(d128_expm1_tte(self.core()))
+    }
+
+    /// `10^self − 1` (IEEE 754 `exp10m1`).
+    ///
+    /// Correctly rounded, except that a result very close to a rounding boundary
+    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
+    /// "Transcendental accuracy").
+    pub fn exp10_m1(self) -> Decimal128 {
+        Decimal128::from_core(d128_exp10m1_tte(self.core()))
     }
 
     /// self raised to the power `exponent` (`pow`).
@@ -153,6 +201,51 @@ impl DecimalContext {
     /// accuracy").
     pub fn log10(&self, x: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_log10_ctx(x.core(), self.core()))
+    }
+
+    /// `ln(1 + x)`, flag-tracked through this context.
+    ///
+    /// Correctly rounded, except that a result very close to a rounding boundary
+    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
+    /// "Transcendental accuracy").
+    pub fn ln_p1(&self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_lnp1_ctx(x.core(), self.core()))
+    }
+
+    /// `log₂(1 + x)`, flag-tracked through this context.
+    ///
+    /// Correctly rounded, except that a result very close to a rounding boundary
+    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
+    /// "Transcendental accuracy").
+    pub fn log2_p1(&self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_log2p1_ctx(x.core(), self.core()))
+    }
+
+    /// `log₁₀(1 + x)`, flag-tracked through this context.
+    ///
+    /// Correctly rounded, except that a result very close to a rounding boundary
+    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
+    /// "Transcendental accuracy").
+    pub fn log10_p1(&self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_log10p1_ctx(x.core(), self.core()))
+    }
+
+    /// `eˣ − 1`, flag-tracked through this context.
+    ///
+    /// Correctly rounded, except that a result very close to a rounding boundary
+    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
+    /// "Transcendental accuracy").
+    pub fn exp_m1(&self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_expm1_ctx(x.core(), self.core()))
+    }
+
+    /// `10ˣ − 1`, flag-tracked through this context.
+    ///
+    /// Correctly rounded, except that a result very close to a rounding boundary
+    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
+    /// "Transcendental accuracy").
+    pub fn exp10_m1(&self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_exp10m1_ctx(x.core(), self.core()))
     }
 
     /// `x` raised to the power `exponent` (`pow`), flag-tracked through this
@@ -258,6 +351,51 @@ impl Rounding {
     /// accuracy").
     pub fn log10(self, x: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_log10_rnd(x.core(), self.to_core()))
+    }
+
+    /// `ln(1 + x)`, rounded in this direction.
+    ///
+    /// Correctly rounded, except that a result very close to a rounding boundary
+    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
+    /// "Transcendental accuracy").
+    pub fn ln_p1(self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_lnp1_rnd(x.core(), self.to_core()))
+    }
+
+    /// `log₂(1 + x)`, rounded in this direction.
+    ///
+    /// Correctly rounded, except that a result very close to a rounding boundary
+    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
+    /// "Transcendental accuracy").
+    pub fn log2_p1(self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_log2p1_rnd(x.core(), self.to_core()))
+    }
+
+    /// `log₁₀(1 + x)`, rounded in this direction.
+    ///
+    /// Correctly rounded, except that a result very close to a rounding boundary
+    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
+    /// "Transcendental accuracy").
+    pub fn log10_p1(self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_log10p1_rnd(x.core(), self.to_core()))
+    }
+
+    /// `eˣ − 1`, rounded in this direction.
+    ///
+    /// Correctly rounded, except that a result very close to a rounding boundary
+    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
+    /// "Transcendental accuracy").
+    pub fn exp_m1(self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_expm1_rnd(x.core(), self.to_core()))
+    }
+
+    /// `10ˣ − 1`, rounded in this direction.
+    ///
+    /// Correctly rounded, except that a result very close to a rounding boundary
+    /// can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md,
+    /// "Transcendental accuracy").
+    pub fn exp10_m1(self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_exp10m1_rnd(x.core(), self.to_core()))
     }
 
     /// `x` raised to the power `exponent` (`pow`), rounded in this direction.

@@ -601,6 +601,26 @@ fn dispatch(case: &Case, ctx: &Context) -> Option<(Val, Val, bool)> {
             let x = decode_operand(&case.operands[0], case.source, ctx);
             Some((Val::Dec(d128_log10_ctx(x, ctx)), exp_dec(), false))
         }
+        "lnp1" => {
+            let x = decode_operand(&case.operands[0], case.source, ctx);
+            Some((Val::Dec(d128_lnp1_ctx(x, ctx)), exp_dec(), false))
+        }
+        "log2p1" => {
+            let x = decode_operand(&case.operands[0], case.source, ctx);
+            Some((Val::Dec(d128_log2p1_ctx(x, ctx)), exp_dec(), false))
+        }
+        "log10p1" => {
+            let x = decode_operand(&case.operands[0], case.source, ctx);
+            Some((Val::Dec(d128_log10p1_ctx(x, ctx)), exp_dec(), false))
+        }
+        "expm1" => {
+            let x = decode_operand(&case.operands[0], case.source, ctx);
+            Some((Val::Dec(d128_expm1_ctx(x, ctx)), exp_dec(), false))
+        }
+        "exp10m1" => {
+            let x = decode_operand(&case.operands[0], case.source, ctx);
+            Some((Val::Dec(d128_exp10m1_ctx(x, ctx)), exp_dec(), false))
+        }
 
         // Round-to-integral, fixed-direction forms (Intel) -> D128, flags checked.
         "round_integral_nearest_even" => {

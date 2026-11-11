@@ -38,6 +38,8 @@ fn operation_for(func: &str) -> Option<&'static str> {
         "bid128_isZero" => "iszero",
         "bid128_log" => "ln",
         "bid128_log10" => "log10",
+        "bid128_log1p" => "lnp1",
+        "bid128_expm1" => "expm1",
         "bid128_maxnum" => "max",
         "bid128_maxnum_mag" => "maxmag",
         "bid128_minnum" => "min",

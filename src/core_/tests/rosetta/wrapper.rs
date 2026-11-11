@@ -225,6 +225,11 @@ fn plan(case: &Case, ctx: &DecimalContext, rnd: Rounding) -> Plan {
         "exp10" => un_rnd(case, pc, |x| ctx.exp10(x), |x| rnd.exp10(x)),
         "ln" => un_rnd(case, pc, |x| ctx.ln(x), |x| rnd.ln(x)),
         "log10" => un_rnd(case, pc, |x| ctx.log10(x), |x| rnd.log10(x)),
+        "lnp1" => un_rnd(case, pc, |x| ctx.ln_p1(x), |x| rnd.ln_p1(x)),
+        "log2p1" => un_rnd(case, pc, |x| ctx.log2_p1(x), |x| rnd.log2_p1(x)),
+        "log10p1" => un_rnd(case, pc, |x| ctx.log10_p1(x), |x| rnd.log10_p1(x)),
+        "expm1" => un_rnd(case, pc, |x| ctx.exp_m1(x), |x| rnd.exp_m1(x)),
+        "exp10m1" => un_rnd(case, pc, |x| ctx.exp10_m1(x), |x| rnd.exp10_m1(x)),
 
         // Native-only power/root/compound corpus — cross-checked `_ctx` vs `_rnd`.
         "pow" => {

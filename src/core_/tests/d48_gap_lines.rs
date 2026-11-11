@@ -32,6 +32,11 @@ fn evaluate(op: &str, rnd: Round, args: &[&str]) -> D128 {
         "d128_exp10_ctx" => d128_exp10_rnd(x, rnd),
         "d128_ln_ctx" => d128_ln_rnd(x, rnd),
         "d128_log10_ctx" => d128_log10_rnd(x, rnd),
+        "d128_lnp1_ctx" => d128_lnp1_rnd(x, rnd),
+        "d128_log2p1_ctx" => d128_log2p1_rnd(x, rnd),
+        "d128_log10p1_ctx" => d128_log10p1_rnd(x, rnd),
+        "d128_expm1_ctx" => d128_expm1_rnd(x, rnd),
+        "d128_exp10m1_ctx" => d128_exp10m1_rnd(x, rnd),
         "d128_pow_ctx" => d128_pow_rnd(x, d128_parse(args[1]).expect("y"), rnd),
         "d128_pown_ctx" => d128_pown_rnd(x, int(args[1]), rnd),
         "d128_rootn_ctx" => d128_rootn_rnd(x, int(args[1]), rnd),
@@ -88,8 +93,9 @@ fn every_recorded_d48_answer_matches() {
     // (CompoundD48OnePlusXWorkOrder.md CX-6), where they are active.
     // transcendental_large_n.txt: 21 gap lines, the large-n route's near-1 family
     // (PownLargeNWorkOrder.md LN-6). transcendental_rootn_sweep.txt: 54 gap lines, the
-    // general-n rootn route's near-1 family (RootnGeneralNWorkOrder.md). 753 in all.
-    let expected: [(&str, [(&str, usize); 3]); 5] = [
+    // general-n rootn route's near-1 family (RootnGeneralNWorkOrder.md). transcendental_expm1.txt:
+    // 3 gap lines, expm1's third-order residual (LogP1ExpM1WorkOrder.md §3). 756 in all.
+    let expected: [(&str, [(&str, usize); 3]); 6] = [
         (
             "transcendental_sweep.txt",
             [("gap", 49), ("pow-cohort", 238), ("compound-1+x", 0)],
@@ -109,6 +115,10 @@ fn every_recorded_d48_answer_matches() {
         (
             "transcendental_rootn_sweep.txt",
             [("gap", 54), ("pow-cohort", 0), ("compound-1+x", 0)],
+        ),
+        (
+            "transcendental_expm1.txt",
+            [("gap", 3), ("pow-cohort", 0), ("compound-1+x", 0)],
         ),
     ];
     let mut total = 0;
@@ -132,7 +142,7 @@ fn every_recorded_d48_answer_matches() {
         }
         all_diffs.extend(diffs);
     }
-    assert_eq!(total, 753);
+    assert_eq!(total, 756);
     assert!(
         all_diffs.is_empty(),
         "{} lines where Rust differs from the recorded D48 answer",
