@@ -25,16 +25,35 @@ pub(super) const CORPUS_FILES: &[&str] = &[
     "Decimal-Underflow.fptest",
 ];
 
-/// Map an fptest operator symbol to the canonical op token. `None` for an
-/// out-of-scope operator (none currently — fptest carries only `+ - * /`).
+/// Conscious INCLUDE: fptest operator symbol -> dispatch op token. Mirrors
+/// RosettaFptestMaps.include. Every operator on a decimal128 line is in exactly
+/// one of INCLUDE / EXCLUDE (`fptest_operator_coverage`).
+pub(super) const INCLUDE: &[(&str, &str)] = &[
+    ("+", "add"),
+    ("-", "subtract"),
+    ("*", "multiply"),
+    ("/", "divide"),
+];
+
+/// Conscious EXCLUDE: operator symbol -> reason. Empty: every operator fptest
+/// carries is in scope (mirrors RosettaFptestMaps.exclude).
+pub(super) const EXCLUDE: &[(&str, &str)] = &[];
+
 fn operation_for(symbol: &str) -> Option<&'static str> {
-    match symbol {
-        "+" => Some("add"),
-        "-" => Some("subtract"),
-        "*" => Some("multiply"),
-        "/" => Some("divide"),
-        _ => None,
+    INCLUDE.iter().find(|(k, _)| *k == symbol).map(|(_, v)| *v)
+}
+
+/// Every distinct operator symbol on a decimal128 (`d128…`) line of the file.
+pub(super) fn corpus_tokens(input: &str) -> std::collections::BTreeSet<String> {
+    let mut out = std::collections::BTreeSet::new();
+    for line in input.lines() {
+        if let Some(head) = line.split_whitespace().next()
+            && let Some(op) = head.strip_prefix("d128")
+        {
+            out.insert(op.to_string());
+        }
     }
+    out
 }
 
 fn rounding_for(round: &str) -> Round {

@@ -5,8 +5,9 @@
 // tininess-`u`-strip) and the Intel expectation-normalize (NaN-payload /
 // number-cohort). Operand/expected decode is per-source (dectest: `#`DPD /
 // ctx-parse; fptest: Q/S / parseOrNaN; Intel: `[hex]` BID / parse; native: all
-// forms). The dectest-only excludes (plus/shift/canonical/class) are reported as
-// `unimplemented`, not failures.
+// forms). Which operators run is decided by each source's INCLUDE / EXCLUDE
+// tables (Rosetta.md §9, `coverage.rs`); an included op that reaches dispatch
+// with no arm, or a line whose operand count doesn't fit the op, is a failure.
 
 use crate::core_::tests::codec_hex::{bid128ParseIntelHex, dpd128ParseDecTestHex};
 use crate::core_::*;
@@ -726,8 +727,18 @@ fn dispatch(case: &Case, ctx: &Context) -> Option<(Val, Val, bool)> {
             ))
         }
         "ieeeclass" => {
+            // Intel spells the class as its 0..9 code; dectest as a name.
             let x = decode_operand(&case.operands[0], case.source, ctx);
-            Some((Val::Int(d128_ieeeClass(x)), int_expected(case), false))
+            let cls = d128_ieeeClass(x);
+            if matches!(case.source, Source::Dectest) {
+                Some((
+                    Val::Str(dectest_class_name(cls).to_string()),
+                    Val::Str(case.result.clone()),
+                    false,
+                ))
+            } else {
+                Some((Val::Int(cls), int_expected(case), false))
+            }
         }
         "to_int64_rnint" => int_conv(case, ctx, d128_toInt64TiesToEven_ctxnull),
         "to_int64_rninta" => int_conv(case, ctx, d128_toInt64TiesToAway_ctxnull),
@@ -879,8 +890,211 @@ fn dispatch(case: &Case, ctx: &Context) -> Option<(Val, Val, bool)> {
             }
         }
 
+        // Intel-only conversions (RosettaCoveragePartitionWorkOrder.md Phase 1).
+        "from_int64" => {
+            let n = case.operands[0].parse::<i64>().unwrap_or(0);
+            Some((Val::Dec(d128_fromInt64(n)), exp_dec(), false))
+        }
+        "from_uint64" => {
+            let n = case.operands[0].parse::<u64>().unwrap_or(0);
+            Some((Val::Dec(d128_fromUInt64(n)), exp_dec(), false))
+        }
+        // Rounding parse: rounds to 34 digits in the case's mode, raises flags.
+        // A rejected string yields NaN (+ invalid).
+        "parse_ctx" => {
+            let parsed = d128_parse_ctx(&case.operands[0], ctx);
+            Some((Val::Dec(parsed.unwrap_or(D128_QNAN0)), exp_dec(), false))
+        }
+        // Quiet round-to-integral in the case's rounding direction.
+        "round_integral_mode" => {
+            let x = decode_operand(&case.operands[0], case.source, ctx);
+            let r = match case.rounding {
+                Round::ROUND_TOWARD_NEGATIVE => d128_roundToIntegralTowardNegative_ctx(x, ctx),
+                Round::ROUND_TOWARD_POSITIVE => d128_roundToIntegralTowardPositive_ctx(x, ctx),
+                Round::ROUND_TOWARD_ZERO => d128_roundToIntegralTowardZero_ctx(x, ctx),
+                Round::ROUND_TIES_TO_AWAY => d128_roundToIntegralTiesToAway_ctx(x, ctx),
+                _ => d128_roundToIntegralTiesToEven_ctx(x, ctx),
+            };
+            Some((Val::Dec(r), exp_dec(), false))
+        }
+        // Convert to Int64, signaling inexact, in the case's rounding direction.
+        "to_int64_xmode" => {
+            let f: fn(D128, Option<&Context>) -> i64 = match case.rounding {
+                Round::ROUND_TOWARD_NEGATIVE => d128_toInt64TowardNegativeSignalInexact_ctxnull,
+                Round::ROUND_TOWARD_POSITIVE => d128_toInt64TowardPositiveSignalInexact_ctxnull,
+                Round::ROUND_TOWARD_ZERO => d128_toInt64TowardZeroSignalInexact_ctxnull,
+                Round::ROUND_TIES_TO_AWAY => d128_toInt64TiesToAwaySignalInexact_ctxnull,
+                _ => d128_toInt64TiesToEvenSignalInexact_ctxnull,
+            };
+            int_conv(case, ctx, f)
+        }
+
         _ => None,
     }
+}
+
+/// dectest's class names, indexed by the IEEE class code (Intel's bid128_class
+/// numbering: 0 sNaN ... 9 +Infinity).
+fn dectest_class_name(cls: i64) -> &'static str {
+    match cls {
+        0 => "sNaN",
+        1 => "NaN",
+        2 => "-Infinity",
+        3 => "-Normal",
+        4 => "-Subnormal",
+        5 => "-Zero",
+        6 => "+Zero",
+        7 => "+Subnormal",
+        8 => "+Normal",
+        9 => "+Infinity",
+        _ => "?class",
+    }
+}
+
+/// Operand count every case of a dispatch token must carry (Rosetta.md §9,
+/// R-7), or `None` for a token with no dispatch arm. An explicit table so it
+/// ports verbatim.
+pub(super) fn arity(op: &str) -> Option<usize> {
+    match op {
+        "fma" => Some(3),
+        "add"
+        | "subtract"
+        | "multiply"
+        | "divide"
+        | "copysign"
+        | "compare"
+        | "comparesig"
+        | "comparetotal"
+        | "comparetotmag"
+        | "quantize"
+        | "divideint"
+        | "remainder"
+        | "remaindernear"
+        | "scaleb"
+        | "samequantum"
+        | "max"
+        | "min"
+        | "maxmag"
+        | "minmag"
+        | "minimum"
+        | "maximum"
+        | "minimummag"
+        | "maximummag"
+        | "isequal"
+        | "isnotequal"
+        | "isgreater"
+        | "isgreaterequal"
+        | "isgreaterunordered"
+        | "isless"
+        | "islessequal"
+        | "islessunordered"
+        | "isnotgreater"
+        | "isnotless"
+        | "isordered"
+        | "isunordered"
+        | "sig_greater"
+        | "sig_greater_equal"
+        | "sig_greater_unordered"
+        | "sig_less"
+        | "sig_less_equal"
+        | "sig_less_unordered"
+        | "sig_not_greater"
+        | "sig_not_less"
+        | "totalorder"
+        | "totalordermag"
+        | "pow"
+        | "pown"
+        | "rootn"
+        | "compound" => Some(2),
+        "abs"
+        | "copyabs"
+        | "minus"
+        | "copynegate"
+        | "copy"
+        | "reduce"
+        | "apply"
+        | "sqrt"
+        | "square"
+        | "exp"
+        | "exp10"
+        | "ln"
+        | "log10"
+        | "lnp1"
+        | "log2p1"
+        | "log10p1"
+        | "expm1"
+        | "exp10m1"
+        | "tosci"
+        | "toeng"
+        | "toexp"
+        | "toraw"
+        | "logb"
+        | "nextplus"
+        | "nextminus"
+        | "tointegralx"
+        | "round_integral_nearest_even"
+        | "round_integral_nearest_away"
+        | "round_integral_zero"
+        | "round_integral_positive"
+        | "round_integral_negative"
+        | "isfinite"
+        | "isinf"
+        | "isnan"
+        | "isqnan"
+        | "isnormal"
+        | "issignaling"
+        | "issigned"
+        | "issubnormal"
+        | "iszero"
+        | "quantexp"
+        | "ieeeclass"
+        | "to_int64_rnint"
+        | "to_int64_rninta"
+        | "to_int64_ceil"
+        | "to_int64_floor"
+        | "to_int64_int"
+        | "to_int64_xrnint"
+        | "to_int64_xrninta"
+        | "to_int64_xceil"
+        | "to_int64_xfloor"
+        | "to_int64_xint"
+        | "to_uint64_rnint"
+        | "to_uint64_rninta"
+        | "to_uint64_ceil"
+        | "to_uint64_floor"
+        | "to_uint64_int"
+        | "to_uint64_xrnint"
+        | "to_uint64_xrninta"
+        | "to_uint64_xceil"
+        | "to_uint64_xfloor"
+        | "to_uint64_xint"
+        | "fitsint64"
+        | "fitsuint64"
+        | "from_bid64"
+        | "from_dpd64"
+        | "parse"
+        | "from_int64"
+        | "from_uint64"
+        | "parse_ctx"
+        | "round_integral_mode"
+        | "to_int64_xmode" => Some(1),
+        _ => None,
+    }
+}
+
+/// R-7 operand-count rule. Too few operands is always an error. Intel's own
+/// runner (readtest.c) splits a line by token count and passes each function
+/// only the operands it takes, so an Intel line may carry extra operands the op
+/// ignores (18 nextup/nextdown lines do). Every other source must match.
+fn operand_count_ok(case: &Case) -> bool {
+    let Some(arity) = arity(&case.operation) else {
+        return false;
+    };
+    let n = case.operands.len();
+    if matches!(case.source, Source::Intel) {
+        return n >= arity;
+    }
+    n == arity
 }
 
 // MARK: - Run loop
@@ -889,7 +1103,6 @@ pub(super) struct Outcome {
     pub passed: u64,
     pub failed: u64,
     pub skipped: u64,
-    pub unimplemented: u64,
     pub failures: Vec<String>,
 }
 
@@ -947,7 +1160,6 @@ pub(super) fn run_all() -> Outcome {
         passed: 0,
         failed: 0,
         skipped: 0,
-        unimplemented: 0,
         failures: Vec::new(),
     };
 
@@ -1005,7 +1217,7 @@ fn run_case(case: &Case, out: &mut Outcome) {
     // fptest has no skip-list.
     let skipped = match case.source {
         Source::Dectest => SKIP_LINES.contains(&case.text.trim()),
-        Source::Intel => intel::SKIP_LINES.contains(&case.text.trim()),
+        Source::Intel => intel::skips(&case.text),
         Source::Fptest | Source::Native => false,
     };
     if skipped {
@@ -1013,18 +1225,35 @@ fn run_case(case: &Case, out: &mut Outcome) {
         return;
     }
 
+    // R-7: a line whose operand count doesn't fit its op is a failure naming
+    // it, never a crash or a silent drop. Skip-list it (with a reason) to
+    // accept it.
+    if !operand_count_ok(case) {
+        out.failed += 1;
+        if out.failures.len() < FAILURE_CAP {
+            out.failures.push(format!(
+                "[{}] {}\n  operand count {} does not fit op '{}' (arity {:?})",
+                source_tag(case.source),
+                case.text,
+                case.operands.len(),
+                case.operation,
+                arity(&case.operation)
+            ));
+        }
+        return;
+    }
+
     let ctx = Context::with_rounding(case.rounding);
     let Some((observed, expected, value_only)) = dispatch(case, &ctx) else {
-        // A native line is written for this library, so a line the dispatcher
-        // can't run is a failure, not a gap (D48RustWorkOrder.md R-10).
-        if matches!(case.source, Source::Native) {
-            out.failed += 1;
-            if out.failures.len() < FAILURE_CAP {
-                out.failures
-                    .push(format!("[native] {}\n  no dispatch for this op", case.text));
-            }
-        } else {
-            out.unimplemented += 1;
+        // An included op with no dispatch arm is a failure, not a gap (R-7).
+        out.failed += 1;
+        if out.failures.len() < FAILURE_CAP {
+            out.failures.push(format!(
+                "[{}] {}\n  no dispatch arm for '{}'",
+                source_tag(case.source),
+                case.text,
+                case.operation
+            ));
         }
         return;
     };

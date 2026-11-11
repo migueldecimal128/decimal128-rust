@@ -88,7 +88,7 @@ fn evaluate(case: &Case, out: &mut Outcome) {
     // The shared skip lists (obsolete pre-2019 vectors the library supersedes).
     let skiplisted = match case.source {
         Source::Dectest => dispatch::SKIP_LINES.contains(&case.text.trim()),
-        Source::Intel => intel::SKIP_LINES.contains(&case.text.trim()),
+        Source::Intel => intel::skips(&case.text),
         _ => false,
     };
     if skiplisted {
@@ -357,6 +357,15 @@ fn plan(case: &Case, ctx: &DecimalContext, rnd: Rounding) -> Plan {
             let Some(x) = decode(op_at(case, 0), pc) else {
                 return Plan::Skip;
             };
+            if matches!(case.source, Source::Dectest) {
+                // dectest spells the class as a name ("+Normal", "sNaN", ...).
+                let got = dectest_class_name(x.classify() as i64);
+                return if got == case.result {
+                    Plan::Pass
+                } else {
+                    Plan::Fail(format!("class: got {got} want {}", case.result))
+                };
+            }
             Plan::Int(x.classify() as i64, false)
         }
         "quantexp" => {
@@ -467,6 +476,31 @@ fn plan(case: &Case, ctx: &DecimalContext, rnd: Rounding) -> Plan {
         "toeng" => un(case, pc, true, DecimalStyle::Engineering, |x| x),
         "toexp" => un(case, pc, true, DecimalStyle::Exponential, |x| x),
         "toraw" => un(case, pc, true, DecimalStyle::CoefficientExponent, |x| x),
+
+        // Intel-only conversions (RosettaCoveragePartitionWorkOrder.md Phase 1).
+        // Integer operands are raw decimal strings, not the generic decode.
+        "from_int64" => match op_at(case, 0).parse::<i64>() {
+            Ok(n) => Plan::Dec(Decimal128::from(n), DecimalStyle::Automatic, false),
+            Err(_) => Plan::Skip,
+        },
+        "from_uint64" => match op_at(case, 0).parse::<u64>() {
+            Ok(n) => Plan::Dec(Decimal128::from(n), DecimalStyle::Automatic, false),
+            Err(_) => Plan::Skip,
+        },
+        // Rounding parse: the context's direction, flags into the context.
+        "parse_ctx" => Plan::Dec(
+            ctx.parse_or_nan(op_at(case, 0)),
+            DecimalStyle::Automatic,
+            true,
+        ),
+        // Quiet round-to-integral in the case's direction. The public quiet form
+        // lives on Rounding and is flag-free, so only the value is checked.
+        "round_integral_mode" => un(case, pc, false, DecimalStyle::Automatic, |x| {
+            rnd.round_to_integral(x)
+        }),
+        // Convert to Int64, signaling inexact, in the case's direction (the
+        // context already carries it).
+        "to_int64_xmode" => int_op(case, pc, |x| ctx.to_int64_signaling_inexact(x)),
 
         _ => Plan::Skip,
     }
@@ -1075,5 +1109,21 @@ fn source_tag(source: Source) -> &'static str {
         Source::Fptest => "fptest",
         Source::Intel => "intel",
         Source::Native => "native",
+    }
+}
+
+/// dectest's class names, indexed by the IEEE class code.
+fn dectest_class_name(code: i64) -> &'static str {
+    match code {
+        0 => "sNaN",
+        1 => "NaN",
+        2 => "-Infinity",
+        3 => "-Normal",
+        4 => "-Subnormal",
+        5 => "-Zero",
+        6 => "+Zero",
+        7 => "+Subnormal",
+        8 => "+Normal",
+        _ => "+Infinity",
     }
 }

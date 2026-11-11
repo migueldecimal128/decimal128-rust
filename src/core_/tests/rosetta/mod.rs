@@ -6,6 +6,7 @@
 // fptest}. Intel / native corpora and their harness land in later waves.
 
 mod case;
+mod coverage;
 mod dectest;
 mod dispatch;
 mod fptest;
@@ -19,8 +20,8 @@ fn rosetta() {
     let out = dispatch::run_all();
     let attempted = out.passed + out.failed;
     println!(
-        "rosetta (dectest+fptest+intel+native): {} passed, {} failed, {} skipped, {} unimplemented (of {} attempted)",
-        out.passed, out.failed, out.skipped, out.unimplemented, attempted
+        "rosetta (dectest+fptest+intel+native): {} passed, {} failed, {} skipped (of {} attempted)",
+        out.passed, out.failed, out.skipped, attempted
     );
     if out.failed != 0 {
         let shown = out.failures.join("\n----\n");
@@ -33,8 +34,10 @@ fn rosetta() {
     // Guard against a silent no-op (wrong corpus path, empty parse). The
     // implemented op surface currently clears 87978 vectors (incl. the full
     // directed to_uint64 family and, since the D48 switch, the four D48 native
-    // files); a regression that drops coverage trips the gate.
-    assert!(out.passed >= 87978, "too few vectors ran: {}", out.passed);
+    // files); a regression that drops coverage trips the gate. 152,256 since
+    // RosettaCoveragePartitionWorkOrder.md Phase 2 (Intel C99-named ops,
+    // from_string, dectest class/canonical).
+    assert!(out.passed >= 152_256, "too few vectors ran: {}", out.passed);
 }
 
 /// The public-API conformance gate (WrapperLayer.md §7): the dectest + fptest +
@@ -58,6 +61,7 @@ fn wrapper_rosetta() {
     // Public-API Rosetta coverage floor; the directed to_uint64 family (driven
     // through `ctx.to_uint64[_signaling_inexact]`) lifts this to 53,947, and the
     // native toexp/toraw format lines to 54,334, and the D48 switch's four
-    // native files to 83,131.
-    assert!(out.passed >= 83_131, "too few vectors ran: {}", out.passed);
+    // native files to 83,131, and RosettaCoveragePartitionWorkOrder.md Phase 2
+    // to 147,409.
+    assert!(out.passed >= 147_409, "too few vectors ran: {}", out.passed);
 }
