@@ -95,8 +95,10 @@ fn every_recorded_d48_answer_matches() {
     // transcendental_large_n.txt: 21 gap lines, the large-n route's near-1 family
     // (PownLargeNWorkOrder.md LN-6). transcendental_rootn_sweep.txt: 54 gap lines, the
     // general-n rootn route's near-1 family (RootnGeneralNWorkOrder.md). transcendental_expm1.txt:
-    // 3 gap lines, expm1's third-order residual (LogP1ExpM1WorkOrder.md §3). 482 in all.
-    let expected: [(&str, [(&str, usize); 3]); 6] = [
+    // 3 gap lines, expm1's third-order residual (LogP1ExpM1WorkOrder.md §3).
+    // transcendental_pow.txt: 16 gap lines, pow's huge-integer-y near-1 family
+    // (PowHugeIntegerExponentWorkOrder.md Phase 0). 498 in all.
+    let expected: [(&str, [(&str, usize); 3]); 7] = [
         (
             "transcendental_sweep.txt",
             [("gap", 49), ("pow-cohort", 0), ("compound-1+x", 0)],
@@ -121,6 +123,10 @@ fn every_recorded_d48_answer_matches() {
             "transcendental_expm1.txt",
             [("gap", 3), ("pow-cohort", 0), ("compound-1+x", 0)],
         ),
+        (
+            "transcendental_pow.txt",
+            [("gap", 16), ("pow-cohort", 0), ("compound-1+x", 0)],
+        ),
     ];
     let mut total = 0;
     let mut all_diffs = Vec::new();
@@ -143,7 +149,7 @@ fn every_recorded_d48_answer_matches() {
         }
         all_diffs.extend(diffs);
     }
-    assert_eq!(total, 482);
+    assert_eq!(total, 498);
     assert!(
         all_diffs.is_empty(),
         "{} lines where Rust differs from the recorded D48 answer",

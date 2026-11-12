@@ -815,11 +815,17 @@ fn dispatch(case: &Case, ctx: &Context) -> Option<(Val, Val, bool)> {
             Some((Val::Dec(d128_square_ctx(x, ctx)), exp_dec(), false))
         }
 
-        // Native-only: pow/pown/rootn/compound (the sole corpus exercising them).
+        // pow: native and Intel (bid128_pow, PowHugeIntegerExponentWorkOrder.md HY-8),
+        // so Intel's first-NaN-wins expectation is rewritten as for any binary op.
+        // pown/rootn/compound: native-only (the sole corpus exercising them).
         "pow" => {
             let x = decode_operand(&case.operands[0], case.source, ctx);
             let y = decode_operand(&case.operands[1], case.source, ctx);
-            Some((Val::Dec(d128_pow_ctx(x, y, ctx)), exp_dec(), false))
+            Some((
+                Val::Dec(d128_pow_ctx(x, y, ctx)),
+                dec_binary_expected(case, x, y),
+                false,
+            ))
         }
         "pown" => {
             let x = decode_operand(&case.operands[0], case.source, ctx);

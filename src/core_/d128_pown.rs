@@ -429,7 +429,7 @@ fn pownFNZ_negative_d48(x: D128, m: u64, rounding: Round, ctxnull: Option<&Conte
 // MARK: - exact builders
 
 /// ±1 carrying quantum exponent `qExp` (in [-33, 0]); coefficient is 10^(-qExp).
-fn d128_oneWithQExp(sign: bool, qExp: i64) -> D128 {
+pub(crate) fn d128_oneWithQExp(sign: bool, qExp: i64) -> D128 {
     let p = -qExp;
     let coeff = fromLoHi_128_64x64(pow10_128_dw0(p), pow10_128_dw1(p));
     decimalFNZ_128(sign, qExp, coeff)
