@@ -39,6 +39,7 @@ pub(super) const INCLUDE: &[(&str, &str)] = &[
     ("bid128_exp10", "exp10"),
     ("bid128_expm1", "expm1"),
     ("bid128_fma", "fma"),
+    ("bid128_fmod", "remainder"),
     ("bid128_from_int32", "from_int64"),
     ("bid128_from_int64", "from_int64"),
     ("bid128_from_string", "parse_ctx"),
@@ -190,10 +191,6 @@ pub(super) const EXCLUDE: &[(&str, &str)] = &[
     (
         "bid128_fdim",
         "C99 <math.h> helper with no IEEE 754 counterpart in the core",
-    ),
-    (
-        "bid128_fmod",
-        "C fmod is exact for any quotient; d128_remainderTrunc (GDAS remainder) raises division-impossible when the quotient exceeds 34 digits (10 of 90 vectors differ)",
     ),
     (
         "bid128_frexp",

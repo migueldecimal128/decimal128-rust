@@ -508,7 +508,7 @@ fn dispatch(case: &Case, ctx: &Context) -> Option<(Val, Val, bool)> {
             let y = decode_operand(&case.operands[1], case.source, ctx);
             Some((
                 Val::Dec(d128_divideInteger_ctx(x, y, ctx)),
-                exp_dec(),
+                dec_binary_expected(case, x, y),
                 false,
             ))
         }
@@ -517,7 +517,7 @@ fn dispatch(case: &Case, ctx: &Context) -> Option<(Val, Val, bool)> {
             let y = decode_operand(&case.operands[1], case.source, ctx);
             Some((
                 Val::Dec(d128_remainderTrunc_ctx(x, y, ctx)),
-                exp_dec(),
+                dec_binary_expected(case, x, y),
                 false,
             ))
         }
@@ -526,7 +526,7 @@ fn dispatch(case: &Case, ctx: &Context) -> Option<(Val, Val, bool)> {
             let y = decode_operand(&case.operands[1], case.source, ctx);
             Some((
                 Val::Dec(d128_remainderNear_ctx(x, y, ctx)),
-                exp_dec(),
+                dec_binary_expected(case, x, y),
                 false,
             ))
         }
