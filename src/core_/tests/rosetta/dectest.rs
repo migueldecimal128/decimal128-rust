@@ -183,12 +183,21 @@ fn parse_case(line: &str, rounding: Round) -> Option<Case> {
 
 // MARK: - Text helpers (port of the relevant DectestCase tokenizers)
 
-/// Strip a trailing `--` comment, leftmost `--` wins.
+/// Strip a trailing `--` comment: the leftmost `--` outside a single- or
+/// double-quoted operand (dqbas504 toSci '--1', dqbas555 toSci '1E--1';
+/// RosettaHarnessAlignmentWorkOrder.md Phase 4). A doubled quote toggles twice.
 fn strip_comment(line: &str) -> &str {
-    match line.find("--") {
-        Some(i) => &line[..i],
-        None => line,
+    let b = line.as_bytes();
+    let mut quote: Option<u8> = None;
+    for i in 0..b.len() {
+        match quote {
+            None if b[i] == b'\'' || b[i] == b'"' => quote = Some(b[i]),
+            None if b[i] == b'-' && i + 1 < b.len() && b[i + 1] == b'-' => return &line[..i],
+            Some(q) if b[i] == q => quote = None,
+            _ => {}
+        }
     }
+    line
 }
 
 /// Split `s` on whitespace into at most `limit` tokens; the final token retains
