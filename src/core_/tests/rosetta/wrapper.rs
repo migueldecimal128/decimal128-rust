@@ -16,7 +16,8 @@
 // exactly. fptest trap-enabled lines are un-wrapped by the core runner's trap
 // un-wrap by reference (WrapperSkipParityWorkOrder.md WS-1/WS-2), and every other
 // line the core runner checks is checked here too, so the only skips are the
-// shared dectest/Intel skip lists (counted by reason, never failed).
+// shared dectest/Intel skips (resources/rosetta/<source>.skip; counted by
+// reason tag, never failed).
 
 use crate::{Decimal128, DecimalComparison, DecimalContext, DecimalFlags, DecimalStyle, Rounding};
 
@@ -44,68 +45,11 @@ const FAILURE_CAP: usize = 25;
 
 // MARK: - Run
 
-pub(super) fn run_all_wrapper() -> Outcome {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("resources/rosetta");
-    let mut out = Outcome::default();
-
-    let dectest_dir = root.join("dectest");
-    for file in dispatch::CORPUS_FILES {
-        let text = read(&dectest_dir.join(file));
-        for case in dectest::parse(&text) {
-            evaluate(&case, &mut out);
-        }
-    }
-    let fptest_dir = root.join("fptest");
-    for file in fptest::CORPUS_FILES {
-        let text = read(&fptest_dir.join(file));
-        for case in fptest::parse(&text) {
-            evaluate(&case, &mut out);
-        }
-    }
-    let intel_path = root.join("intel").join(intel::CORPUS_FILE);
-    let text = read(&intel_path);
-    for case in intel::parse(&text) {
-        evaluate(&case, &mut out);
-    }
-    // Native corpus — the sole vectors exercising pow/pown/rootn/compound (no
-    // dectest/Intel op for them), so these drive the newly-surfaced wrapper
-    // math methods through both the `_ctx` and `_rnd` surfaces. The files are
-    // native.index minus this port's `wrapper` exclusions (native_corpus.rs).
-    // Per-file counts, so a gate can compare each file's cases with its active
-    // lines (D48RustWorkOrder.md R-10).
-    for path in super::native_corpus::files(&root, "wrapper") {
-        let text = read(&path);
-        let name = super::native_corpus::file_name(&path);
-        let cases = native::parse(&text, &name);
-        let (passed, failed, skipped) = (out.passed, out.failed, out.skipped);
-        for case in &cases {
-            evaluate(case, &mut out);
-        }
-        println!(
-            "    native wrapper {name}: {} cases, {} passed, {} failed, {} skipped",
-            cases.len(),
-            out.passed - passed,
-            out.failed - failed,
-            out.skipped - skipped
-        );
-    }
-    out
-}
-
-fn read(path: &std::path::Path) -> String {
-    std::fs::read_to_string(path)
-        .unwrap_or_else(|e| panic!("cannot read corpus file {}: {e}", path.display()))
-}
-
-fn evaluate(case: &Case, out: &mut Outcome) {
-    // The shared skip lists (obsolete pre-2019 vectors the library supersedes).
-    let skiplisted = match case.source {
-        Source::Dectest => dispatch::SKIP_LINES.contains(&case.text.trim()),
-        Source::Intel => intel::skips(&case.text),
-        _ => false,
-    };
-    if skiplisted {
-        out.skip(format!("{}-skiplist", source_tag(case.source)));
+pub(super) fn evaluate(case: &Case, out: &mut Outcome) {
+    // The shared per-line skips (resources/rosetta/<source>.skip), the same ones
+    // the core runner applies, counted by reason tag.
+    if let Some(tag) = super::shared::skip_tag(case) {
+        out.skip(tag);
         return;
     }
 

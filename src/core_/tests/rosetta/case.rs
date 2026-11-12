@@ -21,6 +21,9 @@ pub(super) enum Source {
 pub(super) struct Case {
     pub source: Source,
     pub text: String, // source line, for diagnostics / dectest skip-list key
+    /// The corpus operator token (dectest lower-cased; native: the canonical op
+    /// name), the key runner.exclude names.
+    pub token: String,
     pub operation: String,
     pub operands: Vec<String>,
     pub result: String,

@@ -131,6 +131,7 @@ fn parse_line(trimmed: &str) -> Result<Case, &'static str> {
     Ok(Case {
         source: Source::Native,
         text: trimmed.to_string(),
+        token: tokens[0].to_string(),
         operation: operation.to_string(),
         operands,
         result,

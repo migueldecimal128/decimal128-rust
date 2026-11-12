@@ -9,6 +9,7 @@
 // else is a parse-time vector filter, matching DectestRosetta.toRosettaCase.
 
 use super::case::{Case, Source};
+use super::shared;
 use crate::core_::Round;
 
 #[derive(Clone, Copy)]
@@ -26,89 +27,10 @@ impl Env {
     }
 }
 
-/// Conscious INCLUDE: dectest operation (lower-cased) -> dispatch op token.
-/// Mirrors RosettaDectestMaps.include. Every operation in the corpus is in
-/// exactly one of INCLUDE / EXCLUDE (`dectest_operator_coverage`).
-pub(super) const INCLUDE: &[(&str, &str)] = &[
-    ("abs", "abs"),
-    ("add", "add"),
-    ("apply", "apply"),
-    // dqCanonical decodes non-canonical DPD encodings; dispatched as copy.
-    ("canonical", "copy"),
-    // Compares d128_ieeeClass by its dectest name.
-    ("class", "ieeeclass"),
-    ("compare", "compare"),
-    ("comparesig", "comparesig"),
-    ("comparetotal", "comparetotal"),
-    ("comparetotmag", "comparetotmag"),
-    ("copy", "copy"),
-    ("copyabs", "copyabs"),
-    ("copynegate", "copynegate"),
-    ("copysign", "copysign"),
-    ("divide", "divide"),
-    ("divideint", "divideint"),
-    ("exp", "exp"),
-    ("fma", "fma"),
-    ("ln", "ln"),
-    ("log10", "log10"),
-    ("logb", "logb"),
-    ("max", "max"),
-    ("maxmag", "maxmag"),
-    ("min", "min"),
-    ("minmag", "minmag"),
-    ("minus", "minus"),
-    ("multiply", "multiply"),
-    ("nextminus", "nextminus"),
-    ("nextplus", "nextplus"),
-    ("quantize", "quantize"),
-    ("reduce", "reduce"),
-    ("remainder", "remainder"),
-    ("remaindernear", "remaindernear"),
-    ("samequantum", "samequantum"),
-    ("scaleb", "scaleb"),
-    ("subtract", "subtract"),
-    ("toeng", "toeng"),
-    ("tointegralx", "tointegralx"),
-    ("tosci", "tosci"),
-];
-
-/// Conscious EXCLUDE: dectest operation -> reason. Mirrors
-/// RosettaDectestMaps.exclude.
-pub(super) const EXCLUDE: &[(&str, &str)] = &[
-    (
-        "plus",
-        "plus (unary 0+x) — not an IEEE 754-2019 operation (Cowlishaw GDAS only); see dq-coverage decision log",
-    ),
-    (
-        "shift",
-        "shift (coefficient digit shift) — not an IEEE 754-2019 operation (Cowlishaw GDAS only); see dq-coverage decision log",
-    ),
-];
-
-fn operation_for(op: &str) -> Option<&'static str> {
-    INCLUDE.iter().find(|(k, _)| *k == op).map(|(_, v)| *v)
-}
-
-/// Every distinct operation token (lower-cased) on a test line of the file,
-/// before any precision / rounding / skip filter.
-pub(super) fn corpus_tokens(input: &str) -> std::collections::BTreeSet<String> {
-    let mut out = std::collections::BTreeSet::new();
-    for line in input.lines() {
-        let raw = strip_comment(line).trim();
-        if !raw.contains("->") {
-            continue;
-        }
-        if let Some(op) = raw.split_whitespace().nth(1) {
-            out.insert(op.to_lowercase());
-        }
-    }
-    out
-}
-
 /// Map a dectest rounding-mode name to a library `Round`. `None` marks the
 /// modes this library does not implement (`up`, `05up`, `half_down`); cases
 /// under such a directive are dropped.
-fn rounding_from_name(name: &str) -> Option<Round> {
+pub(super) fn rounding_from_name(name: &str) -> Option<Round> {
     match name {
         "half_even" => Some(Round::ROUND_TIES_TO_EVEN),
         "half_up" => Some(Round::ROUND_TIES_TO_AWAY),
@@ -188,8 +110,12 @@ pub(super) fn parse(input: &str) -> Vec<Case> {
         let Some(rounding) = env.rounding else {
             continue;
         };
-        if env.precision != 34 {
-            continue; // multi-precision (ln/exp/log10) block: vector-filtered
+        // dectest.map's `precision` scope rule: other precisions (the
+        // multi-precision ln/exp/log10 blocks) are vector-filtered.
+        if Some(env.precision)
+            != shared::scope("dectest", "precision").and_then(|p| p.parse::<i64>().ok())
+        {
+            continue;
         }
         if !raw.contains("->") {
             continue;
@@ -232,7 +158,8 @@ fn parse_case(line: &str, rounding: Round) -> Option<Case> {
     if lhs_tokens.len() < 3 {
         return None;
     }
-    let operation = operation_for(&lhs_tokens[1].to_lowercase())?.to_string();
+    let token = lhs_tokens[1].to_lowercase();
+    let operation = shared::op_for("dectest", &token)?.to_string();
     let operands = extract_operands(&lhs_tokens[2], 3);
     if operands.is_empty() {
         return None;
@@ -244,6 +171,7 @@ fn parse_case(line: &str, rounding: Round) -> Option<Case> {
     Some(Case {
         source: Source::Dectest,
         text: line.to_string(),
+        token,
         operation,
         operands,
         result,

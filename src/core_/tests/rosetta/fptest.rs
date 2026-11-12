@@ -10,51 +10,8 @@
 // the canonical flag string.
 
 use super::case::{Case, Source, flag_letters_canonical};
+use super::shared;
 use crate::core_::Round;
-
-/// The fptest corpus files shipped under tests/resources/fptest.
-pub(super) const CORPUS_FILES: &[&str] = &[
-    "Decimal-Basic-Types-Inputs.fptest",
-    "Decimal-Basic-Types-Intermediate.fptest",
-    "Decimal-Clamping.fptest",
-    "Decimal-Mul-Trailing-Zeros.fptest",
-    "Decimal-Overflow-correctedByMTH.fptest",
-    "Decimal-Rounding.fptest",
-    "Decimal-Trailing-And-Leading-Zeros-Input.fptest",
-    "Decimal-Trailing-And-Leading-Zeros-Result.fptest",
-    "Decimal-Underflow.fptest",
-];
-
-/// Conscious INCLUDE: fptest operator symbol -> dispatch op token. Mirrors
-/// RosettaFptestMaps.include. Every operator on a decimal128 line is in exactly
-/// one of INCLUDE / EXCLUDE (`fptest_operator_coverage`).
-pub(super) const INCLUDE: &[(&str, &str)] = &[
-    ("+", "add"),
-    ("-", "subtract"),
-    ("*", "multiply"),
-    ("/", "divide"),
-];
-
-/// Conscious EXCLUDE: operator symbol -> reason. Empty: every operator fptest
-/// carries is in scope (mirrors RosettaFptestMaps.exclude).
-pub(super) const EXCLUDE: &[(&str, &str)] = &[];
-
-fn operation_for(symbol: &str) -> Option<&'static str> {
-    INCLUDE.iter().find(|(k, _)| *k == symbol).map(|(_, v)| *v)
-}
-
-/// Every distinct operator symbol on a decimal128 (`d128…`) line of the file.
-pub(super) fn corpus_tokens(input: &str) -> std::collections::BTreeSet<String> {
-    let mut out = std::collections::BTreeSet::new();
-    for line in input.lines() {
-        if let Some(head) = line.split_whitespace().next()
-            && let Some(op) = head.strip_prefix("d128")
-        {
-            out.insert(op.to_string());
-        }
-    }
-    out
-}
 
 fn rounding_for(round: &str) -> Round {
     match round {
@@ -88,19 +45,9 @@ fn parse_line(line: &str) -> Option<Case> {
     if tokens.is_empty() {
         return None;
     }
-    let head = tokens[0];
-    let is_d128 = head.starts_with("d128");
-    let is_d64 = head.starts_with("d64");
-    if !is_d128 && !is_d64 {
-        return None;
-    }
-    // Coarse width pre-filter: only decimal128 survives.
-    if !is_d128 {
-        return None;
-    }
-    let prefix_len = 4; // "d128"
-    let symbol = &head[prefix_len..];
-    let operation = operation_for(symbol)?;
+    // Coarse width pre-filter: only lines of fptest.map's `format` (d128).
+    let symbol = tokens[0].strip_prefix(shared::scope("fptest", "format")?)?;
+    let operation = shared::op_for("fptest", symbol)?;
     let round = tokens[1];
 
     let mut i = 2;
@@ -126,6 +73,7 @@ fn parse_line(line: &str) -> Option<Case> {
     Some(Case {
         source: Source::Fptest,
         text: line.to_string(),
+        token: symbol.to_string(),
         operation: operation.to_string(),
         operands,
         result,
