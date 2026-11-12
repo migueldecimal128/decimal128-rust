@@ -22,6 +22,8 @@ fn operation_for(name: &str) -> Option<&'static str> {
         "d128_subtract_ctx" => "subtract",
         "d128_multiply_ctx" => "multiply",
         "d128_divide_ctx" => "divide",
+        "d128_remainderTrunc_ctx" => "remainder",
+        "d128_remainderNear_ctx" => "remaindernear",
         "d128_fma_ctx" => "fma",
         "d128_sqrt_ctx" => "sqrt",
         "d128_compare_ctx" => "compare",

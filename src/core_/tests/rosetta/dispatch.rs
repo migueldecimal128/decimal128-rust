@@ -1523,6 +1523,8 @@ pub(super) const SKIP_LINES: &[&str] = &[
     "dqmxg196 maxmag -Inf    sNaN92  ->  NaN92 Invalid_operation",
     "dqmxg197 maxmag  0      sNaN91  ->  NaN91 Invalid_operation",
     "dqmxg198 maxmag  Inf   -sNaN90  -> -NaN90 Invalid_operation",
+    // remainder/remaindernear: IEEE 754-2019 §5.3.1 exact; GDAS signals
+    // Division_impossible (RemainderExactWorkOrder.md RX-1/RX-2).
     "dqrem1051 remainder  1e+277  1e-311 ->  NaN Division_impossible",
     "dqrem1052 remainder  1e+277 -1e-311 ->  NaN Division_impossible",
     "dqrem1053 remainder -1e+277  1e-311 ->  NaN Division_impossible",

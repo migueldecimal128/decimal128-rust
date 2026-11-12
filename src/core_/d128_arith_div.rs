@@ -260,8 +260,7 @@ pub(crate) fn d128_remainderTrunc_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
 pub(crate) fn d128_remainderTrunc_ctxnull(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
     if bothFinite(x, y) {
         if d128_isNotZER(x) && d128_isNotZER(y) {
-            let (r, _) = remTruncFnzFnz(x, y, ctxnull);
-            return r;
+            return remainderTruncFnzFnz(x, y);
         }
         if d128_isZER(x) && d128_isNotZER(y) {
             return d128_zero(d128_signFlag(x), d128_qExp(x).min(d128_qExp(y)));
@@ -294,7 +293,7 @@ pub(crate) fn d128_remainderNear_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
 pub(crate) fn d128_remainderNear_ctxnull(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
     if bothFinite(x, y) {
         if d128_isNotZER(x) && d128_isNotZER(y) {
-            return remainderNearFnzFnz(x, y, ctxnull);
+            return remainderNearFnzFnz(x, y);
         }
         if d128_isZER(x) && d128_isNotZER(y) {
             return d128_zero(d128_signFlag(x), d128_qExp(x).min(d128_qExp(y)));
@@ -316,79 +315,141 @@ pub(crate) fn d128_remainderNear_ctxnull(x: D128, y: D128, ctxnull: Option<&Cont
     x
 }
 
-/// Computes `r = x - trunc(x/y)*y` and reports whether the (positive)
-/// truncated quotient was odd.
-fn remTruncFnzFnz(x: D128, y: D128, ctxnull: Option<&Context>) -> (D128, bool) {
-    // Scratch context: towardZero rounding, flags discarded (intermediate
-    // inexact/overflow must not propagate to the caller).
-    let trunc_ctx = Context::with_rounding(Round::ROUND_TOWARD_ZERO);
+// RemainderExactWorkOrder.md §2. Both remainders are exact for every finite
+// non-zero x and y, however large the quotient x/y (IEEE 754-2019 §5.3.1).
+// Everything happens on coefficients at the common exponent
+// e = min(qExp(x), qExp(y)):
+//
+//   X = |x|'s coefficient at e,  h = |y|'s coefficient at e,  r2 = X mod 2h
+//
+// r2 gives both the truncated remainder (r2 or r2 - h) and the parity of the
+// truncated quotient (odd iff r2 >= h), which remainderNear needs for ties.
+// When qExp(x) > qExp(y), X = cx * 10^k is never formed: r2 = cx * (10^k mod 2h)
+// mod 2h. No quotient is ever formed, and the result's coefficient is below h
+// (or below cx when qExp(x) < qExp(y)), so it always fits 34 digits at e.
+// Signs are applied last: the result takes the sign of x, or its negation
+// when remainderNear rounds the quotient away from zero.
 
-    // Step 1: truncated quotient at decimal128 precision.
-    let n1 = d128_divide_ctx(x, y, &trunc_ctx);
-
-    // Overflow detection: a saturated quotient yields a wrong remainder.
-    if trunc_ctx.isOverflow() {
-        let nan =
-            ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::DIV_INT_OVERFLOWS_COEFFICIENT);
-        return (nan, false);
-    }
-    verify!("", d128_isFIN(n1));
-
-    // Step 2: round n to integral toward zero (n1 may be fractional).
-    let n = if d128_qExp(n1) < 0 {
-        d128_roundToIntegralTowardZeroSignalInexact_ctxnull(n1, Some(&trunc_ctx))
-    } else {
-        n1
-    };
-    verify!("", d128_qExp(n) >= 0);
-
-    // Step 3: parity of the unsigned truncated quotient before negation.
-    let trunc_is_odd = if d128_isZER(n) || d128_qExp(n) != 0 {
-        false
-    } else {
-        (n.ubdLo64 & 1) != 0
-    };
-
-    // Step 4: r = x - n*y, via a single-rounding fma(-n, y, x).
-    let neg_n = d128_negate(n);
-    let r1 = d128_fma_tte(neg_n, y, x);
-
-    // Step 5: zero-result coercion (sign of x, qExp = min(qExp(x), qExp(y))).
-    if d128_isZER(r1) {
-        return (
-            d128_zero(d128_signFlag(x), d128_qExp(x).min(d128_qExp(y))),
-            trunc_is_odd,
-        );
-    }
-    (r1, trunc_is_odd)
+/// Whether qExp(x) < qExp(y) and the digit lengths alone show |y| > 2|x|:
+/// both quotients are 0 and both remainders are x itself.
+fn remQuotientIsZero(x: D128, y: D128) -> bool {
+    let d = d128_qExp(y) - d128_qExp(x);
+    (d > 0) && (d128_digitLen(y) + d > d128_digitLen(x) + 1)
 }
 
-/// Computes `x - round(x/y, tiesToEven) * y`. `|result| <= |y|/2`.
-fn remainderNearFnzFnz(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
-    let (r1, trunc_is_odd) = remTruncFnzFnz(x, y, ctxnull);
-
-    if !d128_isFIN(r1) {
-        return r1;
+/// h: |y|'s coefficient at e = min(qExp(x), qExp(y)). Below 10^35 once
+/// `remQuotientIsZero` has been ruled out.
+fn remDivisorAtMinExp(x: D128, y: D128) -> U128 {
+    let d = d128_qExp(y) - d128_qExp(x);
+    if d <= 0 {
+        return d128_u128(y);
     }
-    if d128_isZER(r1) {
-        return r1;
-    }
+    verify!("", d <= 34);
+    mulPow10_128_128(y.ubdLo64, d128_hi49(y), d)
+}
 
-    // r2 = r1 ± y, so |r2| = |y| - |r1|. Scratch toward-zero context isolates
-    // flags (Context carries only rounding + flags, so a fresh toward-zero
-    // context matches Swift's withRoundingAndNewFlags).
-    let trunc_ctx = Context::with_rounding(Round::ROUND_TOWARD_ZERO);
-    let r2 = if d128_signFlag(r1) {
-        d128_add_ctx(r1, y, &trunc_ctx)
+/// a mod m.
+fn remMod(a: U128, m: U128) -> U128 {
+    let qr = u256DivRem_128(U256::new(a.dw0(), a.dw1(), 0, 0), m);
+    fromLoHi_128_64x64(qr.remDw0, qr.remDw1)
+}
+
+/// (a * b) mod m. The caller guarantees a * b / m < 2^128 (the
+/// `u256DivRem_128` contract): here always a < 2^128 and b < m, or a, b < m.
+fn remMulMod(a: U128, b: U128, m: U128) -> U128 {
+    let p = mul_256_128x128(a.dw0(), a.dw1(), b.dw0(), b.dw1());
+    let qr = u256DivRem_128(p, m);
+    fromLoHi_128_64x64(qr.remDw0, qr.remDw1)
+}
+
+/// 10^k mod m, k in 1..=12287, m >= 2. k <= 38 reads the table; larger k
+/// runs left-to-right over 5-bit windows of k: acc <- acc^32 * 10^w mod m.
+/// Each squaring has acc < m, and each window multiply has 10^w < 2^103, so
+/// every quotient stays below 2^128.
+fn remPow10Mod(k: i64, m: U128) -> U128 {
+    if k <= 38 {
+        return remMod(pow10U128(k), m);
+    }
+    let mut shift = 0;
+    while (k >> shift) > 31 {
+        shift += 5;
+    }
+    let mut acc = remMod(pow10U128(k >> shift), m);
+    while shift > 0 {
+        shift -= 5;
+        let mut i = 0;
+        while i < 5 {
+            acc = remMulMod(acc, acc, m);
+            i += 1;
+        }
+        let w = (k >> shift) & 31;
+        if w != 0 {
+            acc = remMulMod(pow10U128(w), acc, m);
+        }
+    }
+    acc
+}
+
+/// r2 = X mod 2h, X = |x|'s coefficient at e = min(qExp(x), qExp(y)).
+fn remCoeffMod2H(x: D128, y: D128, h: U128) -> U128 {
+    let m = shl_128_128(h.dw0(), h.dw1(), 1);
+    let k = d128_qExp(x) - d128_qExp(y);
+    if k <= 0 {
+        return remMod(d128_u128(x), m);
+    }
+    remMulMod(d128_u128(x), remPow10Mod(k, m), m)
+}
+
+/// The finite result sign * r * 10^e; a zero r gives a zero of that sign.
+fn remResult(sign: bool, e: i64, r: U128) -> D128 {
+    if isZero_bool_128(r.dw0(), r.dw1()) {
+        return d128_zero(sign, e);
+    }
+    decimalFNZ_128(sign, e, r)
+}
+
+/// x - trunc(x/y) * y, exact.
+fn remainderTruncFnzFnz(x: D128, y: D128) -> D128 {
+    if remQuotientIsZero(x, y) {
+        return x;
+    }
+    let h = remDivisorAtMinExp(x, y);
+    let r2 = remCoeffMod2H(x, y, h);
+    let e = d128_qExp(x).min(d128_qExp(y));
+    if cmp_int_128x128(r2.dw0(), r2.dw1(), h.dw0(), h.dw1()) >= 0 {
+        return remResult(
+            d128_signFlag(x),
+            e,
+            sub_128_128x128(r2.dw0(), r2.dw1(), h.dw0(), h.dw1()),
+        );
+    }
+    remResult(d128_signFlag(x), e, r2)
+}
+
+/// x - n * y, n = x/y rounded to the nearest integer, ties to even; exact.
+fn remainderNearFnzFnz(x: D128, y: D128) -> D128 {
+    if remQuotientIsZero(x, y) {
+        return x;
+    }
+    let h = remDivisorAtMinExp(x, y);
+    let r2 = remCoeffMod2H(x, y, h);
+    let e = d128_qExp(x).min(d128_qExp(y));
+    let trunc_is_odd = cmp_int_128x128(r2.dw0(), r2.dw1(), h.dw0(), h.dw1()) >= 0;
+    let r = if trunc_is_odd {
+        sub_128_128x128(r2.dw0(), r2.dw1(), h.dw0(), h.dw1())
     } else {
-        d128_subtract_ctx(r1, y, &trunc_ctx)
+        r2
     };
-
-    // Pick the smaller magnitude; on a tie pick the even-quotient alternative
-    // (r2's quotient parity is opposite trunc_is_odd, so prefer r2 iff odd).
-    let cmp = cmpMagFnzFnz(r1, r2);
-    if cmp > 0 || (cmp == 0 && trunc_is_odd) {
-        return r2;
+    // Round the quotient away from zero when r > h/2, or r == h/2 and the
+    // truncated quotient is odd: the remainder becomes -(h - r), 0 < h - r < h.
+    let two_r = shl_128_128(r.dw0(), r.dw1(), 1);
+    let cmp = cmp_int_128x128(two_r.dw0(), two_r.dw1(), h.dw0(), h.dw1());
+    if (cmp > 0) || ((cmp == 0) && trunc_is_odd) {
+        return decimalFNZ_128(
+            !d128_signFlag(x),
+            e,
+            sub_128_128x128(h.dw0(), h.dw1(), r.dw0(), r.dw1()),
+        );
     }
-    r1
+    remResult(d128_signFlag(x), e, r)
 }
