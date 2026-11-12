@@ -13,9 +13,10 @@
 // Intel expected values go through the core runner's Intel expectation-normalize
 // (NaN payload, min/max Number cohort) by reference before the compare
 // (WrapperIntelNormalizeWorkOrder.md WN-1/WN-2), so every Intel line is checked
-// exactly. Intentional skips (counted by reason, never failed): the shared
-// dectest/Intel skip lists, the fptest trap-wrap, and a few DPD-hex NaN compare
-// results.
+// exactly. fptest trap-enabled lines are un-wrapped by the core runner's trap
+// un-wrap by reference (WrapperSkipParityWorkOrder.md WS-1/WS-2), and every other
+// line the core runner checks is checked here too, so the only skips are the
+// shared dectest/Intel skip lists (counted by reason, never failed).
 
 use crate::{Decimal128, DecimalComparison, DecimalContext, DecimalFlags, DecimalStyle, Rounding};
 
@@ -884,15 +885,9 @@ fn compare_fptest(
     out: &mut Outcome,
 ) {
     let exp = strip_quotes(&case.result);
-    if exp == "#" {
-        out.skip("fptest-dontcare");
-        return;
-    }
-    if !case.traps.is_empty() {
-        out.skip("fptest-trap-enabled");
-        return;
-    }
-    let value_ok = if exp.starts_with('Q') {
+    let value_ok = if exp == "#" {
+        true // `#` = any value; flags still checked
+    } else if exp.starts_with('Q') {
         actual.is_nan() && !actual.is_signaling_nan()
     } else if exp.starts_with('S') {
         actual.is_signaling_nan()
@@ -903,6 +898,29 @@ fn compare_fptest(
     } else {
         fptest_to_coef_exp(exp) == actual.string(DecimalStyle::CoefficientExponent)
     };
+    // Trap-enabled overflow/underflow line: the expected value is the 1985 trap
+    // handler's (exponent offset by ±9216). Un-wrap it with the core runner's
+    // un-wrap, assert the value, and skip the flag check (trapped flags follow
+    // 1985 conventions) — exactly as the core runner does.
+    if !value_ok && exp != "#" && !case.traps.is_empty() {
+        if let Some(want) = Decimal128::parse(&fptest_to_coef_exp(exp)) {
+            let overflowed = ctx.raised_flags().contains(DecimalFlags::OVERFLOW);
+            if let Some(unwrapped) =
+                dispatch::trap_unwrap_public(case, actual.to_bid128(), want.to_bid128(), overflowed)
+            {
+                let repr = actual.string(DecimalStyle::CoefficientExponent);
+                finish(
+                    case,
+                    unwrapped == actual.to_bid128(),
+                    false,
+                    ctx,
+                    &repr,
+                    out,
+                );
+                return;
+            }
+        }
+    }
     finish(
         case,
         value_ok,
@@ -948,12 +966,21 @@ fn compare_cmp(
     } else if exp.to_uppercase().contains("NAN") || exp.starts_with('Q') {
         DecimalComparison::Unordered
     } else if let Some(rest) = exp.strip_prefix('#') {
-        match hex_to_u128(rest) {
-            Some(p) if Decimal128::from_dpd128(p).is_nan() => DecimalComparison::Unordered,
-            _ => {
-                out.skip(format!("cmp-result:{exp}"));
-                return;
-            }
+        // dqCanonical spells the result as a DPD bit pattern (-1, 0, 1, or a NaN):
+        // decode and classify by NaN / zero / sign, as the core does.
+        let Some(p) = hex_to_u128(rest) else {
+            out.skip(format!("cmp-result:{exp}"));
+            return;
+        };
+        let d = Decimal128::from_dpd128(p);
+        if d.is_nan() {
+            DecimalComparison::Unordered
+        } else if d.is_zero() {
+            DecimalComparison::Equal
+        } else if d.is_sign_negative() {
+            DecimalComparison::Ascending
+        } else {
+            DecimalComparison::Descending
         }
     } else {
         out.skip(format!("cmp-result:{exp}"));
@@ -995,13 +1022,16 @@ fn compare_uint(
 ) {
     let exp = strip_quotes(&case.result);
     // Expected reaches 2^64-1 and Intel's 2^63 invalid sentinel; parse as u64.
-    let Ok(want) = exp.parse::<u64>() else {
+    // Our core returns 0 on invalid while Intel returns 2^63 (written signed,
+    // -9223372036854775808, which isn't a u64); the sentinel is
+    // implementation-defined, so once `i` is expected the value is don't-care.
+    let invalid = case.expected_flags.contains('i');
+    let want = exp.parse::<u64>().ok();
+    if want.is_none() && !invalid {
         out.skip(format!("uint-result:{exp}"));
         return;
-    };
-    // Our core returns 0 on invalid while Intel returns 2^63; the sentinel is
-    // implementation-defined, so once `i` is expected the value is don't-care.
-    let value_ok = case.expected_flags.contains('i') || actual == want;
+    }
+    let value_ok = invalid || Some(actual) == want;
     finish(case, value_ok, check_flags, ctx, &actual.to_string(), out);
 }
 
@@ -1063,8 +1093,13 @@ fn finish(
 fn flags_match(case: &Case, ctx: &DecimalContext) -> bool {
     let mut expected = flags_from_letters(&case.expected_flags);
     let mut got = ctx.raised_flags();
-    // fptest accommodates a tininess (underflow) divergence: strip `u` both sides.
+    // fptest accommodates a tininess (underflow) divergence: strip `u` both
+    // sides — but, as the core runner does, a `u` we raise that fptest doesn't
+    // expect is a mismatch.
     if case.source == Source::Fptest {
+        if got.contains(DecimalFlags::UNDERFLOW) && !expected.contains(DecimalFlags::UNDERFLOW) {
+            return false;
+        }
         expected = expected.subtracting(DecimalFlags::UNDERFLOW);
         got = got.subtracting(DecimalFlags::UNDERFLOW);
     }

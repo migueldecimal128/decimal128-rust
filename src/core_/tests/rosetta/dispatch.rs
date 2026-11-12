@@ -1382,7 +1382,7 @@ fn reconcile_fptest(
     if case.result != "#" && !d128_bitwiseEQ(obs, exp) {
         // Trap-enabled overflow/underflow vector: un-wrap the 1985 trapped result
         // (scaleB by ∓bias) to recover our default value, assert it, skip flags.
-        if let Some(delta) = trap_wrap_delta(case, obs, ctx) {
+        if let Some(delta) = trap_wrap_delta(case, obs, ctx.isOverflow()) {
             let unwrapped =
                 d128_scaleB_ctxnull(exp, delta, Some(&Context::with_rounding(case.rounding)));
             if d128_bitwiseEQ(unwrapped, obs) {
@@ -1429,9 +1429,27 @@ fn reconcile_fptest(
     (true, String::new())
 }
 
+/// The fptest trap un-wrap for the public-API (wrapper) runner
+/// (WrapperSkipParityWorkOrder.md WS-2): the same delta and `scaleB` as the core
+/// path above, with values crossing as public BID128 patterns. Returns the
+/// un-wrapped expected value, or `None` if the line is not a trapped
+/// overflow/underflow (then the value compares as written). On `Some` the caller
+/// asserts the value only — trapped flags follow 1985 conventions.
+pub(super) fn trap_unwrap_public(
+    case: &Case,
+    observed: u128,
+    expected: u128,
+    overflowed: bool,
+) -> Option<u128> {
+    let delta = trap_wrap_delta(case, d128_from_bid128(U128(observed)), overflowed)?;
+    let exp = d128_from_bid128(U128(expected));
+    let unwrapped = d128_scaleB_ctxnull(exp, delta, Some(&Context::with_rounding(case.rounding)));
+    Some(d128_to_bid128(unwrapped).0)
+}
+
 /// The scaleB exponent delta to un-wrap a trap-enabled fptest vector, or None.
-fn trap_wrap_delta(case: &Case, observed: D128, ctx: &Context) -> Option<i64> {
-    if case.traps.contains('o') && case.expected_flags.contains('o') && ctx.isOverflow() {
+fn trap_wrap_delta(case: &Case, observed: D128, overflowed: bool) -> Option<i64> {
+    if case.traps.contains('o') && case.expected_flags.contains('o') && overflowed {
         return Some(TRAP_WRAP_BIAS);
     }
     if case.traps.contains('u')
