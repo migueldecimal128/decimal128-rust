@@ -11,6 +11,7 @@
 
 use crate::core_::tests::codec_hex::{bid128ParseIntelHex, dpd128ParseDecTestHex};
 use crate::core_::*;
+use crate::primitive::U128;
 
 use super::case::{Case, Source};
 use super::{dectest, fptest, intel, native};
@@ -123,7 +124,7 @@ fn decode_expected_dec(s: &str, source: Source) -> D128 {
 // (flags unchanged). Gated on the expected actually equalling Intel's pick, so
 // non-divergent cases pass through.
 
-fn intel_nan_binary(op1: D128, op2: D128, expected: D128) -> D128 {
+pub(super) fn intel_nan_binary(op1: D128, op2: D128, expected: D128) -> D128 {
     if !(d128_isNAN(expected) && d128_isNAN(op1) && d128_isNAN(op2)) {
         return expected;
     }
@@ -140,7 +141,7 @@ fn intel_nan_binary(op1: D128, op2: D128, expected: D128) -> D128 {
     d128_quieted(op1)
 }
 
-fn intel_nan_ternary(op1: D128, op2: D128, op3: D128, expected: D128) -> D128 {
+pub(super) fn intel_nan_ternary(op1: D128, op2: D128, op3: D128, expected: D128) -> D128 {
     if !d128_isNAN(expected) {
         return expected;
     }
@@ -175,7 +176,7 @@ fn intel_nan_ternary(op1: D128, op2: D128, op3: D128, expected: D128) -> D128 {
     d128_quieted(op3)
 }
 
-fn intel_number(op1: D128, op2: D128, expected: D128, is_max: bool) -> D128 {
+pub(super) fn intel_number(op1: D128, op2: D128, expected: D128, is_max: bool) -> D128 {
     let x_nan = d128_isNAN(op1);
     let y_nan = d128_isNAN(op2);
     if x_nan != y_nan && d128_isNAN(expected) {
@@ -205,6 +206,35 @@ fn intel_number(op1: D128, op2: D128, expected: D128, is_max: bool) -> D128 {
         return if keep_first { op1 } else { op2 };
     }
     expected
+}
+
+/// The same Intel rewrites for the public-API (wrapper) runner
+/// (WrapperIntelNormalizeWorkOrder.md WN-2). Values cross the boundary through
+/// the public BID interchange encoding; only the *expected* value changes.
+/// Chosen by arity and op exactly as the core dispatch does: binary → NaN
+/// payload (then `intel_number` for the min/max Number forms), ternary (fma) →
+/// ternary NaN payload.
+pub(super) fn intel_public_expected(op: &str, operands: &[u128], expected: u128) -> u128 {
+    let exp = d128_from_bid128(U128(expected));
+    let r = match operands {
+        [x, y] => {
+            let (x, y) = (d128_from_bid128(U128(*x)), d128_from_bid128(U128(*y)));
+            let r = intel_nan_binary(x, y, exp);
+            match op {
+                "max" | "maxmag" => intel_number(x, y, r, true),
+                "min" | "minmag" => intel_number(x, y, r, false),
+                _ => r,
+            }
+        }
+        [x, y, z] => intel_nan_ternary(
+            d128_from_bid128(U128(*x)),
+            d128_from_bid128(U128(*y)),
+            d128_from_bid128(U128(*z)),
+            exp,
+        ),
+        _ => exp,
+    };
+    d128_to_bid128(r).0
 }
 
 /// Expected for a binary `.dec` op, with the Intel NaN-payload rewrite.

@@ -50,6 +50,9 @@ fn wrapper_rosetta() {
         "wrapper rosetta (public API): {} passed, {} failed, {} skipped (of {} attempted)",
         out.passed, out.failed, out.skipped, attempted
     );
+    for (reason, n) in &out.skip_reasons {
+        println!("    skip {n}x  {reason}");
+    }
     if out.failed != 0 {
         let shown = out.failures.join("\n----\n");
         panic!(

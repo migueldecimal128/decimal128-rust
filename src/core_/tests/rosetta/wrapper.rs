@@ -10,9 +10,12 @@
 //   - result    -> compared by rendered string / canonical BID pattern / Int /
 //                  DecimalComparison; flags via DecimalFlags.
 //
-// Intentional skips (counted, never failed): the shared dectest/Intel skip lists,
-// Intel-only NaN-payload + min/max cohort conventions (reconciled only at the
-// D128 level), the fptest trap-wrap, and a few DPD-hex NaN compare results.
+// Intel expected values go through the core runner's Intel expectation-normalize
+// (NaN payload, min/max Number cohort) by reference before the compare
+// (WrapperIntelNormalizeWorkOrder.md WN-1/WN-2), so every Intel line is checked
+// exactly. Intentional skips (counted by reason, never failed): the shared
+// dectest/Intel skip lists, the fptest trap-wrap, and a few DPD-hex NaN compare
+// results.
 
 use crate::{Decimal128, DecimalComparison, DecimalContext, DecimalFlags, DecimalStyle, Rounding};
 
@@ -25,6 +28,15 @@ pub(super) struct Outcome {
     pub failed: u64,
     pub skipped: u64,
     pub failures: Vec<String>,
+    /// Skip count per reason, printed after the totals (as Swift's runner does).
+    pub skip_reasons: std::collections::BTreeMap<String, u64>,
+}
+
+impl Outcome {
+    fn skip(&mut self, reason: impl Into<String>) {
+        self.skipped += 1;
+        *self.skip_reasons.entry(reason.into()).or_insert(0) += 1;
+    }
 }
 
 const FAILURE_CAP: usize = 25;
@@ -92,7 +104,7 @@ fn evaluate(case: &Case, out: &mut Outcome) {
         _ => false,
     };
     if skiplisted {
-        out.skipped += 1;
+        out.skip(format!("{}-skiplist", source_tag(case.source)));
         return;
     }
 
@@ -109,7 +121,7 @@ fn evaluate(case: &Case, out: &mut Outcome) {
     match plan(case, &ctx, rnd) {
         // A native line is written for this library, so a line the wrapper
         // can't run is a failure, not a skip (D48RustWorkOrder.md R-10).
-        Plan::Skip if matches!(case.source, Source::Native) => {
+        Plan::Skip(_) if matches!(case.source, Source::Native) => {
             out.failed += 1;
             if out.failures.len() < FAILURE_CAP {
                 out.failures.push(format!(
@@ -118,7 +130,7 @@ fn evaluate(case: &Case, out: &mut Outcome) {
                 ));
             }
         }
-        Plan::Skip => out.skipped += 1,
+        Plan::Skip(reason) => out.skip(reason),
         Plan::Dec(actual, style, check_flags) => {
             compare_dec(case, actual, style, &ctx, check_flags, out)
         }
@@ -155,7 +167,7 @@ enum Plan {
     // Intel's 2^63 invalid sentinel, so the payload is a raw u64 (compared
     // against an expected parsed as u64), value don't-care when `i` is signaled.
     Uint(u64, bool),
-    Skip,
+    Skip(String),
     // A hard failure with a ready-made message (e.g. a wrapper predicate method
     // disagreeing with the three-way reduction it must equal).
     Fail(String),
@@ -214,7 +226,7 @@ fn plan(case: &Case, ctx: &DecimalContext, rnd: Rounding) -> Plan {
                 decode(op_at(case, 1), pc),
                 decode(op_at(case, 2), pc),
             ) else {
-                return Plan::Skip;
+                return Plan::Skip("operand-form".into());
             };
             Plan::DecRnd(ctx.fma(a, b, c), rnd.fma(a, b, c), true)
         }
@@ -235,7 +247,7 @@ fn plan(case: &Case, ctx: &DecimalContext, rnd: Rounding) -> Plan {
         "pow" => {
             let (Some(x), Some(y)) = (decode(op_at(case, 0), pc), decode(op_at(case, 1), pc))
             else {
-                return Plan::Skip;
+                return Plan::Skip("operand-form".into());
             };
             Plan::DecRnd(ctx.powf(x, y), rnd.powf(x, y), true)
         }
@@ -244,7 +256,7 @@ fn plan(case: &Case, ctx: &DecimalContext, rnd: Rounding) -> Plan {
                 decode(op_at(case, 0), pc),
                 strip_quotes(op_at(case, 1)).parse::<i64>(),
             ) else {
-                return Plan::Skip;
+                return Plan::Skip("operand-form".into());
             };
             Plan::DecRnd(ctx.raised_to_int(x, n), rnd.raised_to_int(x, n), true)
         }
@@ -253,7 +265,7 @@ fn plan(case: &Case, ctx: &DecimalContext, rnd: Rounding) -> Plan {
                 decode(op_at(case, 0), pc),
                 strip_quotes(op_at(case, 1)).parse::<i64>(),
             ) else {
-                return Plan::Skip;
+                return Plan::Skip("operand-form".into());
             };
             Plan::DecRnd(ctx.nth_root(x, n), rnd.nth_root(x, n), true)
         }
@@ -262,7 +274,7 @@ fn plan(case: &Case, ctx: &DecimalContext, rnd: Rounding) -> Plan {
                 decode(op_at(case, 0), pc),
                 strip_quotes(op_at(case, 1)).parse::<i64>(),
             ) else {
-                return Plan::Skip;
+                return Plan::Skip("operand-form".into());
             };
             Plan::DecRnd(ctx.compounded(x, n), rnd.compounded(x, n), true)
         }
@@ -323,7 +335,7 @@ fn plan(case: &Case, ctx: &DecimalContext, rnd: Rounding) -> Plan {
         "copysign" => {
             let (Some(x), Some(y)) = (decode(op_at(case, 0), pc), decode(op_at(case, 1), pc))
             else {
-                return Plan::Skip;
+                return Plan::Skip("operand-form".into());
             };
             // copysign(x, y): magnitude of x, sign of y.
             Plan::Dec(
@@ -338,7 +350,7 @@ fn plan(case: &Case, ctx: &DecimalContext, rnd: Rounding) -> Plan {
         "samequantum" => {
             let (Some(x), Some(y)) = (decode(op_at(case, 0), pc), decode(op_at(case, 1), pc))
             else {
-                return Plan::Skip;
+                return Plan::Skip("operand-form".into());
             };
             Plan::Bool(x.has_same_quantum(y), false)
         }
@@ -347,7 +359,7 @@ fn plan(case: &Case, ctx: &DecimalContext, rnd: Rounding) -> Plan {
                 decode(op_at(case, 0), pc),
                 strip_quotes(op_at(case, 1)).parse::<i64>(),
             ) else {
-                return Plan::Skip;
+                return Plan::Skip("operand-form".into());
             };
             Plan::Dec(ctx.scale_b(x, n), DecimalStyle::Automatic, true)
         }
@@ -355,7 +367,7 @@ fn plan(case: &Case, ctx: &DecimalContext, rnd: Rounding) -> Plan {
         // → Int: classification code, quantum exponent, int64 conversions.
         "ieeeclass" => {
             let Some(x) = decode(op_at(case, 0), pc) else {
-                return Plan::Skip;
+                return Plan::Skip("operand-form".into());
             };
             if matches!(case.source, Source::Dectest) {
                 // dectest spells the class as a name ("+Normal", "sNaN", ...).
@@ -370,7 +382,7 @@ fn plan(case: &Case, ctx: &DecimalContext, rnd: Rounding) -> Plan {
         }
         "quantexp" => {
             let Some(x) = decode(op_at(case, 0), pc) else {
-                return Plan::Skip;
+                return Plan::Skip("operand-form".into());
             };
             Plan::Int(ctx.quantum_exponent(x), true)
         }
@@ -450,14 +462,14 @@ fn plan(case: &Case, ctx: &DecimalContext, rnd: Rounding) -> Plan {
         "totalorder" => {
             let (Some(x), Some(y)) = (decode(op_at(case, 0), pc), decode(op_at(case, 1), pc))
             else {
-                return Plan::Skip;
+                return Plan::Skip("operand-form".into());
             };
             Plan::Bool(x.is_totally_ordered_below_or_equal_to(y), false)
         }
         "totalordermag" => {
             let (Some(x), Some(y)) = (decode(op_at(case, 0), pc), decode(op_at(case, 1), pc))
             else {
-                return Plan::Skip;
+                return Plan::Skip("operand-form".into());
             };
             Plan::Bool(
                 x.is_totally_ordered_by_magnitude_below_or_equal_to(y),
@@ -481,11 +493,11 @@ fn plan(case: &Case, ctx: &DecimalContext, rnd: Rounding) -> Plan {
         // Integer operands are raw decimal strings, not the generic decode.
         "from_int64" => match op_at(case, 0).parse::<i64>() {
             Ok(n) => Plan::Dec(Decimal128::from(n), DecimalStyle::Automatic, false),
-            Err(_) => Plan::Skip,
+            Err(_) => Plan::Skip("operand-form".into()),
         },
         "from_uint64" => match op_at(case, 0).parse::<u64>() {
             Ok(n) => Plan::Dec(Decimal128::from(n), DecimalStyle::Automatic, false),
-            Err(_) => Plan::Skip,
+            Err(_) => Plan::Skip("operand-form".into()),
         },
         // Rounding parse: the context's direction, flags into the context.
         "parse_ctx" => Plan::Dec(
@@ -502,7 +514,7 @@ fn plan(case: &Case, ctx: &DecimalContext, rnd: Rounding) -> Plan {
         // context already carries it).
         "to_int64_xmode" => int_op(case, pc, |x| ctx.to_int64_signaling_inexact(x)),
 
-        _ => Plan::Skip,
+        _ => Plan::Skip(format!("op:{}", case.operation)),
     }
 }
 
@@ -516,7 +528,7 @@ fn un(
     body: impl Fn(Decimal128) -> Decimal128,
 ) -> Plan {
     let Some(x) = decode(op_at(case, 0), pc) else {
-        return Plan::Skip;
+        return Plan::Skip("operand-form".into());
     };
     Plan::Dec(body(x), style, check_flags)
 }
@@ -531,7 +543,7 @@ fn un_rnd(
     rnd_body: impl Fn(Decimal128) -> Decimal128,
 ) -> Plan {
     let Some(x) = decode(op_at(case, 0), pc) else {
-        return Plan::Skip;
+        return Plan::Skip("operand-form".into());
     };
     Plan::DecRnd(ctx_body(x), rnd_body(x), true)
 }
@@ -543,14 +555,14 @@ fn bin(
     body: impl Fn(Decimal128, Decimal128) -> Decimal128,
 ) -> Plan {
     let (Some(x), Some(y)) = (decode(op_at(case, 0), pc), decode(op_at(case, 1), pc)) else {
-        return Plan::Skip;
+        return Plan::Skip("operand-form".into());
     };
     Plan::Dec(body(x, y), DecimalStyle::Automatic, check_flags)
 }
 
 fn pred(case: &Case, pc: Option<&DecimalContext>, body: impl Fn(Decimal128) -> bool) -> Plan {
     let Some(x) = decode(op_at(case, 0), pc) else {
-        return Plan::Skip;
+        return Plan::Skip("operand-form".into());
     };
     Plan::Bool(body(x), false)
 }
@@ -562,21 +574,21 @@ fn cmp(
     body: impl Fn(Decimal128, Decimal128) -> DecimalComparison,
 ) -> Plan {
     let (Some(x), Some(y)) = (decode(op_at(case, 0), pc), decode(op_at(case, 1), pc)) else {
-        return Plan::Skip;
+        return Plan::Skip("operand-form".into());
     };
     Plan::Cmp(body(x, y), check_flags)
 }
 
 fn int_op(case: &Case, pc: Option<&DecimalContext>, body: impl Fn(Decimal128) -> i64) -> Plan {
     let Some(x) = decode(op_at(case, 0), pc) else {
-        return Plan::Skip;
+        return Plan::Skip("operand-form".into());
     };
     Plan::Int(body(x), true)
 }
 
 fn uint_op(case: &Case, pc: Option<&DecimalContext>, body: impl Fn(Decimal128) -> u64) -> Plan {
     let Some(x) = decode(op_at(case, 0), pc) else {
-        return Plan::Skip;
+        return Plan::Skip("operand-form".into());
     };
     Plan::Uint(body(x), true)
 }
@@ -595,7 +607,7 @@ fn pred_cmp(
     signaling: bool,
 ) -> Plan {
     let (Some(x), Some(y)) = (decode(op_at(case, 0), pc), decode(op_at(case, 1), pc)) else {
-        return Plan::Skip;
+        return Plan::Skip("operand-form".into());
     };
     let op = case.operation.as_str();
     // The three-way call must still run so `ctx` accumulates flags.
@@ -826,24 +838,24 @@ fn compare_dec(
     let value_ok = if expected.starts_with('#') || expected.starts_with('[') {
         // Hex result (dectest DPD / Intel BID): compare by canonical *value* via
         // the canonical BID pattern (a UBD library canonicalizes DPD on decode).
-        let Some(want) = decode(expected, None) else {
-            out.skipped += 1;
+        let Some(mut want) = decode(expected, None) else {
+            out.skip("result-form");
             return;
         };
-        if actual.to_bid128() == want.to_bid128() {
-            true
-        } else if case.source == Source::Intel && (actual.is_nan() || want.is_nan()) {
-            out.skipped += 1; // Intel NaN-payload convention (D128-level reconcile)
-            return;
-        } else if case.source == Source::Intel
-            && is_min_max_number(&case.operation)
-            && actual.is_equal(want)
-        {
-            out.skipped += 1; // Intel min/max equal-value cohort convention
-            return;
-        } else {
-            false
+        if case.source == Source::Intel {
+            // Intel's first-NaN-wins payload and min/max Number cohort picks →
+            // the library's, exactly as the core runner rewrites them.
+            let Some(operands) = intel_operands(case) else {
+                out.skip("operand-form");
+                return;
+            };
+            want = Decimal128::from_bid128(dispatch::intel_public_expected(
+                &case.operation,
+                &operands,
+                want.to_bid128(),
+            ));
         }
+        actual.to_bid128() == want.to_bid128()
     } else if expected == "Q" {
         actual.is_nan() && !actual.is_signaling_nan()
     } else if expected == "S" {
@@ -873,11 +885,11 @@ fn compare_fptest(
 ) {
     let exp = strip_quotes(&case.result);
     if exp == "#" {
-        out.skipped += 1; // don't-care
+        out.skip("fptest-dontcare");
         return;
     }
     if !case.traps.is_empty() {
-        out.skipped += 1; // trap-enabled (1985 trap-wrap)
+        out.skip("fptest-trap-enabled");
         return;
     }
     let value_ok = if exp.starts_with('Q') {
@@ -939,12 +951,12 @@ fn compare_cmp(
         match hex_to_u128(rest) {
             Some(p) if Decimal128::from_dpd128(p).is_nan() => DecimalComparison::Unordered,
             _ => {
-                out.skipped += 1;
+                out.skip(format!("cmp-result:{exp}"));
                 return;
             }
         }
     } else {
-        out.skipped += 1;
+        out.skip(format!("cmp-result:{exp}"));
         return;
     };
     finish(
@@ -966,7 +978,7 @@ fn compare_int(
 ) {
     let exp = strip_quotes(&case.result);
     let Ok(want) = exp.parse::<i64>() else {
-        out.skipped += 1;
+        out.skip(format!("int-result:{exp}"));
         return;
     };
     // Invalid conversion returns an unspecified sentinel; only the flag matters.
@@ -984,7 +996,7 @@ fn compare_uint(
     let exp = strip_quotes(&case.result);
     // Expected reaches 2^64-1 and Intel's 2^63 invalid sentinel; parse as u64.
     let Ok(want) = exp.parse::<u64>() else {
-        out.skipped += 1;
+        out.skip(format!("uint-result:{exp}"));
         return;
     };
     // Our core returns 0 on invalid while Intel returns 2^63; the sentinel is
@@ -1005,7 +1017,7 @@ fn compare_bool(
         "1" => true,
         "0" => false,
         _ => {
-            out.skipped += 1;
+            out.skip(format!("bool-result:{exp}"));
             return;
         }
     };
@@ -1099,8 +1111,16 @@ fn is_format_op(op: &str) -> bool {
     matches!(op, "tosci" | "toeng" | "toexp" | "toraw")
 }
 
-fn is_min_max_number(op: &str) -> bool {
-    matches!(op, "max" | "min" | "maxmag" | "minmag")
+/// The case's operands decoded as the dispatch decodes Intel operands
+/// (context-free), as BID patterns for the Intel expectation-normalize.
+fn intel_operands(case: &Case) -> Option<Vec<u128>> {
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < case.operands.len() {
+        out.push(decode(op_at(case, i), None)?.to_bid128());
+        i += 1;
+    }
+    Some(out)
 }
 
 fn source_tag(source: Source) -> &'static str {
