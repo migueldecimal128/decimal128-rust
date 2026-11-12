@@ -1,10 +1,11 @@
 // IEEE 754-2019 §9.2 pow(x, y): x raised to a decimal power. Integer exponents
-// delegate to d128_pown; the finite-nonzero transcendental core computes
-// x^y = exp10(y * log10(x)) entirely in the 48-digit D48 intermediate (a single
-// final round), with an integer exactness test for results that are exact
-// decimals, then applies the GDAS preferred exponent floor(y*Q(x)). Correctly
-// rounded except in the documented 1-ulp gap for results very close to 1 in
-// directed modes (CrossPlatformArchitecture.md §12).
+// delegate to d128_pown; the finite-nonzero transcendental core computes x^y =
+// exp10(y * log10(x)) entirely in the 48-digit D48 intermediate (a single final
+// round), with an integer exactness test for results that are exact decimals;
+// an exact result takes the GDAS preferred exponent floor(y*Q(x)), an inexact
+// one keeps all 34 digits (IEEE 754-2019 §5.2). Correctly rounded except in the
+// documented 1-ulp gap for results very close to 1 in directed modes
+// (CrossPlatformArchitecture.md §12).
 
 use super::*;
 use crate::primitive::*;
@@ -129,13 +130,9 @@ fn powFnzFnz(x: D128, y: D128, rounding: Round, ctxnull: Option<&Context>) -> D1
             InvalidCause::POWER_OF_NEG_BASE_NON_INTEGER_EXPONENT,
         );
     }
-    // GDAS preferred exponent floor(y*Q(x)) (applied to a finite-nonzero result).
+    // GDAS preferred exponent floor(y*Q(x)), taken by exact results only.
     let preferred = powPreferredQExp(x, y);
-    let result = powFromD48(x, y, preferred, rounding, ctxnull);
-    if d128_isFNZ(result) {
-        return applyPreferredScale(result, preferred);
-    }
-    result
+    powFromD48(x, y, preferred, rounding, ctxnull)
 }
 
 fn powPreferredQExp(x: D128, y: D128) -> i64 {
@@ -167,6 +164,12 @@ fn powFromD48(
 ) -> D128 {
     let log10_x48 = d48_logMagnitude(d48_fromD128(x, false), true);
     let u = d48_multiply(d48_fromD128(y, d128_signFlag(y)), log10_x48);
+    // An integer u in range: x^y = 10^u exactly, at the preferred exponent
+    // (pow(100, 0.5) = 10, not 1E+1). Non-integers read as i64::MIN.
+    let l = d48_toLongOrMin(u);
+    if (-6176..=6144).contains(&l) {
+        return d48_exactWithPreferred(false, U128(1), l, preferred, rounding, ctxnull);
+    }
     if let Some(t) = exp10Trivial(false, u, rounding, ctxnull) {
         return t;
     }
@@ -335,29 +338,6 @@ fn iroot5(v: u128) -> Option<u128> {
     } else {
         None
     }
-}
-
-// Re-express a finite-nonzero result with quantum exponent `preferredQExp` when
-// the cohort allows — pad trailing zeros (precision headroom) or strip them. A
-// no-op on a full-precision inexact result. Value-preserving, raises no flags.
-fn applyPreferredScale(x: D128, preferredQExp: i64) -> D128 {
-    let x_q = d128_qExp(x);
-    let q_delta = x_q - preferredQExp;
-    if q_delta == 0 {
-        return x;
-    }
-    if q_delta > 0 {
-        let digit_len = d128_digitLen(x);
-        let headroom = (34 - digit_len).min(x_q - Q_TINY);
-        if q_delta <= headroom {
-            let c = d128_u128(x);
-            let scaled = mulPow10_128_128(c.dw0(), c.dw1(), q_delta);
-            return decimalFNZ_64x64(d128_signFlag(x), x_q - q_delta, scaled.dw0(), scaled.dw1());
-        }
-        return x;
-    }
-    // q_delta < 0: raise the exponent toward preferred by stripping trailing zeros.
-    d128_stripTrailingZeros(x, -q_delta)
 }
 
 // MARK: - integrality predicates

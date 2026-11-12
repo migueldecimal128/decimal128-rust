@@ -87,22 +87,23 @@ fn check_file(file: &str) -> (BTreeMap<String, usize>, Vec<String>) {
 
 #[test]
 fn every_recorded_d48_answer_matches() {
-    // Swift / C (D48CWorkOrder.md Phase 4): gap 49 / 350 / 5, pow-cohort 238 / 36 / 0
-    // (the 16 pow-cohort rootn lines are active since RootnGeneralNWorkOrder.md). The
+    // Swift / C (D48CWorkOrder.md Phase 4): gap 49 / 350 / 5. No pow-cohort lines: the
+    // 16 rootn ones are active since RootnGeneralNWorkOrder.md, the 238 + 36 sweep /
+    // stress ones since PowInexactCohortWorkOrder.md. The
     // 1,330 compound-1+x lines moved to transcendental_compound.txt
     // (CompoundD48OnePlusXWorkOrder.md CX-6), where they are active.
     // transcendental_large_n.txt: 21 gap lines, the large-n route's near-1 family
     // (PownLargeNWorkOrder.md LN-6). transcendental_rootn_sweep.txt: 54 gap lines, the
     // general-n rootn route's near-1 family (RootnGeneralNWorkOrder.md). transcendental_expm1.txt:
-    // 3 gap lines, expm1's third-order residual (LogP1ExpM1WorkOrder.md §3). 756 in all.
+    // 3 gap lines, expm1's third-order residual (LogP1ExpM1WorkOrder.md §3). 482 in all.
     let expected: [(&str, [(&str, usize); 3]); 6] = [
         (
             "transcendental_sweep.txt",
-            [("gap", 49), ("pow-cohort", 238), ("compound-1+x", 0)],
+            [("gap", 49), ("pow-cohort", 0), ("compound-1+x", 0)],
         ),
         (
             "transcendental_stress.txt",
-            [("gap", 350), ("pow-cohort", 36), ("compound-1+x", 0)],
+            [("gap", 350), ("pow-cohort", 0), ("compound-1+x", 0)],
         ),
         (
             "transcendental_pown_rootn.txt",
@@ -142,7 +143,7 @@ fn every_recorded_d48_answer_matches() {
         }
         all_diffs.extend(diffs);
     }
-    assert_eq!(total, 756);
+    assert_eq!(total, 482);
     assert!(
         all_diffs.is_empty(),
         "{} lines where Rust differs from the recorded D48 answer",
