@@ -67,7 +67,7 @@ fn divFnzFnz_rnd_ctx(
     }
 
     // CD-width divisor (digitLen(y) <= 4, so m <= 3). Two sub-paths:
-    //   (a) integer-exact: cx / cy has remainder 0, so qI already sits at the preferred
+    //   (a) integer-exact: x_coeff / y_coeff has remainder 0, so qI already sits at the preferred
     //       exponent as the canonical cohort member -- return it directly, no scale and
     //       no trailing-zero strip. This is the ET band: one 128/64 divide.
     //   (b) inexact: the scaled dividend is exactly 34 + digitLen(y) <= 38 digits, so it
@@ -76,8 +76,8 @@ fn divFnzFnz_rnd_ctx(
     //       scaled-numerator path (below) narrowed to 128-bit width; it stays 128 bits
     //       throughout rather than widening the dividend to 256 for a full-width divide.
     if m <= 3 {
-        let cx = d128_u128(x);
-        let qint = divRem_q128r64_128x64(cx.dw0(), cx.dw1(), y_coeff.dw0());
+        let x_coeff = d128_u128(x);
+        let qint = divRem_q128r64_128x64(x_coeff.dw0(), x_coeff.dw1(), y_coeff.dw0());
         if qint.remDw0 == 0 && !isZero_bool_128(qint.quotDw0, qint.quotDw1) {
             return finalize_128_ctxnull(
                 resultSign,
@@ -324,9 +324,9 @@ pub(crate) fn d128_remainderNear_ctxnull(x: D128, y: D128, ctxnull: Option<&Cont
 //
 // r2 gives both the truncated remainder (r2 or r2 - h) and the parity of the
 // truncated quotient (odd iff r2 >= h), which remainderNear needs for ties.
-// When qExp(x) > qExp(y), X = cx * 10^k is never formed: r2 = cx * (10^k mod 2h)
+// When qExp(x) > qExp(y), X = x_coeff * 10^k is never formed: r2 = x_coeff * (10^k mod 2h)
 // mod 2h. No quotient is ever formed, and the result's coefficient is below h
-// (or below cx when qExp(x) < qExp(y)), so it always fits 34 digits at e.
+// (or below x_coeff when qExp(x) < qExp(y)), so it always fits 34 digits at e.
 // Signs are applied last: the result takes the sign of x, or its negation
 // when remainderNear rounds the quotient away from zero.
 
