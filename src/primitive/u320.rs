@@ -224,12 +224,16 @@ pub(crate) fn limbLen_320(x: U320) -> usize {
 #[inline(always)]
 fn limbsDown_320(x: U320, q: i64) -> [u64; 5] {
     let [x0, x1, x2, x3, x4] = limbs_320(x);
-    match q {
-        0 => [x0, x1, x2, x3, x4],
-        1 => [x1, x2, x3, x4, 0],
-        2 => [x2, x3, x4, 0, 0],
-        3 => [x3, x4, 0, 0, 0],
-        _ => [x4, 0, 0, 0, 0],
+    if q == 0 {
+        [x0, x1, x2, x3, x4]
+    } else if q == 1 {
+        [x1, x2, x3, x4, 0]
+    } else if q == 2 {
+        [x2, x3, x4, 0, 0]
+    } else if q == 3 {
+        [x3, x4, 0, 0, 0]
+    } else {
+        [x4, 0, 0, 0, 0]
     }
 }
 
@@ -237,12 +241,16 @@ fn limbsDown_320(x: U320, q: i64) -> [u64; 5] {
 #[inline(always)]
 fn limbsUp_320(x: U320, q: i64) -> [u64; 5] {
     let [x0, x1, x2, x3, x4] = limbs_320(x);
-    match q {
-        0 => [x0, x1, x2, x3, x4],
-        1 => [0, x0, x1, x2, x3],
-        2 => [0, 0, x0, x1, x2],
-        3 => [0, 0, 0, x0, x1],
-        _ => [0, 0, 0, 0, x0],
+    if q == 0 {
+        [x0, x1, x2, x3, x4]
+    } else if q == 1 {
+        [0, x0, x1, x2, x3]
+    } else if q == 2 {
+        [0, 0, x0, x1, x2]
+    } else if q == 3 {
+        [0, 0, 0, x0, x1]
+    } else {
+        [0, 0, 0, 0, x0]
     }
 }
 

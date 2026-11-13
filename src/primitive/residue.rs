@@ -23,12 +23,16 @@ pub(crate) const RESIDUE_GT_HALF: Residue = 3;
 
 /// Debug spelling of a residue value.
 pub(crate) fn residueName(residue: Residue) -> &'static str {
-    match residue {
-        0 => "EXACT",
-        1 => "LT_HALF",
-        2 => "HALF",
-        3 => "GT_HALF",
-        _ => "<<< INVALID RESIDUE >>>",
+    if residue == 0 {
+        "EXACT"
+    } else if residue == 1 {
+        "LT_HALF"
+    } else if residue == 2 {
+        "HALF"
+    } else if residue == 3 {
+        "GT_HALF"
+    } else {
+        "<<< INVALID RESIDUE >>>"
     }
 }
 

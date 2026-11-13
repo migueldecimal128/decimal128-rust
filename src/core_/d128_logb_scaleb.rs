@@ -24,11 +24,12 @@ pub(crate) fn d128_logB_ctxnull(x: D128, ctxnull: Option<&Context>) -> D128 {
 /// through; sNaN signals invalid.
 pub(crate) fn d128_scaleB_ctxnull(x: D128, pow10Delta: i64, ctxnull: Option<&Context>) -> D128 {
     if d128_isFIN(x) {
-        let pow10_delta_capped = pow10Delta.clamp(-100_000, 100_000);
+        let pow10_delta_capped = i64::max(i64::min(pow10Delta, 100_000), -100_000);
         let q_new = d128_qExp(x) + pow10_delta_capped;
-        let rounding = match ctxnull {
-            Some(c) => c.round,
-            None => Round::ROUND_TIES_TO_EVEN,
+        let rounding = if let Some(c) = ctxnull {
+            c.round
+        } else {
+            Round::ROUND_TIES_TO_EVEN
         };
         return finalize_128_ctxnull(
             d128_signFlag(x),

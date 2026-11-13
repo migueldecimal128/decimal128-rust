@@ -316,10 +316,11 @@ fn powExact(
         }
         let mut j: u128 = 0;
         while j < m {
-            match rm.checked_mul(r) {
-                Some(t) if t < POW10_34 => rm = t,
-                _ => return None,
+            let (t, o) = rm.overflowing_mul(r);
+            if o || (t >= POW10_34) {
+                return None;
             }
+            rm = t;
             j += 1;
         }
     }
@@ -350,17 +351,18 @@ fn powExact(
             i += 1;
         }
     }
-    match rm.checked_mul(f) {
-        Some(coeff) if coeff < POW10_34 => Some(d48_exactWithPreferred(
-            false,
-            U128(coeff),
-            e as i64,
-            preferred,
-            rounding,
-            ctxnull,
-        )),
-        _ => None,
+    let (coeff, o) = rm.overflowing_mul(f);
+    if o || (coeff >= POW10_34) {
+        return None;
     }
+    Some(d48_exactWithPreferred(
+        false,
+        U128(coeff),
+        e as i64,
+        preferred,
+        rounding,
+        ctxnull,
+    ))
 }
 
 /// The exact integer fifth root of v, or None: binary search over r < 7*10^6

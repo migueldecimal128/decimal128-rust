@@ -332,10 +332,11 @@ pub(crate) fn pown_positiveExactCoeff(cIn: u128, n: u64) -> bool {
     let mut i: u64 = 0;
     while i < n {
         // c >= 2: at most 113 rounds before p >= 10^34
-        match p.checked_mul(c) {
-            Some(t) if t < POW10_34 => p = t,
-            _ => return false,
+        let (t, o) = p.overflowing_mul(c);
+        if o || (t >= POW10_34) {
+            return false;
         }
+        p = t;
         i += 1;
     }
     true

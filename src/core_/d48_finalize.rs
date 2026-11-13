@@ -61,11 +61,14 @@ pub(crate) fn d48_finalize_320(sign: bool, qExp: i64, coeff: U320, residue: Resi
     let q_delta = digit_len - 48;
     // Fast paths for the common drops (Swift Phase 5 fix 2): products of two
     // 48-digit values have 95-96 digits; divide quotients 49.
-    let qr: Quot320Residue = match q_delta {
-        48 => divPow10_q320res_320_recipmul_48(coeff),
-        47 => divPow10_q320res_320_recipmul_47(coeff),
-        1 => divPow10_q320res_320_recipmul_1(coeff),
-        _ => divPow10_q320res(coeff, q_delta),
+    let qr: Quot320Residue = if q_delta == 48 {
+        divPow10_q320res_320_recipmul_48(coeff)
+    } else if q_delta == 47 {
+        divPow10_q320res_320_recipmul_47(coeff)
+    } else if q_delta == 1 {
+        divPow10_q320res_320_recipmul_1(coeff)
+    } else {
+        divPow10_q320res(coeff, q_delta)
     };
     let total_residue = residueMerge(qr.residue, residue);
     d48_scaleDownTail(sign, qExp.wrapping_add(q_delta), qr.quot(), total_residue)
