@@ -250,8 +250,10 @@ fn rootnChain_d48(
     ctxnull: Option<&Context>,
 ) -> D128 {
     let mut z = d48_fromD128(x, false);
-    for _ in 0..shifts {
+    let mut j = 0;
+    while j < shifts {
         z = d48_sqrt(z);
+        j += 1;
     }
     if invert {
         z = d48_divide(d48_fromInt32(1), z);
@@ -314,8 +316,10 @@ fn rootnExact(
     let q_pow = ys_q as i128 * pow2;
     if !invert {
         let mut p = ys_c;
-        for _ in 0..shifts {
+        let mut j = 0;
+        while j < shifts {
             p = p.checked_mul(p)?;
+            j += 1;
         }
         if (p != xs_c) || (q_pow != xs_q as i128) {
             return None;
@@ -335,8 +339,10 @@ fn rootnExact(
         }
     }
     let mut preferred = d128_qExp(x);
-    for _ in 0..shifts {
+    let mut j = 0;
+    while j < shifts {
         preferred >>= 1; // floor(Q/2) (arithmetic shift)
+        j += 1;
     }
     if invert {
         preferred = -preferred;

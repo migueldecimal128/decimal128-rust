@@ -145,8 +145,10 @@ fn toDecimalPointString(
     if leading_zero_count > 0 {
         ascii[at(sign_len)] = b'0';
         ascii[at(sign_len + 1)] = ascii_dot;
-        for idx in (sign_len + 2)..(sign_len + leading_zero_count + 1) {
+        let mut idx = sign_len + 2;
+        while idx < (sign_len + leading_zero_count + 1) {
             ascii[at(idx)] = b'0';
+            idx += 1;
         }
         u128ToASCII(digitLen, u128, ascii, sign_len + leading_zero_count + 1);
         return ascii_to_string(ascii, total_len);

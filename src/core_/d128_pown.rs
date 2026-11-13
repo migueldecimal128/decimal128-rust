@@ -395,8 +395,10 @@ pub(crate) fn pown_negativeExactCoeff(
         if a as i128 * mi > 48 {
             return None;
         }
-        for _ in 0..(a as u64 * m) {
+        let mut i = 0;
+        while i < (a as u64 * m) {
             coeff *= 5;
+            i += 1;
         }
         k = a as i128 * mi;
     } else if b > 0 {

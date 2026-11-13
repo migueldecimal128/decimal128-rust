@@ -272,8 +272,10 @@ fn powExact(
         return None;
     }
     let mut n: i64 = 1 << a2;
-    for _ in 0..a5 {
+    let mut i = 0;
+    while i < a5 {
         n *= 5;
+        i += 1;
     }
 
     // x = 2^A*5^B*w.
@@ -298,15 +300,19 @@ fn powExact(
             return None;
         }
         let mut r = cx;
-        for _ in 0..a5 {
+        i = 0;
+        while i < a5 {
             r = iroot5(r)?;
+            i += 1;
         }
-        for _ in 0..a2 {
+        i = 0;
+        while i < a2 {
             let sq = r.isqrt(); // exact, no floating point (R-8)
             if sq * sq != r {
                 return None;
             }
             r = sq;
+            i += 1;
         }
         let mut j: u128 = 0;
         while j < m {
@@ -338,8 +344,10 @@ fn powExact(
     if dd >= 0 {
         f <<= dd as u32;
     } else {
-        for _ in 0..(-dd) {
+        i = 0;
+        while i < (-dd) as i64 {
             f *= 5;
+            i += 1;
         }
     }
     match rm.checked_mul(f) {
