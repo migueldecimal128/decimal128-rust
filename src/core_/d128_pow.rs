@@ -80,6 +80,37 @@ pub(crate) fn d128_pow_rnd_ctxnull(
     powFnzFnz(x, y, rounding, ctxnull)
 }
 
+/// pow(x, y) for an integer y outside pown's i32 window (|y| >= 2^31): x's sign
+/// survives iff y is odd (IEEE 754-2019 §9.2.1); ±0 and ±1 take pown's cohorts.
+/// A finite non-zero |x| != 1 goes through powFromD48 with the result's sign; the
+/// result is never an exact decimal128 (PowHugeIntegerExponentWorkOrder.md HY-3).
+fn powHugeIntegerY(x: D128, y: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
+    if d128_isNAN(x) {
+        return ctxNanOperand2_ctxnull(ctxnull, x, y);
+    }
+    let neg = d128_signFlag(x) && d128_isOddIntegral(y);
+    let y_neg = d128_signFlag(y);
+    if d128_isZER(x) {
+        if y_neg {
+            return ctxSignalDivByZero_ctxnull(ctxnull, neg); // ±∞, divideByZero
+        }
+        return d128_zero(neg, d128_qExp(x) * 9999); // pownZER's cohort (clamped)
+    }
+    if d128_isINF(x) {
+        return if y_neg {
+            d128_zero(neg, 0)
+        } else {
+            d128_infinity(neg)
+        };
+    }
+    // |x| == 1: pown's cohort, clamp(y*Q(x), -33, 0); |y| >= 2^31 and Q(x) <= 0.
+    if cmpMagFnzFnz(x, d128_fromInt64(1)) == 0 {
+        let q = if d128_qExp(x) < 0 && !y_neg { -33 } else { 0 };
+        return d128_oneWithQExp(neg, q);
+    }
+    powFromD48(x, y, 0, rounding, ctxnull, neg, true)
+}
+
 // MARK: - special classes (non-integer y)
 
 // pow(±0, y), y finite non-integer. Sign is always positive (y can't be odd).
@@ -128,37 +159,6 @@ fn powFnzFnz(x: D128, y: D128, rounding: Round, ctxnull: Option<&Context>) -> D1
 }
 
 // MARK: - huge integer y
-
-/// pow(x, y) for an integer y outside pown's i32 window (|y| >= 2^31): x's sign
-/// survives iff y is odd (IEEE 754-2019 §9.2.1); ±0 and ±1 take pown's cohorts.
-/// A finite non-zero |x| != 1 goes through powFromD48 with the result's sign; the
-/// result is never an exact decimal128 (PowHugeIntegerExponentWorkOrder.md HY-3).
-fn powHugeIntegerY(x: D128, y: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
-    if d128_isNAN(x) {
-        return ctxNanOperand2_ctxnull(ctxnull, x, y);
-    }
-    let neg = d128_signFlag(x) && d128_isOddIntegral(y);
-    let y_neg = d128_signFlag(y);
-    if d128_isZER(x) {
-        if y_neg {
-            return ctxSignalDivByZero_ctxnull(ctxnull, neg); // ±∞, divideByZero
-        }
-        return d128_zero(neg, d128_qExp(x) * 9999); // pownZER's cohort (clamped)
-    }
-    if d128_isINF(x) {
-        return if y_neg {
-            d128_zero(neg, 0)
-        } else {
-            d128_infinity(neg)
-        };
-    }
-    // |x| == 1: pown's cohort, clamp(y*Q(x), -33, 0); |y| >= 2^31 and Q(x) <= 0.
-    if cmpMagFnzFnz(x, d128_fromInt64(1)) == 0 {
-        let q = if d128_qExp(x) < 0 && !y_neg { -33 } else { 0 };
-        return d128_oneWithQExp(neg, q);
-    }
-    powFromD48(x, y, 0, rounding, ctxnull, neg, true)
-}
 
 fn powPreferredQExp(x: D128, y: D128) -> i64 {
     let q_x = d128_qExp(x);

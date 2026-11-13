@@ -15,6 +15,18 @@ pub(crate) fn d128_divide_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
     d128_divide_rnd_ctxnull(x, y, ctx.round, Some(ctx))
 }
 
+// MARK: - divideInteger
+//
+// divideInteger never rounds — `trunc(x/y)` is exact (or NaN/Inf), so there is
+// no `_rnd`/`_tte` rung. `_ctxnull` is the general body; `_ctx`/bare forward.
+
+pub(crate) fn d128_divideInteger(x: D128, y: D128) -> D128 {
+    d128_divideInteger_ctxnull(x, y, None)
+}
+pub(crate) fn d128_divideInteger_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
+    d128_divideInteger_ctxnull(x, y, Some(ctx))
+}
+
 pub(crate) fn d128_divide_rnd_ctxnull(
     x: D128,
     y: D128,
@@ -45,6 +57,109 @@ pub(crate) fn d128_divide_rnd_ctxnull(
         return d128_zero(result_sign, -6176);
     }
     d128_infinity(result_sign)
+}
+
+// MARK: - Remainder
+//
+// Remainder never rounds — its result is exact (|r| < |y|) or NaN. `_ctxnull`
+// is the general body; `_ctx`/bare forward. Both forms build on the truncated
+// remainder helper, which also reports the trunc-quotient parity for the
+// tiesToEven choice in remainderNear.
+
+pub(crate) fn d128_remainderTrunc(x: D128, y: D128) -> D128 {
+    d128_remainderTrunc_ctxnull(x, y, None)
+}
+pub(crate) fn d128_remainderTrunc_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
+    d128_remainderTrunc_ctxnull(x, y, Some(ctx))
+}
+
+pub(crate) fn d128_remainderTrunc_ctxnull(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
+    if bothFinite(x, y) {
+        if d128_isNotZER(x) && d128_isNotZER(y) {
+            return remainderTruncFnzFnz(x, y);
+        }
+        if d128_isZER(x) && d128_isNotZER(y) {
+            return d128_zero(d128_signFlag(x), d128_qExp(x).min(d128_qExp(y)));
+        }
+        return ctxSignalInvalidOperation_ctxnull(
+            ctxnull,
+            InvalidCause::DIV_BY_ZERO_IN_REMAINDER_OP,
+        );
+    }
+    if d128_isNAN(x) || d128_isNAN(y) {
+        return ctxNanOperand2_ctxnull(ctxnull, x, y);
+    }
+    if d128_isINF(x) {
+        return ctxSignalInvalidOperation_ctxnull(
+            ctxnull,
+            InvalidCause::INF_NUMERATOR_IN_REMAINDER_OP,
+        );
+    }
+    // x is FIN, y is INF: remainder is x.
+    x
+}
+
+pub(crate) fn d128_remainderNear(x: D128, y: D128) -> D128 {
+    d128_remainderNear_ctxnull(x, y, None)
+}
+pub(crate) fn d128_remainderNear_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
+    d128_remainderNear_ctxnull(x, y, Some(ctx))
+}
+
+pub(crate) fn d128_remainderNear_ctxnull(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
+    if bothFinite(x, y) {
+        if d128_isNotZER(x) && d128_isNotZER(y) {
+            return remainderNearFnzFnz(x, y);
+        }
+        if d128_isZER(x) && d128_isNotZER(y) {
+            return d128_zero(d128_signFlag(x), d128_qExp(x).min(d128_qExp(y)));
+        }
+        return ctxSignalInvalidOperation_ctxnull(
+            ctxnull,
+            InvalidCause::DIV_BY_ZERO_IN_REMAINDER_OP,
+        );
+    }
+    if d128_isNAN(x) || d128_isNAN(y) {
+        return ctxNanOperand2_ctxnull(ctxnull, x, y);
+    }
+    if d128_isINF(x) {
+        return ctxSignalInvalidOperation_ctxnull(
+            ctxnull,
+            InvalidCause::INF_NUMERATOR_IN_REMAINDER_OP,
+        );
+    }
+    x
+}
+
+pub(crate) fn d128_divideInteger_ctxnull(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
+    if bothFinite(x, y) {
+        if d128_isNotZER(x) && d128_isNotZER(y) {
+            return divIntFnzFnz_rnd_ctx(x, y, ctxnull);
+        }
+        let result_sign = d128_signFlag(x) != d128_signFlag(y);
+        if d128_isZER(x) && d128_isZER(y) {
+            return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::DIV_ZERO_BY_ZERO);
+        }
+        if d128_isZER(x) {
+            // 0 / y -> 0 (qExp = 0, the canonical integer form).
+            return d128_zero(result_sign, 0);
+        }
+        // x is FNZ, y is ZER -> signed infinity.
+        return ctxSignalDivByZero_ctxnull(ctxnull, result_sign);
+    }
+    if d128_isNAN(x) || d128_isNAN(y) {
+        return ctxNanOperand2_ctxnull(ctxnull, x, y);
+    }
+    let result_sign = d128_signFlag(x) != d128_signFlag(y);
+    verify!("", d128_isINF(x) || d128_isINF(y));
+    if d128_isINF(x) && d128_isINF(y) {
+        return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::DIV_INF_BY_INF);
+    }
+    if d128_isINF(x) {
+        return d128_infinity(result_sign);
+    }
+    // y is INF, x finite -> 0.
+    d128_zero(result_sign, 0)
 }
 
 fn divFnzFnz_rnd_ctx(
@@ -167,49 +282,6 @@ fn divPow10Divisor_rnd_ctx(
     )
 }
 
-// MARK: - divideInteger
-//
-// divideInteger never rounds — `trunc(x/y)` is exact (or NaN/Inf), so there is
-// no `_rnd`/`_tte` rung. `_ctxnull` is the general body; `_ctx`/bare forward.
-
-pub(crate) fn d128_divideInteger(x: D128, y: D128) -> D128 {
-    d128_divideInteger_ctxnull(x, y, None)
-}
-pub(crate) fn d128_divideInteger_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
-    d128_divideInteger_ctxnull(x, y, Some(ctx))
-}
-
-pub(crate) fn d128_divideInteger_ctxnull(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
-    if bothFinite(x, y) {
-        if d128_isNotZER(x) && d128_isNotZER(y) {
-            return divIntFnzFnz_rnd_ctx(x, y, ctxnull);
-        }
-        let result_sign = d128_signFlag(x) != d128_signFlag(y);
-        if d128_isZER(x) && d128_isZER(y) {
-            return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::DIV_ZERO_BY_ZERO);
-        }
-        if d128_isZER(x) {
-            // 0 / y -> 0 (qExp = 0, the canonical integer form).
-            return d128_zero(result_sign, 0);
-        }
-        // x is FNZ, y is ZER -> signed infinity.
-        return ctxSignalDivByZero_ctxnull(ctxnull, result_sign);
-    }
-    if d128_isNAN(x) || d128_isNAN(y) {
-        return ctxNanOperand2_ctxnull(ctxnull, x, y);
-    }
-    let result_sign = d128_signFlag(x) != d128_signFlag(y);
-    verify!("", d128_isINF(x) || d128_isINF(y));
-    if d128_isINF(x) && d128_isINF(y) {
-        return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::DIV_INF_BY_INF);
-    }
-    if d128_isINF(x) {
-        return d128_infinity(result_sign);
-    }
-    // y is INF, x finite -> 0.
-    d128_zero(result_sign, 0)
-}
-
 fn divIntFnzFnz_rnd_ctx(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
     let q1 = d128_divide_rnd_ctxnull(x, y, Round::ROUND_TOWARD_ZERO, None); // quiet
     verify!("", d128_isFIN(q1)); // FNZ/FNZ towardZero is never non-finite
@@ -241,78 +313,6 @@ fn divIntFnzFnz_rnd_ctx(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
         0,
         mulPow10_128_128(q2.ubdLo64, d128_hi49(q2), z_q),
     )
-}
-
-// MARK: - Remainder
-//
-// Remainder never rounds — its result is exact (|r| < |y|) or NaN. `_ctxnull`
-// is the general body; `_ctx`/bare forward. Both forms build on the truncated
-// remainder helper, which also reports the trunc-quotient parity for the
-// tiesToEven choice in remainderNear.
-
-pub(crate) fn d128_remainderTrunc(x: D128, y: D128) -> D128 {
-    d128_remainderTrunc_ctxnull(x, y, None)
-}
-pub(crate) fn d128_remainderTrunc_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
-    d128_remainderTrunc_ctxnull(x, y, Some(ctx))
-}
-
-pub(crate) fn d128_remainderTrunc_ctxnull(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
-    if bothFinite(x, y) {
-        if d128_isNotZER(x) && d128_isNotZER(y) {
-            return remainderTruncFnzFnz(x, y);
-        }
-        if d128_isZER(x) && d128_isNotZER(y) {
-            return d128_zero(d128_signFlag(x), d128_qExp(x).min(d128_qExp(y)));
-        }
-        return ctxSignalInvalidOperation_ctxnull(
-            ctxnull,
-            InvalidCause::DIV_BY_ZERO_IN_REMAINDER_OP,
-        );
-    }
-    if d128_isNAN(x) || d128_isNAN(y) {
-        return ctxNanOperand2_ctxnull(ctxnull, x, y);
-    }
-    if d128_isINF(x) {
-        return ctxSignalInvalidOperation_ctxnull(
-            ctxnull,
-            InvalidCause::INF_NUMERATOR_IN_REMAINDER_OP,
-        );
-    }
-    // x is FIN, y is INF: remainder is x.
-    x
-}
-
-pub(crate) fn d128_remainderNear(x: D128, y: D128) -> D128 {
-    d128_remainderNear_ctxnull(x, y, None)
-}
-pub(crate) fn d128_remainderNear_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
-    d128_remainderNear_ctxnull(x, y, Some(ctx))
-}
-
-pub(crate) fn d128_remainderNear_ctxnull(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
-    if bothFinite(x, y) {
-        if d128_isNotZER(x) && d128_isNotZER(y) {
-            return remainderNearFnzFnz(x, y);
-        }
-        if d128_isZER(x) && d128_isNotZER(y) {
-            return d128_zero(d128_signFlag(x), d128_qExp(x).min(d128_qExp(y)));
-        }
-        return ctxSignalInvalidOperation_ctxnull(
-            ctxnull,
-            InvalidCause::DIV_BY_ZERO_IN_REMAINDER_OP,
-        );
-    }
-    if d128_isNAN(x) || d128_isNAN(y) {
-        return ctxNanOperand2_ctxnull(ctxnull, x, y);
-    }
-    if d128_isINF(x) {
-        return ctxSignalInvalidOperation_ctxnull(
-            ctxnull,
-            InvalidCause::INF_NUMERATOR_IN_REMAINDER_OP,
-        );
-    }
-    x
 }
 
 // RemainderExactWorkOrder.md §2. Both remainders are exact for every finite

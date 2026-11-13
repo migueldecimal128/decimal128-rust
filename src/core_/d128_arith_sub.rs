@@ -7,6 +7,19 @@
 use super::*;
 use crate::primitive::*;
 
+#[inline(always)]
+pub(crate) fn d128_subtract_tte(x: D128, y: D128) -> D128 {
+    d128_subtract_rnd_ctxnull(x, y, Round::ROUND_TIES_TO_EVEN, None)
+}
+#[inline(always)]
+pub(crate) fn d128_subtract_rnd(x: D128, y: D128, rnd: Round) -> D128 {
+    d128_subtract_rnd_ctxnull(x, y, rnd, None)
+}
+#[inline(always)]
+pub(crate) fn d128_subtract_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
+    d128_subtract_rnd_ctxnull(x, y, ctx.round, Some(ctx))
+}
+
 // Fast path: same exponent. Opposite signs -> magnitude add; same signs ->
 // magnitude subtract. A zero magnitude-subtract result falls through to the
 // #[inline(never)] d128_subtract_slow_rnd_ctxnull, as does any non-fast case,
@@ -57,19 +70,6 @@ pub(crate) fn d128_subtract_slow_rnd_ctxnull(
         return d128_add_rnd_ctxnull(x, y_neg, rounding, ctxnull);
     }
     addFnzFnz_rnd_ctxnull(x, y_neg, rounding, ctxnull)
-}
-
-#[inline(always)]
-pub(crate) fn d128_subtract_tte(x: D128, y: D128) -> D128 {
-    d128_subtract_rnd_ctxnull(x, y, Round::ROUND_TIES_TO_EVEN, None)
-}
-#[inline(always)]
-pub(crate) fn d128_subtract_rnd(x: D128, y: D128, rnd: Round) -> D128 {
-    d128_subtract_rnd_ctxnull(x, y, rnd, None)
-}
-#[inline(always)]
-pub(crate) fn d128_subtract_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
-    d128_subtract_rnd_ctxnull(x, y, ctx.round, Some(ctx))
 }
 
 pub(crate) fn subMagUnalignedFnzFnz_rnd_ctxnull(

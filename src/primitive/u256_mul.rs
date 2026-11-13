@@ -122,33 +122,6 @@ pub(crate) fn mul_256_256x128(
     U256::from_hi_lo(result_hi, prod_lo_low)
 }
 
-/// Primitive-interior typed spelling (§3.4); internal — invisible to core.
-pub(crate) fn mul_256_256x128_typed(x: U256, y: u128) -> U256 {
-    let (prod_lo_hi, prod_lo_low) = full_mul_128x128(x.lo(), y);
-    let (prod_hi_hi, prod_hi_low) = full_mul_128x128(x.hi(), y);
-    if prod_hi_hi != 0 {
-        impossible("mul_256_256x128 overflow");
-    }
-    let (result_hi, carry) = prod_lo_hi.overflowing_add(prod_hi_low);
-    if carry {
-        impossible("mul_256_256x128 overflow");
-    }
-    U256::from_hi_lo(result_hi, prod_lo_low)
-}
-
-#[inline(always)]
-fn full_product(a: u64, b: u64) -> u128 {
-    (a as u128) * (b as u128)
-}
-
-#[inline(always)]
-fn add_product(a: u64, b: u64, acc: &mut u128, did_overflow: &mut bool) {
-    let p = full_product(a, b);
-    let (sum, overflow) = acc.overflowing_add(p);
-    *did_overflow = *did_overflow || overflow;
-    *acc = sum;
-}
-
 /// Returns `x * y`, trapping if the result exceeds 2^256.
 #[inline(never)]
 pub(crate) fn mul_256_256x256(
@@ -210,6 +183,33 @@ pub(crate) fn mul_256_256x256(
         impossible("mul_256_256x256 overflow");
     }
     U256::new(r0 as i64, r1 as i64, r2 as i64, r3 as i64)
+}
+
+/// Primitive-interior typed spelling (§3.4); internal — invisible to core.
+pub(crate) fn mul_256_256x128_typed(x: U256, y: u128) -> U256 {
+    let (prod_lo_hi, prod_lo_low) = full_mul_128x128(x.lo(), y);
+    let (prod_hi_hi, prod_hi_low) = full_mul_128x128(x.hi(), y);
+    if prod_hi_hi != 0 {
+        impossible("mul_256_256x128 overflow");
+    }
+    let (result_hi, carry) = prod_lo_hi.overflowing_add(prod_hi_low);
+    if carry {
+        impossible("mul_256_256x128 overflow");
+    }
+    U256::from_hi_lo(result_hi, prod_lo_low)
+}
+
+#[inline(always)]
+fn full_product(a: u64, b: u64) -> u128 {
+    (a as u128) * (b as u128)
+}
+
+#[inline(always)]
+fn add_product(a: u64, b: u64, acc: &mut u128, did_overflow: &mut bool) {
+    let p = full_product(a, b);
+    let (sum, overflow) = acc.overflowing_add(p);
+    *did_overflow = *did_overflow || overflow;
+    *acc = sum;
 }
 
 /// Primitive-interior typed spelling (§3.4); internal — invisible to core.

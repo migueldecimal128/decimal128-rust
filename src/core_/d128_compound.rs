@@ -59,6 +59,65 @@ pub(crate) fn d128_compound_rnd_ctxnull(
     d128_zero(false, 0) // n < 0 → +0
 }
 
+fn compoundFNZ(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D128 {
+    // |n| > 2^31: pown's log route on e = x itself, with the tiny rule; neither
+    // t = 1 + x nor round-to-odd (PownLargeNWorkOrder.md LN-4).
+    if n.unsigned_abs() > POWN_LARGE_N {
+        if d128_signFlag(x) {
+            let cmp = cmpMagFnzFnz(x, d128_fromInt64(1));
+            if cmp > 0 {
+                return ctxSignalInvalidOperation_ctxnull(
+                    ctxnull,
+                    InvalidCause::COMPOUND_X_LT_NEG_ONE,
+                ); // x < -1
+            }
+            if cmp == 0 {
+                return compoundMinusOne(x, n, ctxnull);
+            }
+        }
+        let eps = d48_fromD128(x, d128_signFlag(x));
+        return compoundZeroResult(x, n, pown_largeN(eps, n, false, true, rounding, ctxnull));
+    }
+    let span = compoundOnePlusXSpan(x);
+    if span <= 34 {
+        // 1 + x is an exact D128: the add below never rounds.
+        let t = d128_add_rnd_ctxnull(d128_fromInt64(1), x, rounding, ctxnull);
+        if d128_signFlag(t) && !d128_isZER(t) {
+            return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::COMPOUND_X_LT_NEG_ONE); // x < -1
+        }
+        if n == 0 {
+            return d128_fromInt64(1);
+        }
+        if d128_isZER(t) {
+            return compoundMinusOne(x, n, ctxnull);
+        }
+        return compoundZeroResult(x, n, d128_pown_rnd_ctxnull(t, n, rounding, ctxnull));
+    }
+    // t = 1 + x in D48. Rounding to 48 digits never changes the sign or makes a
+    // non-zero sum zero, so the sign and zero tests below are exact.
+    let mut t = d48_add(d48_fromInt32(1), d48_fromD128(x, d128_signFlag(x)));
+    if d48_signFlag(t) && !d48_isZero(t) {
+        return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::COMPOUND_X_LT_NEG_ONE); // x < -1
+    }
+    if n == 0 {
+        return d128_fromInt64(1);
+    }
+    if d48_isZero(t) {
+        return compoundMinusOne(x, n, ctxnull);
+    }
+    if n == 1 {
+        return d128_add_rnd_ctxnull(d128_fromInt64(1), x, rounding, ctxnull); // one rounding already
+    }
+    if span > D48_DIGITS {
+        t = compoundRoundToOdd(x, t);
+    }
+    compoundZeroResult(
+        x,
+        n,
+        compoundPowerD48(t, span <= D48_DIGITS, n, rounding, ctxnull),
+    )
+}
+
 /// x = -1 exactly (n != 0): +∞ with divideByZero for n < 0, else +0 with the
 /// preferred exponent ⌊n·min(0, Q(x))⌋.
 fn compoundMinusOne(x: D128, n: i64, ctxnull: Option<&Context>) -> D128 {
@@ -77,6 +136,46 @@ fn compoundZeroResult(x: D128, n: i64, result: D128) -> D128 {
         return d128_zero(false, q_preferred as i64);
     }
     result
+}
+
+/// t^n (n not in {0, 1}) for t = 1 + x > 0 held in D48, rounded once into
+/// decimal128. `t_exact`: t is 1 + x exactly (else it is rounded to odd and the
+/// result inexact).
+fn compoundPowerD48(
+    t: D48,
+    t_exact: bool,
+    n: i64,
+    rounding: Round,
+    ctxnull: Option<&Context>,
+) -> D128 {
+    // The exact rules need t exact and its stripped coefficient in a U128.
+    let mut s = t;
+    let mut rules_apply = false;
+    if t_exact {
+        s = compoundStripToU128(t);
+        rules_apply = s.coeffDw2 == 0;
+    }
+    let sc = ((s.coeffDw1 as u64 as u128) << 64) | (s.coeffDw0 as u64 as u128);
+    if n > 0 {
+        let exact = rules_apply && pown_positiveExactCoeff(sc, n as u64);
+        return pown_d48Positive(t, n as u64, exact, rounding, ctxnull);
+    }
+    let abs_pow = n.unsigned_abs();
+    if rules_apply {
+        // The preferred exponent is -absPow·Q(t), from t before stripping.
+        if let Some(exact) = pown_negativeExactCoeff(
+            false,
+            sc,
+            d48_qExp(s),
+            d48_qExp(t),
+            abs_pow,
+            rounding,
+            ctxnull,
+        ) {
+            return exact;
+        }
+    }
+    pown_d48Negative(t, abs_pow, rounding, ctxnull)
 }
 
 /// The digit span of 1 + x: from 10^max(sciExp(x), 0) down to 10^min(qExp(x), 0).
@@ -141,103 +240,4 @@ fn compoundStripToU128(t: D48) -> D48 {
         q += 1;
     }
     d48_fromSignQExp_64x64x64(false, q, c.dw0, c.dw1, c.dw2)
-}
-
-/// t^n (n not in {0, 1}) for t = 1 + x > 0 held in D48, rounded once into
-/// decimal128. `t_exact`: t is 1 + x exactly (else it is rounded to odd and the
-/// result inexact).
-fn compoundPowerD48(
-    t: D48,
-    t_exact: bool,
-    n: i64,
-    rounding: Round,
-    ctxnull: Option<&Context>,
-) -> D128 {
-    // The exact rules need t exact and its stripped coefficient in a U128.
-    let mut s = t;
-    let mut rules_apply = false;
-    if t_exact {
-        s = compoundStripToU128(t);
-        rules_apply = s.coeffDw2 == 0;
-    }
-    let sc = ((s.coeffDw1 as u64 as u128) << 64) | (s.coeffDw0 as u64 as u128);
-    if n > 0 {
-        let exact = rules_apply && pown_positiveExactCoeff(sc, n as u64);
-        return pown_d48Positive(t, n as u64, exact, rounding, ctxnull);
-    }
-    let abs_pow = n.unsigned_abs();
-    if rules_apply {
-        // The preferred exponent is -absPow·Q(t), from t before stripping.
-        if let Some(exact) = pown_negativeExactCoeff(
-            false,
-            sc,
-            d48_qExp(s),
-            d48_qExp(t),
-            abs_pow,
-            rounding,
-            ctxnull,
-        ) {
-            return exact;
-        }
-    }
-    pown_d48Negative(t, abs_pow, rounding, ctxnull)
-}
-
-fn compoundFNZ(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D128 {
-    // |n| > 2^31: pown's log route on e = x itself, with the tiny rule; neither
-    // t = 1 + x nor round-to-odd (PownLargeNWorkOrder.md LN-4).
-    if n.unsigned_abs() > POWN_LARGE_N {
-        if d128_signFlag(x) {
-            let cmp = cmpMagFnzFnz(x, d128_fromInt64(1));
-            if cmp > 0 {
-                return ctxSignalInvalidOperation_ctxnull(
-                    ctxnull,
-                    InvalidCause::COMPOUND_X_LT_NEG_ONE,
-                ); // x < -1
-            }
-            if cmp == 0 {
-                return compoundMinusOne(x, n, ctxnull);
-            }
-        }
-        let eps = d48_fromD128(x, d128_signFlag(x));
-        return compoundZeroResult(x, n, pown_largeN(eps, n, false, true, rounding, ctxnull));
-    }
-    let span = compoundOnePlusXSpan(x);
-    if span <= 34 {
-        // 1 + x is an exact D128: the add below never rounds.
-        let t = d128_add_rnd_ctxnull(d128_fromInt64(1), x, rounding, ctxnull);
-        if d128_signFlag(t) && !d128_isZER(t) {
-            return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::COMPOUND_X_LT_NEG_ONE); // x < -1
-        }
-        if n == 0 {
-            return d128_fromInt64(1);
-        }
-        if d128_isZER(t) {
-            return compoundMinusOne(x, n, ctxnull);
-        }
-        return compoundZeroResult(x, n, d128_pown_rnd_ctxnull(t, n, rounding, ctxnull));
-    }
-    // t = 1 + x in D48. Rounding to 48 digits never changes the sign or makes a
-    // non-zero sum zero, so the sign and zero tests below are exact.
-    let mut t = d48_add(d48_fromInt32(1), d48_fromD128(x, d128_signFlag(x)));
-    if d48_signFlag(t) && !d48_isZero(t) {
-        return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::COMPOUND_X_LT_NEG_ONE); // x < -1
-    }
-    if n == 0 {
-        return d128_fromInt64(1);
-    }
-    if d48_isZero(t) {
-        return compoundMinusOne(x, n, ctxnull);
-    }
-    if n == 1 {
-        return d128_add_rnd_ctxnull(d128_fromInt64(1), x, rounding, ctxnull); // one rounding already
-    }
-    if span > D48_DIGITS {
-        t = compoundRoundToOdd(x, t);
-    }
-    compoundZeroResult(
-        x,
-        n,
-        compoundPowerD48(t, span <= D48_DIGITS, n, rounding, ctxnull),
-    )
 }

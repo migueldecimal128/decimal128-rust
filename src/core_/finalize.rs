@@ -32,35 +32,6 @@ pub(crate) fn finalize_128_ctxnull(
     finalize_128_nonTrivial_ctxnull(sign, qExpIn, coeffIn, residueIn, rounding, ctxnull)
 }
 
-pub(crate) fn finalize_128_quiet(
-    sign: bool,
-    qExpIn: i64,
-    coeffIn: U128,
-    residueIn: Residue,
-) -> D128 {
-    if residueIn == RESIDUE_EXACT {
-        if isCanonical34_128(qExpIn, coeffIn) {
-            return D128::from_sign_qexp_coeff(sign, qExpIn, coeffIn);
-        }
-        if isZero_bool_128(coeffIn.dw0(), coeffIn.dw1()) {
-            return d128_zero(sign, qExpIn);
-        }
-    }
-
-    if isZero_bool_128(coeffIn.dw0(), coeffIn.dw1()) {
-        return finalizeZero_quiet(sign, qExpIn, residueIn);
-    }
-
-    finalize_128_nonTrivial_ctxnull(
-        sign,
-        qExpIn,
-        coeffIn,
-        residueIn,
-        Round::ROUND_TIES_TO_EVEN,
-        None,
-    )
-}
-
 pub(crate) fn finalizeAddSubFnz_128_ctxnull(
     sign: bool,
     qExpIn: i64,
@@ -144,6 +115,35 @@ pub(crate) fn finalizeSwampedFnz_128_ctxnull(
         return ctxSignalInexact_ctxnull(c, z);
     }
     z
+}
+
+pub(crate) fn finalize_128_quiet(
+    sign: bool,
+    qExpIn: i64,
+    coeffIn: U128,
+    residueIn: Residue,
+) -> D128 {
+    if residueIn == RESIDUE_EXACT {
+        if isCanonical34_128(qExpIn, coeffIn) {
+            return D128::from_sign_qexp_coeff(sign, qExpIn, coeffIn);
+        }
+        if isZero_bool_128(coeffIn.dw0(), coeffIn.dw1()) {
+            return d128_zero(sign, qExpIn);
+        }
+    }
+
+    if isZero_bool_128(coeffIn.dw0(), coeffIn.dw1()) {
+        return finalizeZero_quiet(sign, qExpIn, residueIn);
+    }
+
+    finalize_128_nonTrivial_ctxnull(
+        sign,
+        qExpIn,
+        coeffIn,
+        residueIn,
+        Round::ROUND_TIES_TO_EVEN,
+        None,
+    )
 }
 
 fn finalize_128_nonTrivial_ctxnull(

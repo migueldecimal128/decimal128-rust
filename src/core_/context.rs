@@ -36,15 +36,15 @@ impl Context {
         }
     }
 
+    pub(crate) fn ieee754() -> Context {
+        Context::new()
+    }
+
     pub(crate) fn with_rounding(rounding: Round) -> Context {
         Context {
             round: rounding,
             flags: Cell::new(Flags::new()),
         }
-    }
-
-    pub(crate) fn ieee754() -> Context {
-        Context::new()
     }
 
     #[inline(always)]
@@ -76,6 +76,11 @@ impl Context {
         self.isSet(Exception754::UNDERFLOW)
     }
 
+    #[cfg(feature = "std")]
+    pub(crate) fn exceptionLetters(&self) -> String {
+        self.flags.get().exceptionLetters()
+    }
+
     /// Raw flag word (low 5 bits), bit positions per Exception754.
     pub(crate) fn exceptionFlagsInt(&self) -> i64 {
         self.flags.get().raw()
@@ -83,11 +88,6 @@ impl Context {
 
     pub(crate) fn raw(&self) -> i64 {
         self.flags.get().raw()
-    }
-
-    #[cfg(feature = "std")]
-    pub(crate) fn exceptionLetters(&self) -> String {
-        self.flags.get().exceptionLetters()
     }
 }
 
