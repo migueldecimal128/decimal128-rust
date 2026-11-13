@@ -23,8 +23,8 @@ pub(crate) fn digitLen_int_32(x: i64) -> i64 {
 }
 
 #[inline(always)]
-fn calcDigitLen64(bit_len: i64, x: u64) -> i64 {
-    let lo_digit_count = (bit_len * 1233) >> 12;
+fn calcDigitLen64(bitLen: i64, x: u64) -> i64 {
+    let lo_digit_count = (bitLen * 1233) >> 12;
     let hi_digit_count = lo_digit_count + 1;
     if x < POW10[(lo_digit_count & POW10_BCE) as usize] as u64 {
         lo_digit_count

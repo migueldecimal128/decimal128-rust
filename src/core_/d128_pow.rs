@@ -191,11 +191,11 @@ fn powFromD48(
     rounding: Round,
     ctxnull: Option<&Context>,
     sign: bool,
-    integer_y: bool,
+    integerY: bool,
 ) -> D128 {
     let log10_x48 = d48_logMagnitude(d48_fromD128(x, false), true);
     let u = d48_multiply(d48_fromD128(y, d128_signFlag(y)), log10_x48);
-    if integer_y {
+    if integerY {
         if let Some(t) = exp10Trivial(sign, u, rounding, ctxnull) {
             return d48_forceInexact(t, ctxnull);
         }

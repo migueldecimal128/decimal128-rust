@@ -357,7 +357,7 @@ pub(crate) fn d128_fitsUInt64(x: D128) -> bool {
 fn d128ConvertToUInt64_ctxnull(
     x: D128,
     rounding: Round,
-    suppress_inexact: bool,
+    suppressInexact: bool,
     ctxnull: Option<&Context>,
 ) -> u64 {
     // Round to integral QUIETLY in the requested direction (no flags yet), then
@@ -374,7 +374,7 @@ fn d128ConvertToUInt64_ctxnull(
     // In range. For the `Exact` variants, signal `inexact` iff a fraction was
     // discarded — i.e. the integral result differs in value from the operand.
     // `isEqual` compares values (not cohorts), so `5.00 -> 5` is exact.
-    if !suppress_inexact {
+    if !suppressInexact {
         if let Some(ctx) = ctxnull {
             if !d128_isEqual(t, x) {
                 let _ = ctxSignalInexact_ctxnull(ctx, x);

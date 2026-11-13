@@ -143,7 +143,7 @@ fn compoundZeroResult(x: D128, n: i64, result: D128) -> D128 {
 /// result inexact).
 fn compoundPowerD48(
     t: D48,
-    t_exact: bool,
+    tExact: bool,
     n: i64,
     rounding: Round,
     ctxnull: Option<&Context>,
@@ -151,7 +151,7 @@ fn compoundPowerD48(
     // The exact rules need t exact and its stripped coefficient in a U128.
     let mut s = t;
     let mut rules_apply = false;
-    if t_exact {
+    if tExact {
         s = compoundStripToU128(t);
         rules_apply = s.coeffDw2 == 0;
     }

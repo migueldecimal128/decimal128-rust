@@ -155,19 +155,16 @@ pub(crate) fn mulPow10_320(x: U320, k: i64) -> U320 {
 /// x * m for an m_len-limb m, the product known to fit 320 bits:
 /// operand-scanning schoolbook over x's nonzero limbs and m's limbs only.
 #[inline(always)]
-pub(crate) fn mulTrunc_320(x: U320, m: [u64; 5], m_len: usize) -> U320 {
+pub(crate) fn mulTrunc_320(x: U320, m: [u64; 5], mLen: usize) -> U320 {
     let a = limbs_320(x);
     let x_len = limbLen_320(x);
-    verify!(
-        "mulPow10_320 overflow",
-        (x_len == 0) || (x_len + m_len <= 6)
-    );
+    verify!("mulPow10_320 overflow", (x_len == 0) || (x_len + mLen <= 6));
     let mut r = [0u64; 5];
     let mut i = 0;
     while i < x_len {
         let mut carry: u64 = 0;
         let mut j = 0;
-        while (j < m_len) && (i + j < 5) {
+        while (j < mLen) && (i + j < 5) {
             let p = (a[i] as u128) * (m[j] as u128);
             let (s1, o1) = (p as u64).overflowing_add(r[i + j]);
             let (s2, o2) = s1.overflowing_add(carry);
@@ -177,8 +174,8 @@ pub(crate) fn mulTrunc_320(x: U320, m: [u64; 5], m_len: usize) -> U320 {
                 .wrapping_add(o2 as u64);
             j += 1;
         }
-        if i + m_len < 5 {
-            r[i + m_len] = carry;
+        if i + mLen < 5 {
+            r[i + mLen] = carry;
         } else {
             verify!("mulPow10_320 overflow", carry == 0);
         }

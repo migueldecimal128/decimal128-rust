@@ -267,9 +267,9 @@ fn rootnChain_d48(
 }
 
 /// (c, q) with c free of trailing zeros: the same value c*10^q.
-fn stripTens(c_in: u128, q_in: i64) -> (u128, i64) {
-    let mut c = c_in;
-    let mut q = q_in;
+fn stripTens(cIn: u128, qIn: i64) -> (u128, i64) {
+    let mut c = cIn;
+    let mut q = qIn;
     while (c != 0) && (c % 10 == 0) {
         c /= 10;
         q += 1;
@@ -278,9 +278,9 @@ fn stripTens(c_in: u128, q_in: i64) -> (u128, i64) {
 }
 
 /// c = 2^a * 5^b exactly, or None.
-fn twoFive(c_in: u128) -> Option<(i64, i64)> {
-    let a = c_in.trailing_zeros() as i64;
-    let mut c = c_in >> a;
+fn twoFive(cIn: u128) -> Option<(i64, i64)> {
+    let a = cIn.trailing_zeros() as i64;
+    let mut c = cIn >> a;
     let mut b = 0;
     while c % 5 == 0 {
         c /= 5;

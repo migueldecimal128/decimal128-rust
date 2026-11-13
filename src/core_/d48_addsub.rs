@@ -116,7 +116,7 @@ fn d48_addUnalignedUnlikeSign(x: D48, y: D48) -> D48 {
     D48_ZERO
 }
 
-pub(crate) fn d48_subMagUnalignedFnzFnz(z_sign: bool, m: D48, s: D48) -> D48 {
+pub(crate) fn d48_subMagUnalignedFnzFnz(zSign: bool, m: D48, s: D48) -> D48 {
     verify!("", d48_qExp(m) != d48_qExp(s));
     verify!("", d48_cmpMag(m, s) > 0);
     let m_q = d48_qExp(m);
@@ -131,7 +131,7 @@ pub(crate) fn d48_subMagUnalignedFnzFnz(z_sign: bool, m: D48, s: D48) -> D48 {
         // |m| > |s| but qExp(m) < qExp(s): scale s up to m's qExp (exact, fits).
         let diff = sub_320_320x320(mc, mulPow10_320(sc, -gap));
         verify!("", cmp_int_320_pow10(diff, 48) < 0);
-        return d48_fromSignQExp_160(z_sign, m_q, diff.to_u192());
+        return d48_fromSignQExp_160(zSign, m_q, diff.to_u192());
     }
 
     verify!("", m_digit_len <= 48);
@@ -165,5 +165,5 @@ pub(crate) fn d48_subMagUnalignedFnzFnz(z_sign: bool, m: D48, s: D48) -> D48 {
             z = sub_320_320x320(z, U320::from_dw0(1));
         }
     }
-    d48_finalize_320(z_sign, q_align, z, residue)
+    d48_finalize_320(zSign, q_align, z, residue)
 }

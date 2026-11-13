@@ -205,10 +205,10 @@ fn full_product(a: u64, b: u64) -> u128 {
 }
 
 #[inline(always)]
-fn add_product(a: u64, b: u64, acc: &mut u128, did_overflow: &mut bool) {
+fn add_product(a: u64, b: u64, acc: &mut u128, didOverflow: &mut bool) {
     let p = full_product(a, b);
     let (sum, overflow) = acc.overflowing_add(p);
-    *did_overflow = *did_overflow || overflow;
+    *didOverflow = *didOverflow || overflow;
     *acc = sum;
 }
 

@@ -167,7 +167,7 @@ fn fmaZeroProd_ctxnull(
 }
 
 fn fmaInfProdCtx(infSign: bool, _a: D128) -> D128 {
-    verify!("", !d128_isNAN(_a) && d128_isFIN(_a));
+    verify!("", !d128_isNAN(a) && d128_isFIN(a));
     d128_infinity(infSign)
 }
 

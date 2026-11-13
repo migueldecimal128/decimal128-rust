@@ -71,7 +71,7 @@ pub(crate) fn finalizeSwampedFnz_128_ctxnull(
     sign: bool,
     qExpIn: i64,
     coeffIn: U128,
-    residue: Residue,
+    residueIn: Residue,
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> D128 {
@@ -88,12 +88,12 @@ pub(crate) fn finalizeSwampedFnz_128_ctxnull(
         "",
         cmp_int_128x128_pow10(coeffIn.dw0(), coeffIn.dw1(), 34) < 0
     );
-    verify!("", residue != RESIDUE_EXACT);
+    verify!("", residueIn != RESIDUE_EXACT);
     let mut coeff0 = coeffIn.dw0();
     let mut coeff1 = coeffIn.dw1();
     let mut q_exp = qExpIn;
     let is_odd = (coeff0 & 1) != 0;
-    if needsRoundUp(rounding, sign, is_odd, residue) {
+    if needsRoundUp(rounding, sign, is_odd, residueIn) {
         let incremented = add_128_128x128(coeff0, coeff1, 1, 0);
         coeff0 = incremented.dw0();
         coeff1 = incremented.dw1();

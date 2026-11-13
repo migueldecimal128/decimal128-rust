@@ -278,8 +278,8 @@ pub(crate) fn d48_log1pSeries(eps: D48) -> D48 {
 pub(crate) fn pown_largeN(
     eps: D48,
     n: i64,
-    result_sign: bool,
-    tiny_rule: bool,
+    resultSign: bool,
+    tinyRule: bool,
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> D128 {
@@ -287,27 +287,27 @@ pub(crate) fn pown_largeN(
     // |n*ln(1 + e)| > 2*10^4: the magnitude exceeds 1 iff e and n share a sign (LN-3).
     if d48_sciExp(eps) >= -5 {
         return if d48_signFlag(eps) == (n < 0) {
-            finalizeOverflow_ctxnull(result_sign, rounding, ctxnull)
+            finalizeOverflow_ctxnull(resultSign, rounding, ctxnull)
         } else {
-            finalizeUnderflowFullySwamped(result_sign, rounding, ctxnull)
+            finalizeUnderflowFullySwamped(resultSign, rounding, ctxnull)
         };
     }
     let z = d48_divide(
         d48_multiply(d48_log1pSeries(eps), d48_fromInt32(n)),
         D48_LN10,
     );
-    if tiny_rule && (d48_sciExp(z) < TINY_SCI_EXP) {
+    if tinyRule && (d48_sciExp(z) < TINY_SCI_EXP) {
         return d48_forceInexact(
             d48_onePlusTiny(!d48_signFlag(z), rounding, ctxnull),
             ctxnull,
         );
     }
     // z on an integer is a D48 accident (the true z is irrational): still Inexact.
-    if let Some(t) = exp10Trivial(result_sign, z, rounding, ctxnull) {
+    if let Some(t) = exp10Trivial(resultSign, z, rounding, ctxnull) {
         return d48_forceInexact(t, ctxnull);
     }
     let s = exp10Scaled_d48(z);
-    finalizeScaled(result_sign, s.z, s.n, rounding, ctxnull)
+    finalizeScaled(resultSign, s.z, s.n, rounding, ctxnull)
 }
 
 const POW10_34: u128 = 10_000_000_000_000_000_000_000_000_000_000_000;
@@ -320,8 +320,8 @@ fn pownPositiveExact(x: D128, n: u64) -> bool {
 }
 
 /// pownPositiveExact on a coefficient: c^n has at most 34 significant digits.
-pub(crate) fn pown_positiveExactCoeff(c_in: u128, n: u64) -> bool {
-    let mut c = c_in;
+pub(crate) fn pown_positiveExactCoeff(cIn: u128, n: u64) -> bool {
+    let mut c = cIn;
     while c % 10 == 0 {
         c /= 10;
     }
@@ -366,7 +366,7 @@ fn pownNegativeExact(x: D128, m: u64, rounding: Round, ctxnull: Option<&Context>
 /// exponent nearest -m*preferredBaseQExp (the base's quantum exponent before any
 /// trailing zeros were stripped).
 pub(crate) fn pown_negativeExactCoeff(
-    x_sign: bool,
+    xSign: bool,
     c: u128,
     qExp: i64,
     preferredBaseQExp: i64,
@@ -406,7 +406,7 @@ pub(crate) fn pown_negativeExactCoeff(
         coeff <<= b as u64 * m;
         k = b as i128 * mi;
     }
-    let sign = x_sign && ((m & 1) != 0);
+    let sign = xSign && ((m & 1) != 0);
     Some(d48_exactWithPreferred(
         sign,
         U128(coeff),
@@ -418,12 +418,12 @@ pub(crate) fn pown_negativeExactCoeff(
 }
 
 /// pown for n <= -2, m = |n| as u64: the exact rule, else pown_d48Negative.
-fn pownFNZ_negative_d48(x: D128, m: u64, rounding: Round, ctxnull: Option<&Context>) -> D128 {
-    verify!("", m >= 2);
-    if let Some(exact) = pownNegativeExact(x, m, rounding, ctxnull) {
+fn pownFNZ_negative_d48(x: D128, n: u64, rounding: Round, ctxnull: Option<&Context>) -> D128 {
+    verify!("", n >= 2);
+    if let Some(exact) = pownNegativeExact(x, n, rounding, ctxnull) {
         return exact;
     }
-    pown_d48Negative(d48_fromD128(x, d128_signFlag(x)), m, rounding, ctxnull)
+    pown_d48Negative(d48_fromD128(x, d128_signFlag(x)), n, rounding, ctxnull)
 }
 
 // MARK: - exact builders

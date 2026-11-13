@@ -48,10 +48,10 @@ pub(crate) fn needsRoundUp(rounding: Round, sign: bool, isOdd: bool, residue: Re
 }
 
 #[inline(always)]
-fn ulpBias(rounding: Round, isOdd: bool, residue: Residue) -> i64 {
+fn ulpBias(roundingCode: Round, isOdd: bool, residue: Residue) -> i64 {
     verify!("", (residue & !3) == 0);
     let bias_map_even_odd = ULP_BIAS_MAP | ((isOdd as i64) << 2);
-    let bit_index = (rounding.code << 3) + residue;
+    let bit_index = (roundingCode.code << 3) + residue;
     // bias_map_even_odd is a non-negative packed bit table and bit_index < 64,
     // so the shift extracts the logical bit without a bounds trap.
     let rounding_map_shifted = bias_map_even_odd >> bit_index;
@@ -62,9 +62,9 @@ fn ulpBias(rounding: Round, isOdd: bool, residue: Residue) -> i64 {
 /// operating on the unsigned magnitude. The two directional rules swap on a
 /// negative sign; the three sign-symmetric rules are unchanged.
 #[inline(always)]
-pub(crate) fn forMagnitude(rounding: Round, sign: bool) -> Round {
+pub(crate) fn forMagnitude(roundingCode: Round, sign: bool) -> Round {
     let magnitude_map: i64 = 0x0003_4210_0004_3210;
-    let index = ((sign as i64) << 3) | rounding.code;
+    let index = ((sign as i64) << 3) | roundingCode.code;
     let shift = index << 2; // index * 4
     let result = (magnitude_map >> shift) & 0xF;
     Round::from_code(result)

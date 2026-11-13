@@ -10,53 +10,53 @@ use super::d48_finalize::d48_finalize_320;
 use super::residue::residueSubtractionInverse;
 use crate::primitive::*;
 
-fn d48_addWideLikeSign(sign: bool, m_q: i64, m_coeff: U320, n_q: i64, n_coeff: U320) -> D48 {
-    let q_delta = m_q - n_q;
+fn d48_addWideLikeSign(sign: bool, mQ: i64, mCoeff: U320, nQ: i64, nCoeff: U320) -> D48 {
+    let q_delta = mQ - nQ;
     verify!("", q_delta >= 0);
-    let m_digit_len = digitLen_320(m_coeff);
+    let m_digit_len = digitLen_320(mCoeff);
     let headroom = (48 - m_digit_len).max(0);
     let shift_left = q_delta.min(headroom);
 
     let m_aligned = if shift_left == 0 {
-        m_coeff
+        mCoeff
     } else {
-        mulPow10_320(m_coeff, shift_left)
+        mulPow10_320(mCoeff, shift_left)
     };
-    let q_align = m_q - shift_left;
-    let gap = q_align - n_q;
+    let q_align = mQ - shift_left;
+    let gap = q_align - nQ;
     verify!("", gap >= 0);
 
-    let qr = divPow10_checked_q320res(n_coeff, gap);
+    let qr = divPow10_checked_q320res(nCoeff, gap);
     let coeff_sum = add_320_320x320(m_aligned, qr.quot()); // < 10^96 (sizing §2)
     d48_finalize_320(sign, q_align, coeff_sum, qr.residue)
 }
 
 fn d48_addWideUnlikeSign(
-    m_sign: bool,
-    m_q: i64,
-    m_coeff: U320,
-    n_sign: bool,
-    n_q: i64,
-    n_coeff: U320,
+    mSign: bool,
+    mQ: i64,
+    mCoeff: U320,
+    nSign: bool,
+    nQ: i64,
+    nCoeff: U320,
 ) -> D48 {
-    let q_delta = m_q - n_q;
+    let q_delta = mQ - nQ;
     verify!("", q_delta >= 0);
-    let m_digit_len = digitLen_320(m_coeff);
+    let m_digit_len = digitLen_320(mCoeff);
     // Shift m left as far as U320 capacity (96 digits) allows: exact when
     // cancellation can matter.
     let headroom = (96 - m_digit_len).max(0);
     let shift_left = q_delta.min(headroom);
 
     let m_aligned = if shift_left == 0 {
-        m_coeff
+        mCoeff
     } else {
-        mulPow10_320(m_coeff, shift_left)
+        mulPow10_320(mCoeff, shift_left)
     };
-    let q_align = m_q - shift_left;
-    let gap = q_align - n_q;
+    let q_align = mQ - shift_left;
+    let gap = q_align - nQ;
     verify!("", gap >= 0);
 
-    let qr = divPow10_checked_q320res(n_coeff, gap);
+    let qr = divPow10_checked_q320res(nCoeff, gap);
     let n_aligned = qr.quot();
     let residue = qr.residue;
 
@@ -67,7 +67,7 @@ fn d48_addWideUnlikeSign(
     if c < 0 {
         // |n| > |m|: the result takes n's sign; m was exact, no inversion.
         return d48_finalize_320(
-            n_sign,
+            nSign,
             q_align,
             sub_320_320x320(n_aligned, m_aligned),
             residue,
@@ -77,10 +77,10 @@ fn d48_addWideUnlikeSign(
     // |m| >= |n|: the result takes m's sign; a non-exact n-residue means diff is
     // one ULP too large by a sub-ULP amount -- decrement and invert the residue.
     if residue == RESIDUE_EXACT {
-        return d48_finalize_320(m_sign, q_align, diff, RESIDUE_EXACT);
+        return d48_finalize_320(mSign, q_align, diff, RESIDUE_EXACT);
     }
     d48_finalize_320(
-        m_sign,
+        mSign,
         q_align,
         sub_320_320x320(diff, U320::from_dw0(1)),
         residueSubtractionInverse(residue),
@@ -90,24 +90,24 @@ fn d48_addWideUnlikeSign(
 /// prod + c for an exact wide product (sign, qExp, U320 coefficient) and a
 /// value c, rounded once. Also exp's range reduction x - n*ln10 (Phase 4).
 pub(crate) fn d48_addWide(
-    prod_sign: bool,
-    prod_q: i64,
-    prod_coeff: U320,
-    c_sign: bool,
-    c_q: i64,
-    c_coeff: U320,
+    prodSign: bool,
+    prodQ: i64,
+    prodCoeff: U320,
+    cSign: bool,
+    cQ: i64,
+    cCoeff: U320,
 ) -> D48 {
     // m = the side with the larger qExp; n = the other.
-    if prod_q >= c_q {
-        if prod_sign == c_sign {
-            return d48_addWideLikeSign(prod_sign, prod_q, prod_coeff, c_q, c_coeff);
+    if prodQ >= cQ {
+        if prodSign == cSign {
+            return d48_addWideLikeSign(prodSign, prodQ, prodCoeff, cQ, cCoeff);
         }
-        return d48_addWideUnlikeSign(prod_sign, prod_q, prod_coeff, c_sign, c_q, c_coeff);
+        return d48_addWideUnlikeSign(prodSign, prodQ, prodCoeff, cSign, cQ, cCoeff);
     }
-    if prod_sign == c_sign {
-        return d48_addWideLikeSign(c_sign, c_q, c_coeff, prod_q, prod_coeff);
+    if prodSign == cSign {
+        return d48_addWideLikeSign(cSign, cQ, cCoeff, prodQ, prodCoeff);
     }
-    d48_addWideUnlikeSign(c_sign, c_q, c_coeff, prod_sign, prod_q, prod_coeff)
+    d48_addWideUnlikeSign(cSign, cQ, cCoeff, prodSign, prodQ, prodCoeff)
 }
 
 pub(crate) fn d48_fma(x: D48, y: D48, c: D48) -> D48 {

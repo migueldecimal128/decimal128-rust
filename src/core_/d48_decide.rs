@@ -63,14 +63,14 @@ pub(crate) fn d48_ambiguous(coeff: U320, qExp: i64, e: U320) -> bool {
 /// below Etiny (IEEE 754-2019 §5.2 / the D128 ops' preferred-exponent rule).
 pub(crate) fn d48_exactWithPreferred(
     sign: bool,
-    c_in: U128,
-    q_in: i64,
+    cIn: U128,
+    qIn: i64,
     preferred: i64,
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> D128 {
-    let mut c = c_in;
-    let mut q = q_in;
+    let mut c = cIn;
+    let mut q = qIn;
     if preferred < q {
         let len = digitLen_int_128(c.dw0(), c.dw1());
         let mut pad = (q - preferred).min(34 - len);
@@ -123,12 +123,12 @@ pub(crate) fn d48_onePlusTiny(positive: bool, rounding: Round, ctxnull: Option<&
 pub(crate) fn d48_nudge_320(
     sign: bool,
     qExp: i64,
-    coeff_in: U320,
+    coeffIn: U320,
     up: bool,
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> D128 {
-    let mut c = coeff_in;
+    let mut c = coeffIn;
     let mut q = qExp;
     let len = digitLen_320(c);
     if len < 35 {

@@ -419,12 +419,7 @@ fn nudgeD128(x: D128, up: bool, rounding: Round, ctxnull: Option<&Context>) -> D
 /// at most 8 significant digits: v2 = x -+ x^2/2 (lnp1 -, expm1 +), exact, nudged
 /// toward x's sign (the x^3 term has x's sign in both). Only such x can put v2 on
 /// a decimal128 point or midpoint. None when the gate fails.
-fn secondOrder(
-    x: D128,
-    is_expm1: bool,
-    rounding: Round,
-    ctxnull: Option<&Context>,
-) -> Option<D128> {
+fn secondOrder(x: D128, isExpm1: bool, rounding: Round, ctxnull: Option<&Context>) -> Option<D128> {
     if d128_sciExp(x) >= R2_SCI_EXP {
         return None;
     }
@@ -442,7 +437,7 @@ fn secondOrder(
     let lead = mulPow10_320(U320::from_dw0(c as i64), 1 - q);
     let half = U320::from_dw0((5 * c * c) as i64); // 5c^2 < 5*10^16
     let neg = d128_signFlag(x);
-    let mag = if is_expm1 != neg {
+    let mag = if isExpm1 != neg {
         add_320_320x320(lead, half)
     } else {
         sub_320_320x320(lead, half)

@@ -25,18 +25,18 @@ pub(crate) fn d48_fromD128(x: D128, sign: bool) -> D48 {
 
 /// P(z)/Q(z) by Horner's method with fused multiply-adds. Shared by the
 /// ln/log10 and exp/exp10 kernels.
-pub(crate) fn d48_padeEval(zArg: D48, p: &[D48], q: &[D48]) -> D48 {
-    let mut p_acc = p[p.len() - 1];
-    let mut i = p.len() as i64 - 2;
+pub(crate) fn d48_padeEval(zArg: D48, P: &[D48], Q: &[D48]) -> D48 {
+    let mut p_acc = P[P.len() - 1];
+    let mut i = P.len() as i64 - 2;
     while i >= 0 {
-        p_acc = d48_fma(p_acc, zArg, p[i as usize]);
+        p_acc = d48_fma(p_acc, zArg, P[i as usize]);
         i -= 1;
     }
 
-    let mut q_acc = q[q.len() - 1];
-    let mut i = q.len() as i64 - 2;
+    let mut q_acc = Q[Q.len() - 1];
+    let mut i = Q.len() as i64 - 2;
     while i >= 0 {
-        q_acc = d48_fma(q_acc, zArg, q[i as usize]);
+        q_acc = d48_fma(q_acc, zArg, Q[i as usize]);
         i -= 1;
     }
 

@@ -260,12 +260,12 @@ fn divFnzFnz_rnd_ctx(
 fn divPow10Divisor_rnd_ctx(
     x: D128,
     resultSign: bool,
-    q_preferred: i64,
+    qPreferred: i64,
     m: i64,
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> D128 {
-    let mut q_z = q_preferred - m;
+    let mut q_z = qPreferred - m;
     let mut coefficient = d128_u128(x);
     if m > 0 {
         let ss = strip_s128sc_128(coefficient.dw0(), coefficient.dw1(), m);
