@@ -7,6 +7,9 @@ use super::residue::residueFromDecimalDigit;
 use super::u128_arith::{mul_128_128x128, shr_128_128, sub_128_128x128};
 use super::u256_mul::mul_256_128x128;
 
+// Divides by 10 via a fixed-reciprocal multiply (the barrettStep pattern with a
+// hardcoded constant), returning quotient and the residue of the single discarded
+// digit.
 #[inline(always)]
 pub(crate) fn div1e1_q128res_128_magic(xDw0: i64, xDw1: i64) -> Quot128Residue {
     let magic: u128 = 0xCCCC_CCCC_CCCC_CCCC_CCCC_CCCC_CCCC_CCCD;

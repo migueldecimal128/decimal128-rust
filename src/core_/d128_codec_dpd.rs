@@ -353,6 +353,7 @@ pub(crate) fn dpdEncodeDeclet(n: i64) -> i64 {
 
 // MARK: - Convenience surface
 
+// Decode a D128 from a 128-bit DPD-encoded value.
 pub(crate) fn d128_from_dpd128(dpd: U128) -> D128 {
     dpd128Decode(dpd.dw1(), dpd.dw0())
 }

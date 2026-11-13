@@ -1,11 +1,24 @@
 // IEEE 754-2019 §5.3.1 nextUp / nextDown. Transliterated from Swift
-// D128NextUpDown (maxFiniteMagnitude / minFiniteMagnitude live in
-// magnitude_limits). For finite values the coefficient is promoted to full
+// D128NextUpDown. For finite values the coefficient is promoted to full
 // precision before the ±1 ulp step, so decade boundaries (0.99999… -> 1.00000…)
 // land in the natural cohort. nextDown(x) == -nextUp(-x).
 
 use super::*;
 use crate::primitive::*;
+
+pub(crate) fn maxFiniteMagnitude(sign: bool) -> D128 {
+    // (10^34 - 1) x 10^6111
+    decimalFNZ_128(
+        sign,
+        6111,
+        sub_128_128x128(pow10_128_dw0(34), pow10_128_dw1(34), 1, 0),
+    )
+}
+
+pub(crate) fn minFiniteMagnitude(sign: bool) -> D128 {
+    // 1 x 10^-6176
+    decimalFNZ_64x64(sign, -6176, 1, 0)
+}
 
 pub(crate) fn d128_nextUp_ctxnull(x: D128, ctxnull: Option<&Context>) -> D128 {
     nextUpOrDown_ctxnull(x, true, ctxnull)
