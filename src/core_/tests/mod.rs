@@ -13,6 +13,8 @@ mod d48_constants;
 mod d48_gap_lines;
 mod d48_n_edges;
 mod nan_paren_payload;
+#[cfg(feature = "std")]
+mod result_digest;
 
 mod wave_a;
 mod wave_b;
