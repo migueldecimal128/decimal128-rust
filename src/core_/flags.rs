@@ -36,8 +36,8 @@ impl Flags {
         (self.bits & exception.mask()) != 0
     }
 
-    /// Raw flag word; provided for fast "any flags set?" checks and for
-    /// serialization in test harnesses.
+    /// Raw flag word. Provided for fast "any flags set?" checks
+    /// (`flags.raw() == 0`) and for serialization in test harnesses.
     #[inline(always)]
     pub(crate) fn raw(self) -> i64 {
         self.bits

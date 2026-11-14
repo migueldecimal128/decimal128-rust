@@ -47,42 +47,6 @@ impl FiniteParseResult {
     }
 }
 
-// MARK: - Byte cursor
-
-struct Txt<'a> {
-    bytes: &'a [u8],
-    pos: usize,
-}
-
-impl<'a> Txt<'a> {
-    fn new(s: &'a str) -> Txt<'a> {
-        Txt {
-            bytes: s.as_bytes(),
-            pos: 0,
-        }
-    }
-
-    fn nextChar(&mut self) -> u8 {
-        let b = if self.pos < self.bytes.len() {
-            self.bytes[self.pos]
-        } else {
-            0
-        };
-        self.pos += 1;
-        b
-    }
-
-    fn nextCharLowercase(&mut self) -> u8 {
-        let b = if self.pos < self.bytes.len() {
-            self.bytes[self.pos] | 0x20
-        } else {
-            0
-        };
-        self.pos += 1;
-        b
-    }
-}
-
 // MARK: - Boundary API
 
 pub(crate) fn d128_parse_ctxnull(s: &str, ctxnull: Option<&Context>) -> Option<D128> {
@@ -92,7 +56,7 @@ pub(crate) fn d128_parse_ctxnull(s: &str, ctxnull: Option<&Context>) -> Option<D
         return Some(r.value);
     }
     verify!("", d128_isNAN(r.value));
-    let _ = ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::PARSE_MALFORMED);
+    let _ = ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::PARSE_MALFORMED, D128_QNAN0);
     None
 }
 
@@ -181,6 +145,42 @@ pub(crate) fn d48_parse(s: &str) -> D48 {
         return D48_ZERO; // the internal domain has no -0
     }
     d48_fromSignQExp_160(sign, exp - frac_digits, coeff.to_u192())
+}
+
+// MARK: - Byte cursor
+
+struct Txt<'a> {
+    bytes: &'a [u8],
+    pos: usize,
+}
+
+impl<'a> Txt<'a> {
+    fn new(s: &'a str) -> Txt<'a> {
+        Txt {
+            bytes: s.as_bytes(),
+            pos: 0,
+        }
+    }
+
+    fn nextChar(&mut self) -> u8 {
+        let b = if self.pos < self.bytes.len() {
+            self.bytes[self.pos]
+        } else {
+            0
+        };
+        self.pos += 1;
+        b
+    }
+
+    fn nextCharLowercase(&mut self) -> u8 {
+        let b = if self.pos < self.bytes.len() {
+            self.bytes[self.pos] | 0x20
+        } else {
+            0
+        };
+        self.pos += 1;
+        b
+    }
 }
 
 // MARK: - Layers

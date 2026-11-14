@@ -8,7 +8,7 @@
 // top two remainder limbs equal the divisor's, DIV3BY2's precondition fails and
 // the quotient limb is 2^64 - 1.
 
-use super::quot320_rem160::Quot320Rem160;
+use super::quot320::Quot320Rem160;
 use super::reciprocal_div_mg::{
     divRem_q64r64_128x64x64_v_mg, divRem_q64r128_192x128x64_v_mg, vReciprocal_64_64_mg,
     vReciprocal_64_128_mg,

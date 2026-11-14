@@ -63,7 +63,7 @@ pub(crate) fn d128_quantumInt_ctxnull(x: D128, ctxnull: Option<&Context>) -> i64
     if d128_isFIN(x) {
         return d128_qExp(x);
     }
-    let _ = ctxSignalInvalidOperationWithResult(ctxnull, InvalidCause::QUANTUM_OF_NON_FINITE, x);
+    let _ = ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::QUANTUM_OF_NON_FINITE, x);
     i64::MIN
 }
 
@@ -99,6 +99,7 @@ pub(crate) fn d128_quantize_rnd_ctxnull(
         return ctxSignalInvalidOperation_ctxnull(
             ctxnull,
             InvalidCause::QUANTIZE_EXACTLY_ONE_OPERAND_IS_INFINITE,
+            D128_QNAN0,
         );
     }
 
@@ -122,6 +123,7 @@ pub(crate) fn d128_quantize_rnd_ctxnull(
             return ctxSignalInvalidOperation_ctxnull(
                 ctxnull,
                 InvalidCause::QUANTIZE_RESULT_WOULD_EXCEED_PRECISION,
+                D128_QNAN0,
             );
         }
         let scaled = mulPow10_128_128(coeff.dw0(), coeff.dw1(), delta);

@@ -90,7 +90,11 @@ pub(crate) fn d128_multiply_slow_rnd_ctxnull(
     }
     verify!("", d128_isINF(x) || d128_isINF(y));
     if (d128_isINF(x) && d128_isZER(y)) || (d128_isINF(y) && d128_isZER(x)) {
-        return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::MUL_ZERO_BY_INFINITY);
+        return ctxSignalInvalidOperation_ctxnull(
+            ctxnull,
+            InvalidCause::MUL_ZERO_BY_INFINITY,
+            D128_QNAN0,
+        );
     }
     d128_infinity(prod_sign_flag)
 }

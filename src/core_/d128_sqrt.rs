@@ -5,8 +5,8 @@
 
 use super::context::{Context, ctxNanOperand1_ctxnull, ctxSignalInvalidOperation_ctxnull};
 use super::d128::{
-    D128, D128_POS_INFINITY, d128_digitLen, d128_isFIN, d128_isINF, d128_isNAN, d128_isZER,
-    d128_qExp, d128_signFlag, d128_u128, d128_zero,
+    D128, D128_POS_INFINITY, D128_QNAN0, d128_digitLen, d128_isFIN, d128_isINF, d128_isNAN,
+    d128_isZER, d128_qExp, d128_signFlag, d128_u128, d128_zero,
 };
 use super::d128_strip_trailing_zeros::d128_stripTrailingZeros;
 use super::finalize::finalize_256_ctxnull;
@@ -36,6 +36,7 @@ pub(crate) fn d128_sqrt_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&C
             return ctxSignalInvalidOperation_ctxnull(
                 ctxnull,
                 InvalidCause::SQUARE_ROOT_OF_NEG_FINITE_NON_ZERO,
+                D128_QNAN0,
             );
         }
         return sqrtMagnitudeFnz_ctxnull(x, rounding, ctxnull);
@@ -48,6 +49,7 @@ pub(crate) fn d128_sqrt_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&C
         return ctxSignalInvalidOperation_ctxnull(
             ctxnull,
             InvalidCause::SQUARE_ROOT_OF_NEG_INFINITY,
+            D128_QNAN0,
         );
     }
     D128_POS_INFINITY

@@ -12,7 +12,7 @@
 // at compile time (R-7; checked in the release disassembly).
 
 use super::div_pow10_recipmul320_tables::{RMP10_320_BCE, RMP10_320_M, RMP10_320_S};
-use super::quot320_residue::Quot320Residue;
+use super::quot320::Quot320Residue;
 use super::residue::{RESIDUE_EXACT, RESIDUE_GT_HALF, RESIDUE_HALF, RESIDUE_LT_HALF};
 use super::u320::{U320, lowBitsNonZero_320, shr_320_320};
 use super::u320_mul::mulWide_640_320x320;

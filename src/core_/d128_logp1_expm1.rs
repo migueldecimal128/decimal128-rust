@@ -138,7 +138,11 @@ fn logP1Dispatch(x: D128, base: i64, rounding: Round, ctxnull: Option<&Context>)
                 return ctxSignalDivByZero_ctxnull(ctxnull, true);
             }
             if cmp > 0 {
-                return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::LOG_OF_NEG_NUMBER);
+                return ctxSignalInvalidOperation_ctxnull(
+                    ctxnull,
+                    InvalidCause::LOG_OF_NEG_NUMBER,
+                    D128_QNAN0,
+                );
             }
         }
         return logP1FNZ(x, base, rounding, ctxnull);
@@ -148,7 +152,11 @@ fn logP1Dispatch(x: D128, base: i64, rounding: Round, ctxnull: Option<&Context>)
     }
     verify!("", d128_isINF(x));
     if d128_signFlag(x) {
-        return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::LOG_OF_NEG_NUMBER);
+        return ctxSignalInvalidOperation_ctxnull(
+            ctxnull,
+            InvalidCause::LOG_OF_NEG_NUMBER,
+            D128_QNAN0,
+        );
     }
     D128_POS_INFINITY
 }

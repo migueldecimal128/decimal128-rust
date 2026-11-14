@@ -40,9 +40,9 @@ impl Context {
         Context::new()
     }
 
-    pub(crate) fn with_rounding(rounding: Round) -> Context {
+    pub(crate) fn with_rounding(newRounding: Round) -> Context {
         Context {
-            round: rounding,
+            round: newRounding,
             flags: Cell::new(Flags::new()),
         }
     }
@@ -135,15 +135,9 @@ pub(crate) fn ctxSignalDivByZero_ctxnull(ctxnull: Option<&Context>, sign: bool) 
 pub(crate) fn ctxSignalInvalidOperation_ctxnull(
     ctxnull: Option<&Context>,
     cause: InvalidCause,
-) -> D128 {
-    ctxSignalInvalidOperationWithResult(ctxnull, cause, D128_QNAN0)
-}
-
-pub(crate) fn ctxSignalInvalidOperationWithResult(
-    ctxnull: Option<&Context>,
-    _cause: InvalidCause,
     result: D128,
 ) -> D128 {
+    let _ = cause;
     if let Some(c) = ctxnull {
         c.set_exception(Exception754::INVALID_OPERATION);
     }
@@ -186,11 +180,6 @@ pub(crate) fn ctxNanOperand1_ctxnull(ctxnull: Option<&Context>, x: D128) -> D128
 }
 
 // MARK: - Quiet (no-context) signal variants
-
-#[inline(always)]
-pub(crate) fn signalInvalidOperation_quiet(_invalidCause: InvalidCause) -> D128 {
-    D128_QNAN0
-}
 
 #[inline(always)]
 pub(crate) fn signalDivByZero_quiet(resultSign: bool) -> D128 {

@@ -17,7 +17,7 @@ fn finite_field_roundtrip() {
     assert!(!d128_isZER(d) && !d128_isNonFinite(d) && d128_isNotNAN(d));
     // sci exponent = qExp + digitLen - 1 = -2 + 5 - 1 = 2.
     assert!(d128_sciExp(d) == 2);
-    assert!(d128_sciExp_withDigitLen(d, d128_digitLen(d)) == 2);
+    assert!(d128_sciExp(d) == 2);
     assert!(d128_isNormal(d) && !d128_isSubnormal(d));
     assert!(d128_ieeeClass(d) == CLASS_POSITIVE_NORMAL);
 

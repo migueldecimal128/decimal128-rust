@@ -43,6 +43,11 @@ fn ascii_to_string(ascii: &AsciiBuffer, length: i64) -> String {
 }
 
 pub(crate) fn d128_format(x: D128, formatStyle: i64) -> String {
+    d128ToString(x, formatStyle)
+}
+
+#[inline(never)]
+fn d128ToString(x: D128, formatStyle: i64) -> String {
     let mut ascii: AsciiBuffer = [0; 64];
     // a minus sign is always written; routines overwrite it for non-negatives.
     ascii[0] = ascii_minus;
@@ -107,10 +112,10 @@ pub(crate) fn toFiniteString(
             return toDecimalPointString(sign, qExp, u128, digit_len, ascii);
         }
         if formatStyle == FORMAT_ENGINEERING {
-            return toEngineeringString(sign, qExp, e_exp, u128, digit_len, ascii);
+            return toEngineeringString(sign, e_exp, u128, digit_len, ascii);
         }
     }
-    toExponentialString(sign, qExp, e_exp, u128, digit_len, ascii)
+    toExponentialString(sign, e_exp, u128, digit_len, ascii)
 }
 
 fn toIntegerString(sign: bool, u128: U128, ascii: &mut AsciiBuffer) -> String {
@@ -172,7 +177,6 @@ fn toDecimalPointString(
 
 fn toExponentialString(
     sign: bool,
-    _qExp: i64,
     eExp: i64,
     u128: U128,
     digitLen: i64,
@@ -204,7 +208,6 @@ fn toExponentialString(
 
 fn toEngineeringString(
     sign: bool,
-    _qExp: i64,
     eExp: i64,
     u128: U128,
     digitLen: i64,

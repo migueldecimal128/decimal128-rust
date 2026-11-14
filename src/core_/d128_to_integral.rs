@@ -299,7 +299,11 @@ fn d128ConvertToInt64_ctxnull(
     }
 
     // signalInvalid: NaN, Infinity, or out-of-range finite.
-    let _ = ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::CONVERT_NON_FINITE_TO_INTEGER);
+    let _ = ctxSignalInvalidOperation_ctxnull(
+        ctxnull,
+        InvalidCause::CONVERT_NON_FINITE_TO_INTEGER,
+        D128_QNAN0,
+    );
     i64::MIN
 }
 
@@ -367,8 +371,11 @@ fn d128ConvertToUInt64_ctxnull(
     // signal — the invalid it deserves is raised below).
     let t = d128_roundToIntegral_rnd(x, rounding);
     if !d128_fitsUInt64(t) {
-        let _ =
-            ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::CONVERT_NON_FINITE_TO_INTEGER);
+        let _ = ctxSignalInvalidOperation_ctxnull(
+            ctxnull,
+            InvalidCause::CONVERT_NON_FINITE_TO_INTEGER,
+            D128_QNAN0,
+        );
         return 0;
     }
     // In range. For the `Exact` variants, signal `inexact` iff a fraction was

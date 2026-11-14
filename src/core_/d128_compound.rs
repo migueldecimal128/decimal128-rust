@@ -48,7 +48,11 @@ pub(crate) fn d128_compound_rnd_ctxnull(
     verify!("", d128_isINF(x));
     if d128_signFlag(x) {
         // -∞ is below -1 → invalid (even for n == 0).
-        return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::COMPOUND_X_LT_NEG_ONE);
+        return ctxSignalInvalidOperation_ctxnull(
+            ctxnull,
+            InvalidCause::COMPOUND_X_LT_NEG_ONE,
+            D128_QNAN0,
+        );
     }
     if n > 0 {
         return D128_POS_INFINITY; // (1 + ∞)^(n>0) = +∞
@@ -69,6 +73,7 @@ fn compoundFNZ(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D
                 return ctxSignalInvalidOperation_ctxnull(
                     ctxnull,
                     InvalidCause::COMPOUND_X_LT_NEG_ONE,
+                    D128_QNAN0,
                 ); // x < -1
             }
             if cmp == 0 {
@@ -83,7 +88,11 @@ fn compoundFNZ(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D
         // 1 + x is an exact D128: the add below never rounds.
         let t = d128_add_rnd_ctxnull(d128_fromInt64(1), x, rounding, ctxnull);
         if d128_signFlag(t) && !d128_isZER(t) {
-            return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::COMPOUND_X_LT_NEG_ONE); // x < -1
+            return ctxSignalInvalidOperation_ctxnull(
+                ctxnull,
+                InvalidCause::COMPOUND_X_LT_NEG_ONE,
+                D128_QNAN0,
+            ); // x < -1
         }
         if n == 0 {
             return d128_fromInt64(1);
@@ -97,7 +106,11 @@ fn compoundFNZ(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D
     // non-zero sum zero, so the sign and zero tests below are exact.
     let mut t = d48_add(d48_fromInt32(1), d48_fromD128(x, d128_signFlag(x)));
     if d48_signFlag(t) && !d48_isZero(t) {
-        return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::COMPOUND_X_LT_NEG_ONE); // x < -1
+        return ctxSignalInvalidOperation_ctxnull(
+            ctxnull,
+            InvalidCause::COMPOUND_X_LT_NEG_ONE,
+            D128_QNAN0,
+        ); // x < -1
     }
     if n == 0 {
         return d128_fromInt64(1);

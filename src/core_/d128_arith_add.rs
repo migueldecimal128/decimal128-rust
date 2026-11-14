@@ -284,7 +284,11 @@ fn addNonFinite_rnd_ctxnull(x: D128, y: D128, ctxnull: Option<&Context>) -> D128
     if d128_signFlag(x) == d128_signFlag(y) {
         return x;
     }
-    ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::MAGNITUDE_SUBTRACTION_OF_INFINITIES)
+    ctxSignalInvalidOperation_ctxnull(
+        ctxnull,
+        InvalidCause::MAGNITUDE_SUBTRACTION_OF_INFINITIES,
+        D128_QNAN0,
+    )
 }
 
 // MARK: - Shared helpers

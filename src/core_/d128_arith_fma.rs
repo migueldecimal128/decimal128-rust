@@ -54,7 +54,11 @@ fn fmaSlow_rnd_ctxnull(
 
     if d128_isINF(a) {
         if (d128_isZER(x) && d128_isINF(y)) || (d128_isINF(x) && d128_isZER(y)) {
-            return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::MUL_ZERO_BY_INFINITY);
+            return ctxSignalInvalidOperation_ctxnull(
+                ctxnull,
+                InvalidCause::MUL_ZERO_BY_INFINITY,
+                D128_QNAN0,
+            );
         }
         if d128_isINF(x) || d128_isINF(y) {
             let prod_sign = d128_signFlag(x) != d128_signFlag(y);
@@ -62,6 +66,7 @@ fn fmaSlow_rnd_ctxnull(
                 return ctxSignalInvalidOperation_ctxnull(
                     ctxnull,
                     InvalidCause::MAGNITUDE_SUBTRACTION_OF_INFINITIES,
+                    D128_QNAN0,
                 );
             }
         }
@@ -70,7 +75,11 @@ fn fmaSlow_rnd_ctxnull(
 
     // a is FIN past this point.
     if (d128_isZER(x) && d128_isINF(y)) || (d128_isINF(x) && d128_isZER(y)) {
-        return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::MUL_ZERO_BY_INFINITY);
+        return ctxSignalInvalidOperation_ctxnull(
+            ctxnull,
+            InvalidCause::MUL_ZERO_BY_INFINITY,
+            D128_QNAN0,
+        );
     }
     if d128_isZER(x) || d128_isZER(y) {
         return fmaZeroProd_ctxnull(x, y, a, rounding, ctxnull);
@@ -126,12 +135,12 @@ fn fmaNanOperand_ctxnull(x: D128, y: D128, a: D128, ctxnull: Option<&Context>) -
     let quieted = d128_quieted(picked_nan);
 
     if has_snan {
-        return ctxSignalInvalidOperationWithResult(ctxnull, InvalidCause::SNAN_OPERAND, quieted);
+        return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::SNAN_OPERAND, quieted);
     }
 
     let a_is_the_only_nan = !d128_isNAN(x) && !d128_isNAN(y) && d128_isNAN(a);
     if a_is_the_only_nan && ((d128_isZER(x) && d128_isINF(y)) || (d128_isINF(x) && d128_isZER(y))) {
-        return ctxSignalInvalidOperationWithResult(
+        return ctxSignalInvalidOperation_ctxnull(
             ctxnull,
             InvalidCause::MUL_ZERO_BY_INFINITY,
             quieted,

@@ -47,7 +47,11 @@ fn logDispatch(x: D128, isLog10: bool, rounding: Round, ctxnull: Option<&Context
             return ctxSignalDivByZero_ctxnull(ctxnull, true);
         }
         if d128_signFlag(x) {
-            return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::LOG_OF_NEG_NUMBER);
+            return ctxSignalInvalidOperation_ctxnull(
+                ctxnull,
+                InvalidCause::LOG_OF_NEG_NUMBER,
+                D128_QNAN0,
+            );
         }
         if isLog10 && isExactPowerOf10(x) {
             // log10(10^n) = n exactly — no rounding, no inexact flag.
@@ -60,7 +64,11 @@ fn logDispatch(x: D128, isLog10: bool, rounding: Round, ctxnull: Option<&Context
     }
     verify!("", d128_isINF(x));
     if d128_signFlag(x) {
-        return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::LOG_OF_NEG_NUMBER);
+        return ctxSignalInvalidOperation_ctxnull(
+            ctxnull,
+            InvalidCause::LOG_OF_NEG_NUMBER,
+            D128_QNAN0,
+        );
     }
     D128_POS_INFINITY // log(+∞) = +∞
 }

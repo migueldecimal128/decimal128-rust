@@ -151,6 +151,7 @@ fn powFnzFnz(x: D128, y: D128, rounding: Round, ctxnull: Option<&Context>) -> D1
         return ctxSignalInvalidOperation_ctxnull(
             ctxnull,
             InvalidCause::POWER_OF_NEG_BASE_NON_INTEGER_EXPONENT,
+            D128_QNAN0,
         );
     }
     // GDAS preferred exponent floor(y*Q(x)), taken by exact results only.

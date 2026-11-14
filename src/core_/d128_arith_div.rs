@@ -39,7 +39,11 @@ pub(crate) fn d128_divide_rnd_ctxnull(
             return divFnzFnz_rnd_ctx(x, y, result_sign, rounding, ctxnull);
         }
         if d128_isZER(x) && d128_isZER(y) {
-            return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::DIV_ZERO_BY_ZERO);
+            return ctxSignalInvalidOperation_ctxnull(
+                ctxnull,
+                InvalidCause::DIV_ZERO_BY_ZERO,
+                D128_QNAN0,
+            );
         }
         if d128_isZER(x) {
             return d128_zero(result_sign, d128_qExp(x) - d128_qExp(y));
@@ -51,7 +55,11 @@ pub(crate) fn d128_divide_rnd_ctxnull(
     }
     verify!("", d128_isINF(x) || d128_isINF(y));
     if d128_isINF(x) && d128_isINF(y) {
-        return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::DIV_INF_BY_INF);
+        return ctxSignalInvalidOperation_ctxnull(
+            ctxnull,
+            InvalidCause::DIV_INF_BY_INF,
+            D128_QNAN0,
+        );
     }
     if d128_isINF(y) {
         return d128_zero(result_sign, -6176);
@@ -84,6 +92,7 @@ pub(crate) fn d128_remainderTrunc_ctxnull(x: D128, y: D128, ctxnull: Option<&Con
         return ctxSignalInvalidOperation_ctxnull(
             ctxnull,
             InvalidCause::DIV_BY_ZERO_IN_REMAINDER_OP,
+            D128_QNAN0,
         );
     }
     if d128_isNAN(x) || d128_isNAN(y) {
@@ -93,6 +102,7 @@ pub(crate) fn d128_remainderTrunc_ctxnull(x: D128, y: D128, ctxnull: Option<&Con
         return ctxSignalInvalidOperation_ctxnull(
             ctxnull,
             InvalidCause::INF_NUMERATOR_IN_REMAINDER_OP,
+            D128_QNAN0,
         );
     }
     // x is FIN, y is INF: remainder is x.
@@ -117,6 +127,7 @@ pub(crate) fn d128_remainderNear_ctxnull(x: D128, y: D128, ctxnull: Option<&Cont
         return ctxSignalInvalidOperation_ctxnull(
             ctxnull,
             InvalidCause::DIV_BY_ZERO_IN_REMAINDER_OP,
+            D128_QNAN0,
         );
     }
     if d128_isNAN(x) || d128_isNAN(y) {
@@ -126,6 +137,7 @@ pub(crate) fn d128_remainderNear_ctxnull(x: D128, y: D128, ctxnull: Option<&Cont
         return ctxSignalInvalidOperation_ctxnull(
             ctxnull,
             InvalidCause::INF_NUMERATOR_IN_REMAINDER_OP,
+            D128_QNAN0,
         );
     }
     x
@@ -138,7 +150,11 @@ pub(crate) fn d128_divideInteger_ctxnull(x: D128, y: D128, ctxnull: Option<&Cont
         }
         let result_sign = d128_signFlag(x) != d128_signFlag(y);
         if d128_isZER(x) && d128_isZER(y) {
-            return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::DIV_ZERO_BY_ZERO);
+            return ctxSignalInvalidOperation_ctxnull(
+                ctxnull,
+                InvalidCause::DIV_ZERO_BY_ZERO,
+                D128_QNAN0,
+            );
         }
         if d128_isZER(x) {
             // 0 / y -> 0 (qExp = 0, the canonical integer form).
@@ -153,7 +169,11 @@ pub(crate) fn d128_divideInteger_ctxnull(x: D128, y: D128, ctxnull: Option<&Cont
     let result_sign = d128_signFlag(x) != d128_signFlag(y);
     verify!("", d128_isINF(x) || d128_isINF(y));
     if d128_isINF(x) && d128_isINF(y) {
-        return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::DIV_INF_BY_INF);
+        return ctxSignalInvalidOperation_ctxnull(
+            ctxnull,
+            InvalidCause::DIV_INF_BY_INF,
+            D128_QNAN0,
+        );
     }
     if d128_isINF(x) {
         return d128_infinity(result_sign);
@@ -306,6 +326,7 @@ fn divIntFnzFnz_rnd_ctx(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
         return ctxSignalInvalidOperation_ctxnull(
             ctxnull,
             InvalidCause::DIV_INT_OVERFLOWS_COEFFICIENT,
+            D128_QNAN0,
         );
     }
     decimalFNZ_128(
