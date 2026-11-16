@@ -437,6 +437,28 @@ fn recipmul_boundary_and_random_every_k() {
 }
 
 #[test]
+fn recipmul_stripped_bits_sticky() {
+    // A remainder of 2^j, j < k - 1, lies wholly in the bits the kernel strips,
+    // so only the sticky bit distinguishes it from an exact quotient.
+    let mut c = Check::default();
+    let pow10_96 = ten(96);
+    for k in 2..=96 {
+        let d = ten(k);
+        for cf in [0i64, 1, 7, 12345] {
+            let base = BI::from(cf as u64) * &d;
+            for j in 0..(k - 1) {
+                let x = &base + (one() << j);
+                if x >= pow10_96 {
+                    continue;
+                }
+                check_div_pow10(&mut c, &x, k);
+            }
+        }
+    }
+    c.done("recipmul_stripped_bits_sticky");
+}
+
+#[test]
 fn div_pow10_wrappers() {
     let mut c = Check::default();
     let x = u320(&(ten(96) - one()));

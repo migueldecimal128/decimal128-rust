@@ -144,6 +144,23 @@ impl Report {
         }
     }
 
+    /// The selection verdict: no file/row mismatches (no cases need have run).
+    pub(super) fn assert_rows_match(&self) {
+        for m in &self.mismatches {
+            println!(
+                "ROSETTA-MISMATCH {PORT} {} {} {m}",
+                self.runner, self.source
+            );
+        }
+        assert!(
+            self.mismatches.is_empty(),
+            "{} {}: {} mismatch(es) against expected.tsv (see ROSETTA-MISMATCH)",
+            self.runner,
+            self.source,
+            self.mismatches.len()
+        );
+    }
+
     /// The test-side verdict: cases ran, no failures, no count mismatches.
     pub(super) fn assert_clean(&self) {
         for m in &self.mismatches {

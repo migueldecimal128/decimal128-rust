@@ -72,3 +72,13 @@ fn parseHex16(chars: &[u8], off: usize) -> Option<i64> {
     }
     Some(dw)
 }
+
+/// Parses the dectest `#` + 16-hex-digit decimal64 spelling; `None` on
+/// malformed input.
+pub(crate) fn dpd64ParseDecTestHex(s: &str) -> Option<u64> {
+    let chars = s.as_bytes();
+    if chars.len() != 17 || chars[0] != b'#' {
+        return None;
+    }
+    parseHex16(chars, 1).map(|bits| bits as u64)
+}

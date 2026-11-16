@@ -175,7 +175,10 @@ fn fmaZeroProd_ctxnull(
     a
 }
 
-fn fmaInfProdCtx(infSign: bool, _a: D128) -> D128 {
+// Product is infinite. a is FIN. The product dominates; result is the
+// signed infinity.
+#[cfg_attr(not(feature = "verify"), allow(unused_variables))]
+fn fmaInfProdCtx(infSign: bool, a: D128) -> D128 {
     verify!("", !d128_isNAN(a) && d128_isFIN(a));
     d128_infinity(infSign)
 }

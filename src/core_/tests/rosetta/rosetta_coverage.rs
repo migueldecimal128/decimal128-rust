@@ -6,8 +6,8 @@
 // directories) is checked once, in resources/rosetta/check_rosetta.py, run by
 // the resources CI. This port checks the part only it can:
 //
-//   - the shared data loads, and every include value has a CANONICAL entry;
-//   - every dispatch token CANONICAL names has an arm (an arity), standing in
+//   - the shared data loads, every include value has a CANONICAL entry, and
+//     every dispatch token CANONICAL names has an arm (an arity), standing in
 //     for Swift's compiler check, since Rust dispatches on strings;
 //   - the scope rules this port's dectest parser applies itself agree with the
 //     data.
@@ -32,12 +32,9 @@ fn shared_data_loads() {
             "{src}.map includes nothing"
         );
     }
-}
-
-/// Every token an include value maps to has a dispatch arm with an arity, so
-/// an included operator can't reach the runner unrunnable.
-#[test]
-fn include_targets_have_arity() {
+    // Every token an include value maps to has a dispatch arm with an arity, so
+    // an included operator can't reach the runner unrunnable (Swift's compiler
+    // checks this through CanonicalOp's exhaustive switch).
     let missing: Vec<&str> = shared::included_tokens()
         .into_iter()
         .filter(|t| dispatch::arity(t).is_none())

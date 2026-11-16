@@ -198,4 +198,11 @@ mod tests {
         let e = select(INDEX, "rust:core pow.txt\n", "rust", "core").unwrap_err();
         assert_eq!(e, "native.exclude:1: exclusion has no reason");
     }
+
+    #[test]
+    fn real_index_loads_and_every_file_exists() {
+        let paths = files(&super::super::shared::rosetta_root(), "core");
+        let names: Vec<String> = paths.iter().map(|p| file_name(p)).collect();
+        assert!(names.iter().any(|n| n == "transcendental_pown.txt"));
+    }
 }

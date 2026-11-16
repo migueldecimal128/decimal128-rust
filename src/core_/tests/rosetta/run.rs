@@ -79,17 +79,46 @@ pub(super) fn source(runner: &'static str, source: &'static str) {
     report.assert_clean();
 }
 
-/// Every native file this runner runs (native.index minus native.exclude),
-/// each checked against its row; the selection must be exactly the native rows.
+fn native_files(runner: &'static str) -> Vec<String> {
+    native_corpus::files(&shared::rosetta_root(), runner)
+        .iter()
+        .map(|p| native_corpus::file_name(p))
+        .collect()
+}
+
+/// The native files this runner runs (native.index minus native.exclude) are
+/// exactly expected.tsv's native rows.
+pub(super) fn native_selection(runner: &'static str) {
+    let mut report = Report::new(runner, "native");
+    let selected: BTreeSet<String> = native_files(runner).into_iter().collect();
+    report.check_rows(&selected);
+    report.assert_rows_match();
+}
+
+/// Every native file this runner runs, each checked against its own row.
 pub(super) fn native(runner: &'static str) {
     let excluded = shared::excluded_tokens(runner, "native");
     let mut report = Report::new(runner, "native");
-    let mut selected = BTreeSet::new();
-    for path in native_corpus::files(&shared::rosetta_root(), runner) {
-        let name = native_corpus::file_name(&path);
+    for name in native_files(runner) {
         run_file(runner, "native", &name, &excluded, &mut report);
-        selected.insert(name);
     }
-    report.check_rows(&selected);
     report.assert_clean();
+}
+
+/// Native lines given inline, through the core dispatch: every line must pass.
+pub(super) fn native_lines(lines: &[&str]) {
+    let mut out = dispatch::Outcome::default();
+    for case in native::parse(&lines.join("\n"), "inline") {
+        dispatch::run_case(&case, &mut out);
+    }
+    assert!(
+        out.failed == 0,
+        "native lines failed:\n{}",
+        out.failures.join("\n")
+    );
+    assert_eq!(
+        out.passed as usize,
+        lines.len(),
+        "every inline line runs and passes"
+    );
 }

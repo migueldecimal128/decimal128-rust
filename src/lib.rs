@@ -46,6 +46,8 @@ mod verify;
 
 mod core_;
 mod primitive;
+#[cfg(test)]
+mod test_support;
 mod wrapper;
 
 pub use wrapper::*;

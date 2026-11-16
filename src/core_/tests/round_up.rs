@@ -1,0 +1,107 @@
+use crate::core_::*;
+use crate::primitive::*;
+
+struct TC {
+    rounding: Round,
+    residue: Residue,
+    lsdw: i64,
+    sign: bool,
+    expected_round_up: bool,
+}
+
+#[rustfmt::skip]
+const ROUNDING_CASES: &[TC] = &[
+    TC { rounding: Round::ROUND_TIES_TO_EVEN, residue: RESIDUE_HALF, lsdw: 0, sign: false, expected_round_up: false },
+    TC { rounding: Round::ROUND_TIES_TO_EVEN, residue: RESIDUE_HALF, lsdw: 2, sign: true, expected_round_up: false },
+    TC { rounding: Round::ROUND_TIES_TO_EVEN, residue: RESIDUE_HALF, lsdw: 5, sign: false, expected_round_up: true },
+    TC { rounding: Round::ROUND_TIES_TO_EVEN, residue: RESIDUE_HALF, lsdw: 7, sign: true, expected_round_up: true },
+    TC { rounding: Round::ROUND_TIES_TO_EVEN, residue: RESIDUE_LT_HALF, lsdw: 4, sign: false, expected_round_up: false },
+    TC { rounding: Round::ROUND_TIES_TO_EVEN, residue: RESIDUE_LT_HALF, lsdw: 6, sign: true, expected_round_up: false },
+    TC { rounding: Round::ROUND_TIES_TO_EVEN, residue: RESIDUE_LT_HALF, lsdw: 9, sign: false, expected_round_up: false },
+    TC { rounding: Round::ROUND_TIES_TO_EVEN, residue: RESIDUE_LT_HALF, lsdw: 1, sign: true, expected_round_up: false },
+    TC { rounding: Round::ROUND_TIES_TO_EVEN, residue: RESIDUE_GT_HALF, lsdw: 0, sign: false, expected_round_up: true },
+    TC { rounding: Round::ROUND_TIES_TO_EVEN, residue: RESIDUE_GT_HALF, lsdw: 2, sign: true, expected_round_up: true },
+    TC { rounding: Round::ROUND_TIES_TO_EVEN, residue: RESIDUE_GT_HALF, lsdw: 9, sign: false, expected_round_up: true },
+    TC { rounding: Round::ROUND_TIES_TO_EVEN, residue: RESIDUE_GT_HALF, lsdw: 1, sign: true, expected_round_up: true },
+    TC { rounding: Round::ROUND_TIES_TO_EVEN, residue: RESIDUE_EXACT, lsdw: 4, sign: false, expected_round_up: false },
+    TC { rounding: Round::ROUND_TIES_TO_EVEN, residue: RESIDUE_EXACT, lsdw: 6, sign: true, expected_round_up: false },
+    TC { rounding: Round::ROUND_TIES_TO_EVEN, residue: RESIDUE_EXACT, lsdw: 1, sign: false, expected_round_up: false },
+    TC { rounding: Round::ROUND_TIES_TO_EVEN, residue: RESIDUE_EXACT, lsdw: 3, sign: true, expected_round_up: false },
+    TC { rounding: Round::ROUND_TIES_TO_AWAY, residue: RESIDUE_HALF, lsdw: 8, sign: false, expected_round_up: true },
+    TC { rounding: Round::ROUND_TIES_TO_AWAY, residue: RESIDUE_HALF, lsdw: 0, sign: true, expected_round_up: true },
+    TC { rounding: Round::ROUND_TIES_TO_AWAY, residue: RESIDUE_HALF, lsdw: 7, sign: false, expected_round_up: true },
+    TC { rounding: Round::ROUND_TIES_TO_AWAY, residue: RESIDUE_HALF, lsdw: 9, sign: true, expected_round_up: true },
+    TC { rounding: Round::ROUND_TIES_TO_AWAY, residue: RESIDUE_LT_HALF, lsdw: 2, sign: false, expected_round_up: false },
+    TC { rounding: Round::ROUND_TIES_TO_AWAY, residue: RESIDUE_LT_HALF, lsdw: 4, sign: true, expected_round_up: false },
+    TC { rounding: Round::ROUND_TIES_TO_AWAY, residue: RESIDUE_LT_HALF, lsdw: 1, sign: false, expected_round_up: false },
+    TC { rounding: Round::ROUND_TIES_TO_AWAY, residue: RESIDUE_LT_HALF, lsdw: 3, sign: true, expected_round_up: false },
+    TC { rounding: Round::ROUND_TIES_TO_AWAY, residue: RESIDUE_GT_HALF, lsdw: 6, sign: false, expected_round_up: true },
+    TC { rounding: Round::ROUND_TIES_TO_AWAY, residue: RESIDUE_GT_HALF, lsdw: 8, sign: true, expected_round_up: true },
+    TC { rounding: Round::ROUND_TIES_TO_AWAY, residue: RESIDUE_GT_HALF, lsdw: 1, sign: false, expected_round_up: true },
+    TC { rounding: Round::ROUND_TIES_TO_AWAY, residue: RESIDUE_GT_HALF, lsdw: 3, sign: true, expected_round_up: true },
+    TC { rounding: Round::ROUND_TIES_TO_AWAY, residue: RESIDUE_EXACT, lsdw: 2, sign: false, expected_round_up: false },
+    TC { rounding: Round::ROUND_TIES_TO_AWAY, residue: RESIDUE_EXACT, lsdw: 4, sign: true, expected_round_up: false },
+    TC { rounding: Round::ROUND_TIES_TO_AWAY, residue: RESIDUE_EXACT, lsdw: 3, sign: false, expected_round_up: false },
+    TC { rounding: Round::ROUND_TIES_TO_AWAY, residue: RESIDUE_EXACT, lsdw: 5, sign: true, expected_round_up: false },
+    TC { rounding: Round::ROUND_TOWARD_ZERO, residue: RESIDUE_HALF, lsdw: 6, sign: false, expected_round_up: false },
+    TC { rounding: Round::ROUND_TOWARD_ZERO, residue: RESIDUE_HALF, lsdw: 8, sign: true, expected_round_up: false },
+    TC { rounding: Round::ROUND_TOWARD_ZERO, residue: RESIDUE_HALF, lsdw: 9, sign: false, expected_round_up: false },
+    TC { rounding: Round::ROUND_TOWARD_ZERO, residue: RESIDUE_HALF, lsdw: 1, sign: true, expected_round_up: false },
+    TC { rounding: Round::ROUND_TOWARD_ZERO, residue: RESIDUE_LT_HALF, lsdw: 0, sign: false, expected_round_up: false },
+    TC { rounding: Round::ROUND_TOWARD_ZERO, residue: RESIDUE_LT_HALF, lsdw: 2, sign: true, expected_round_up: false },
+    TC { rounding: Round::ROUND_TOWARD_ZERO, residue: RESIDUE_LT_HALF, lsdw: 3, sign: false, expected_round_up: false },
+    TC { rounding: Round::ROUND_TOWARD_ZERO, residue: RESIDUE_LT_HALF, lsdw: 5, sign: true, expected_round_up: false },
+    TC { rounding: Round::ROUND_TOWARD_ZERO, residue: RESIDUE_GT_HALF, lsdw: 4, sign: false, expected_round_up: false },
+    TC { rounding: Round::ROUND_TOWARD_ZERO, residue: RESIDUE_GT_HALF, lsdw: 6, sign: true, expected_round_up: false },
+    TC { rounding: Round::ROUND_TOWARD_ZERO, residue: RESIDUE_GT_HALF, lsdw: 3, sign: false, expected_round_up: false },
+    TC { rounding: Round::ROUND_TOWARD_ZERO, residue: RESIDUE_GT_HALF, lsdw: 5, sign: true, expected_round_up: false },
+    TC { rounding: Round::ROUND_TOWARD_ZERO, residue: RESIDUE_EXACT, lsdw: 8, sign: false, expected_round_up: false },
+    TC { rounding: Round::ROUND_TOWARD_ZERO, residue: RESIDUE_EXACT, lsdw: 0, sign: true, expected_round_up: false },
+    TC { rounding: Round::ROUND_TOWARD_ZERO, residue: RESIDUE_EXACT, lsdw: 5, sign: false, expected_round_up: false },
+    TC { rounding: Round::ROUND_TOWARD_ZERO, residue: RESIDUE_EXACT, lsdw: 7, sign: true, expected_round_up: false },
+    TC { rounding: Round::ROUND_TOWARD_POSITIVE, residue: RESIDUE_HALF, lsdw: 2, sign: false, expected_round_up: true },
+    TC { rounding: Round::ROUND_TOWARD_POSITIVE, residue: RESIDUE_HALF, lsdw: 4, sign: true, expected_round_up: false },
+    TC { rounding: Round::ROUND_TOWARD_POSITIVE, residue: RESIDUE_HALF, lsdw: 1, sign: false, expected_round_up: true },
+    TC { rounding: Round::ROUND_TOWARD_POSITIVE, residue: RESIDUE_HALF, lsdw: 3, sign: true, expected_round_up: false },
+    TC { rounding: Round::ROUND_TOWARD_POSITIVE, residue: RESIDUE_LT_HALF, lsdw: 6, sign: false, expected_round_up: true },
+    TC { rounding: Round::ROUND_TOWARD_POSITIVE, residue: RESIDUE_LT_HALF, lsdw: 8, sign: true, expected_round_up: false },
+    TC { rounding: Round::ROUND_TOWARD_POSITIVE, residue: RESIDUE_LT_HALF, lsdw: 5, sign: false, expected_round_up: true },
+    TC { rounding: Round::ROUND_TOWARD_POSITIVE, residue: RESIDUE_LT_HALF, lsdw: 7, sign: true, expected_round_up: false },
+    TC { rounding: Round::ROUND_TOWARD_POSITIVE, residue: RESIDUE_GT_HALF, lsdw: 0, sign: false, expected_round_up: true },
+    TC { rounding: Round::ROUND_TOWARD_POSITIVE, residue: RESIDUE_GT_HALF, lsdw: 0, sign: true, expected_round_up: false },
+    TC { rounding: Round::ROUND_TOWARD_POSITIVE, residue: RESIDUE_GT_HALF, lsdw: 5, sign: false, expected_round_up: true },
+    TC { rounding: Round::ROUND_TOWARD_POSITIVE, residue: RESIDUE_GT_HALF, lsdw: 7, sign: true, expected_round_up: false },
+    TC { rounding: Round::ROUND_TOWARD_POSITIVE, residue: RESIDUE_EXACT, lsdw: 0, sign: false, expected_round_up: false },
+    TC { rounding: Round::ROUND_TOWARD_POSITIVE, residue: RESIDUE_EXACT, lsdw: 0, sign: true, expected_round_up: false },
+    TC { rounding: Round::ROUND_TOWARD_POSITIVE, residue: RESIDUE_EXACT, lsdw: 7, sign: false, expected_round_up: false },
+    TC { rounding: Round::ROUND_TOWARD_POSITIVE, residue: RESIDUE_EXACT, lsdw: 9, sign: true, expected_round_up: false },
+    TC { rounding: Round::ROUND_TOWARD_NEGATIVE, residue: RESIDUE_HALF, lsdw: 0, sign: false, expected_round_up: false },
+    TC { rounding: Round::ROUND_TOWARD_NEGATIVE, residue: RESIDUE_HALF, lsdw: 0, sign: true, expected_round_up: true },
+    TC { rounding: Round::ROUND_TOWARD_NEGATIVE, residue: RESIDUE_HALF, lsdw: 3, sign: false, expected_round_up: false },
+    TC { rounding: Round::ROUND_TOWARD_NEGATIVE, residue: RESIDUE_HALF, lsdw: 5, sign: true, expected_round_up: true },
+    TC { rounding: Round::ROUND_TOWARD_NEGATIVE, residue: RESIDUE_LT_HALF, lsdw: 0, sign: false, expected_round_up: false },
+    TC { rounding: Round::ROUND_TOWARD_NEGATIVE, residue: RESIDUE_LT_HALF, lsdw: 0, sign: true, expected_round_up: true },
+    TC { rounding: Round::ROUND_TOWARD_NEGATIVE, residue: RESIDUE_LT_HALF, lsdw: 7, sign: false, expected_round_up: false },
+    TC { rounding: Round::ROUND_TOWARD_NEGATIVE, residue: RESIDUE_LT_HALF, lsdw: 9, sign: true, expected_round_up: true },
+    TC { rounding: Round::ROUND_TOWARD_NEGATIVE, residue: RESIDUE_GT_HALF, lsdw: 0, sign: false, expected_round_up: false },
+    TC { rounding: Round::ROUND_TOWARD_NEGATIVE, residue: RESIDUE_GT_HALF, lsdw: 0, sign: true, expected_round_up: true },
+    TC { rounding: Round::ROUND_TOWARD_NEGATIVE, residue: RESIDUE_GT_HALF, lsdw: 7, sign: false, expected_round_up: false },
+    TC { rounding: Round::ROUND_TOWARD_NEGATIVE, residue: RESIDUE_GT_HALF, lsdw: 9, sign: true, expected_round_up: true },
+    TC { rounding: Round::ROUND_TOWARD_NEGATIVE, residue: RESIDUE_EXACT, lsdw: 0, sign: false, expected_round_up: false },
+    TC { rounding: Round::ROUND_TOWARD_NEGATIVE, residue: RESIDUE_EXACT, lsdw: 0, sign: true, expected_round_up: false },
+    TC { rounding: Round::ROUND_TOWARD_NEGATIVE, residue: RESIDUE_EXACT, lsdw: 9, sign: false, expected_round_up: false },
+    TC { rounding: Round::ROUND_TOWARD_NEGATIVE, residue: RESIDUE_EXACT, lsdw: 1, sign: true, expected_round_up: false },
+];
+
+#[test]
+fn ulp_bias_case() {
+    for tc in ROUNDING_CASES {
+        let is_odd = (tc.lsdw & 1) != 0;
+        let observed = needsRoundUp(tc.rounding, tc.sign, is_odd, tc.residue);
+        assert_eq!(
+            observed, tc.expected_round_up,
+            "{} residue {} sign:{} lsb:{}",
+            tc.rounding.code, tc.residue, tc.sign, tc.lsdw
+        );
+    }
+}

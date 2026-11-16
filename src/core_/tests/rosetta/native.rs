@@ -75,7 +75,9 @@ fn operation_for(name: &str) -> Option<&'static str> {
         "d128_from_bid64" => "from_bid64",
         "d128_from_dpd64" => "from_dpd64",
         "d128_parse" => "parse",
-        _ => return None,
+        // Any other canonical op name (the include values) dispatches by its
+        // CANONICAL token, as Swift's CanonicalOp covers every name.
+        _ => return super::shared::token_for_canonical(name),
     };
     Some(op)
 }

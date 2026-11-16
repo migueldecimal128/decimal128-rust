@@ -8,6 +8,7 @@
 // worst case for reciprocal exactness), plus a deterministic random sweep.
 
 use crate::primitive::*;
+use crate::test_support::SplitMix64;
 
 fn u256_of_pow10(k: i64) -> U256 {
     if k <= 38 {
@@ -70,22 +71,6 @@ fn max_q(k: i64) -> u128 {
     }
 }
 
-struct SplitMix64 {
-    state: u64,
-}
-impl SplitMix64 {
-    fn next(&mut self) -> u64 {
-        self.state = self.state.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = self.state;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        z ^ (z >> 31)
-    }
-    fn next_u128(&mut self) -> u128 {
-        ((self.next() as u128) << 64) | (self.next() as u128)
-    }
-}
-
 #[test]
 fn recipmul256_boundary_vectors_all_k() {
     // m*10^k + {0, 1, half-1, half, half+1, 10^k-1} for m in {0,1,2,3, maxQ/2,
@@ -127,9 +112,7 @@ fn recipmul256_boundary_vectors_all_k() {
 
 #[test]
 fn recipmul256_random_sweep_all_k() {
-    let mut rng = SplitMix64 {
-        state: 0x0F1E_2D3C_4B5A_6987,
-    };
+    let mut rng = SplitMix64(0x0F1E_2D3C_4B5A_6987);
     for k in 1..=77 {
         let ten_k = u256_of_pow10(k);
         for _ in 0..1500 {

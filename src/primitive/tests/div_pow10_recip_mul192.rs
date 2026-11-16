@@ -7,6 +7,7 @@
 // bitLen(x) <= 190 + pow10. Boundary vectors + a deterministic random sweep.
 
 use crate::primitive::*;
+use crate::test_support::SplitMix64;
 
 fn u256_of_pow10(k: i64) -> U256 {
     if k <= 38 {
@@ -69,22 +70,6 @@ fn max_q(k: i64) -> u128 {
     }
 }
 
-struct SplitMix64 {
-    state: u64,
-}
-impl SplitMix64 {
-    fn next(&mut self) -> u64 {
-        self.state = self.state.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = self.state;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        z ^ (z >> 31)
-    }
-    fn next_u128(&mut self) -> u128 {
-        ((self.next() as u128) << 64) | (self.next() as u128)
-    }
-}
-
 #[test]
 fn recipmul192_boundary_vectors_all_k() {
     let max256 = U256::new(-1, -1, -1, -1);
@@ -124,9 +109,7 @@ fn recipmul192_boundary_vectors_all_k() {
 
 #[test]
 fn recipmul192_random_sweep_all_k() {
-    let mut rng = SplitMix64 {
-        state: 0x0192_0192_0192_0192,
-    };
+    let mut rng = SplitMix64(0x0192_0192_0192_0192);
     for k in 1..=77 {
         let ten_k = u256_of_pow10(k);
         for _ in 0..1500 {
@@ -160,4 +143,94 @@ fn recipmul192_random_sweep_all_k() {
             }
         }
     }
+}
+
+// MARK: - Dispatch (BigInt oracle)
+
+use crate::core_::div_256_pow10_q128res;
+use crate::test_support::{BI, big128, random_below, ten, u256_of};
+
+fn big_fits_191(x: &BI, k: i64) -> bool {
+    (x >> (k - 1)) < (BI::from(1) << 191)
+}
+
+fn expected_residue_big(r: &BI, pow: &BI) -> Residue {
+    if *r == BI::from(0) {
+        return RESIDUE_EXACT;
+    }
+    match (r << 1u32).cmp(pow) {
+        core::cmp::Ordering::Less => RESIDUE_LT_HALF,
+        core::cmp::Ordering::Equal => RESIDUE_HALF,
+        core::cmp::Ordering::Greater => RESIDUE_GT_HALF,
+    }
+}
+
+// The dispatch gate: bitLen(x) <= 190 + pow10  <=>  A = x>>(pow10-1) < 2^191.
+#[test]
+fn dispatch_gate_equivalence() {
+    let mut rng = SplitMix64(0x0DE7_0DE7_0DE7_0DE7);
+    let two256 = BI::from(1) << 256;
+    let mut checked = 0;
+    for k in 1..=77 {
+        for _ in 0..500 {
+            let x = random_below(&two256, &mut rng);
+            let xu = u256_of(&x);
+            let bl = bitLen_int_256(xu.dw0, xu.dw1, xu.dw2, xu.dw3);
+            assert_eq!(
+                bl <= 190 + k,
+                big_fits_191(&x, k),
+                "gate mismatch k={k} x={x}"
+            );
+            checked += 1;
+        }
+    }
+    println!("recipmul192 gate: validated {checked} predicates");
+    assert!(checked > 0);
+}
+
+// The Core dispatcher (div_256_pow10_q128res) must be correct on both sides of
+// the gate: 3x3 when A < 2^191, 4x4 otherwise. Inputs have x.hi != 0 (256-path)
+// and straddle the A = 2^191 threshold where it is reachable (k >= ~28).
+#[test]
+fn dispatch_correct_both_branches() {
+    let mut rng = SplitMix64(0x0C0F_FEE0_C0FF_EE00);
+    let one = BI::from(1);
+    let two128 = &one << 128;
+    let two256m1 = (&one << 256) - &one;
+    let (mut took192, mut took256) = (0, 0);
+    for k in 1..=77 {
+        let pow_k = ten(k);
+        let mut max_q = &two128 - &one;
+        let max_q_by_x = &two256m1 / &pow_k;
+        if max_q_by_x < max_q {
+            max_q = max_q_by_x;
+        }
+        let max_q_excl = &max_q + &one;
+        for _ in 0..400 {
+            let q = random_below(&max_q_excl, &mut rng);
+            let r = random_below(&pow_k, &mut rng);
+            let x = &q * &pow_k + &r;
+            if x < two128 || x > two256m1 {
+                continue; // x.hi != 0, < 2^256
+            }
+            let g = div_256_pow10_q128res(u256_of(&x), k);
+            assert_eq!(
+                big128(g.quotDw0, g.quotDw1),
+                q,
+                "dispatch quot 10^{k} x={x}"
+            );
+            assert_eq!(
+                g.residue,
+                expected_residue_big(&r, &pow_k),
+                "dispatch residue 10^{k} x={x}"
+            );
+            if big_fits_191(&x, k) {
+                took192 += 1;
+            } else {
+                took256 += 1;
+            }
+        }
+    }
+    println!("recipmul192 dispatch: 3x3-branch {took192}, 4x4-branch {took256}");
+    assert!(took192 > 0 && took256 > 0); // both branches genuinely exercised
 }
