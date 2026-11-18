@@ -139,7 +139,7 @@ fn pownFNZ(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D128 
     // (pownFNZ_negative_d48). n = -1 is a single correctly rounded divide, so it
     // keeps the D128 path below.
     if n < -1 {
-        return pownFNZ_negative_d48(x, n.unsigned_abs(), rounding, ctxnull);
+        return pownFNZ_negative_d48(x, n, rounding, ctxnull);
     }
     // n = -1: raise to |n| then reciprocate. Choosing raise-first vs
     // reciprocate-first by the estimated result exponent avoids a spurious
@@ -432,13 +432,14 @@ pub(crate) fn pown_negativeExactCoeff(
     ))
 }
 
-/// pown for n <= -2, m = |n| as u64: the exact rule, else pown_d48Negative.
-fn pownFNZ_negative_d48(x: D128, n: u64, rounding: Round, ctxnull: Option<&Context>) -> D128 {
-    verify!("", n >= 2);
-    if let Some(exact) = pownNegativeExact(x, n, rounding, ctxnull) {
+/// pown for n <= -2: the exact rule, else pown_d48Negative.
+fn pownFNZ_negative_d48(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D128 {
+    verify!("", n <= -2);
+    let abs_pow = (-n) as u64;
+    if let Some(exact) = pownNegativeExact(x, abs_pow, rounding, ctxnull) {
         return exact;
     }
-    pown_d48Negative(d48_fromD128(x, d128_signFlag(x)), n, rounding, ctxnull)
+    pown_d48Negative(d48_fromD128(x, d128_signFlag(x)), abs_pow, rounding, ctxnull)
 }
 
 // MARK: - exact builders
