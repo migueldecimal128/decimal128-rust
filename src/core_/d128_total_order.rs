@@ -95,7 +95,13 @@ fn compareTotalMagNaN(x: D128, y: D128, xNaN: bool, yNaN: bool) -> i64 {
 
 #[inline(always)]
 fn cmp_int(a: i64, b: i64) -> i64 {
-    (a > b) as i64 - (a < b) as i64
+    if a < b {
+        return -1;
+    }
+    if a > b {
+        return 1;
+    }
+    0
 }
 
 #[inline(always)]
