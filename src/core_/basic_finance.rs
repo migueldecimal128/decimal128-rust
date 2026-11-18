@@ -10,6 +10,7 @@ use super::*;
 use crate::verify::demand;
 
 const FIN_ONE: D128 = d128_fromInt64(1);
+const FIN_HALF_CENT: D128 = D128 { ubdLo64: 5, ubdHi64: 0xFFF4_0000_0000_0000_u64 as i64 }; // 0.005
 
 // MARK: - Simple & compound interest
 
@@ -69,7 +70,6 @@ pub(crate) fn d128_amortizationSchedule_tte(
         numPayments <= 100_000,
     );
     let payment = d128_mortgagePayment_tte(principal, periodicRate, numPayments);
-    let half_cent = d128_parse("0.005").unwrap();
     let mut rows: Vec<AmortizationRow> = Vec::with_capacity(numPayments.max(0) as usize);
     let mut balance = principal;
     let mut p = 1;
@@ -77,7 +77,7 @@ pub(crate) fn d128_amortizationSchedule_tte(
         let interest = d128_multiply_tte(balance, periodicRate);
         let principal_paid = d128_subtract_tte(payment, interest);
         balance = d128_subtract_tte(balance, principal_paid);
-        if p == numPayments && d128_isLess(d128_abs(balance), half_cent) {
+        if p == numPayments && d128_isLess(d128_abs(balance), FIN_HALF_CENT) {
             balance = D128_ZERO;
         }
         rows.push(AmortizationRow {

@@ -16,6 +16,10 @@
 use super::*;
 use crate::primitive::*;
 
+const D48_COMPOUND_ONE: D48 = D48::from_raw(0, 1, 0, 0);
+
+const D128_COMPOUND_ONE: D128 = d128_fromInt64(1);
+
 pub(crate) fn d128_compound_tte(x: D128, n: i64) -> D128 {
     d128_compound_rnd_ctxnull(x, n, Round::ROUND_TIES_TO_EVEN, None)
 }
@@ -68,7 +72,7 @@ fn compoundFNZ(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D
     // t = 1 + x nor round-to-odd (PownLargeNWorkOrder.md LN-4).
     if n.unsigned_abs() > POWN_LARGE_N {
         if d128_signFlag(x) {
-            let cmp = cmpMagFnzFnz(x, d128_fromInt64(1));
+            let cmp = cmpMagFnzFnz(x, D128_COMPOUND_ONE);
             if cmp > 0 {
                 return ctxSignalInvalidOperation_ctxnull(
                     ctxnull,
@@ -86,7 +90,7 @@ fn compoundFNZ(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D
     let span = compoundOnePlusXSpan(x);
     if span <= 34 {
         // 1 + x is an exact D128: the add below never rounds.
-        let t = d128_add_rnd_ctxnull(d128_fromInt64(1), x, rounding, ctxnull);
+        let t = d128_add_rnd_ctxnull(D128_COMPOUND_ONE, x, rounding, ctxnull);
         if d128_signFlag(t) && !d128_isZER(t) {
             return ctxSignalInvalidOperation_ctxnull(
                 ctxnull,
@@ -104,7 +108,7 @@ fn compoundFNZ(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D
     }
     // t = 1 + x in D48. Rounding to 48 digits never changes the sign or makes a
     // non-zero sum zero, so the sign and zero tests below are exact.
-    let mut t = d48_add(d48_fromInt32(1), d48_fromD128(x, d128_signFlag(x)));
+    let mut t = d48_add(D48_COMPOUND_ONE, d48_fromD128(x, d128_signFlag(x)));
     if d48_signFlag(t) && !d48_isZero(t) {
         return ctxSignalInvalidOperation_ctxnull(
             ctxnull,
@@ -119,7 +123,7 @@ fn compoundFNZ(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D
         return compoundMinusOne(x, n, ctxnull);
     }
     if n == 1 {
-        return d128_add_rnd_ctxnull(d128_fromInt64(1), x, rounding, ctxnull); // one rounding already
+        return d128_add_rnd_ctxnull(D128_COMPOUND_ONE, x, rounding, ctxnull); // one rounding already
     }
     if span > D48_DIGITS {
         t = compoundRoundToOdd(x, t);
@@ -208,7 +212,7 @@ fn compoundOnePlusXSpan(x: D128) -> i64 {
 /// (t - 1 has at most 34 digits); the outer one only needs its sign, which
 /// rounding keeps.
 fn compoundRoundToOdd(x: D128, t48: D48) -> D48 {
-    let one = d48_fromInt32(1);
+    let one = D48_COMPOUND_ONE;
     let x48 = d48_fromD128(x, d128_signFlag(x));
     let r = if d128_sciExp(x) >= D48_DIGITS {
         d48_subtract(one, d48_subtract(t48, x48))

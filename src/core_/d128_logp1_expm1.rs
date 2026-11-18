@@ -16,6 +16,12 @@
 use super::*;
 use crate::primitive::*;
 
+const D48_EXP10M1_MINUS_ONE: D48 = D48::from_raw(0, 50, 0, 0);
+
+const D48_EXP10M1_OVERFLOW: D48 = D48::from_raw(0, 6200, 0, 0);
+
+const D128_LOGP1_ONE: D128 = d128_fromInt64(1);
+
 // Ambiguity bounds, in units of the D48 result's 48th digit (§2; Phase 0 maxima:
 // series 6, log kernel 570, exp kernel 45 units of S). The +1 is the divide by
 // ln 10 / ln 2 (log family).
@@ -133,7 +139,7 @@ fn logP1Dispatch(x: D128, base: i64, rounding: Round, ctxnull: Option<&Context>)
             return x; // +-0, sign and exponent kept
         }
         if d128_signFlag(x) {
-            let cmp = cmpMagFnzFnz(x, d128_fromInt64(1));
+            let cmp = cmpMagFnzFnz(x, D128_LOGP1_ONE);
             if cmp == 0 {
                 return ctxSignalDivByZero_ctxnull(ctxnull, true);
             }
@@ -319,10 +325,10 @@ fn exp10M1FNZ(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     }
     let neg = d128_signFlag(x);
     let xd = d48_fromD128(x, neg);
-    if !neg && d48_cmpMag(xd, d48_fromInt32(6200)) > 0 {
+    if !neg && d48_cmpMag(xd, D48_EXP10M1_OVERFLOW) > 0 {
         return finalizeOverflow_ctxnull(false, rounding, ctxnull); // x > 6200
     }
-    if neg && d48_cmpMag(xd, d48_fromInt32(50)) > 0 {
+    if neg && d48_cmpMag(xd, D48_EXP10M1_MINUS_ONE) > 0 {
         return minusOnePlusTiny(rounding, ctxnull); // x < -50
     }
     if d128_sciExp(x) < SERIES_SCI_EXP {

@@ -11,6 +11,8 @@
 use super::*;
 use crate::primitive::*;
 
+const D128_POW_ONE: D128 = d128_fromInt64(1);
+
 const Q_MAX: i64 = 6111;
 const Q_TINY: i64 = -6176;
 
@@ -48,7 +50,7 @@ pub(crate) fn d128_pow_rnd_ctxnull(
         if d128_isFNZ(x)
             && !d128_signFlag(x)
             && d128_isQNAN(y)
-            && cmpMagFnzFnz(x, d128_fromInt64(1)) == 0
+            && cmpMagFnzFnz(x, D128_POW_ONE) == 0
         {
             return d128_fromInt64(1);
         }
@@ -104,7 +106,7 @@ fn powHugeIntegerY(x: D128, y: D128, rounding: Round, ctxnull: Option<&Context>)
         };
     }
     // |x| == 1: pown's cohort, clamp(y*Q(x), -33, 0); |y| >= 2^31 and Q(x) <= 0.
-    if cmpMagFnzFnz(x, d128_fromInt64(1)) == 0 {
+    if cmpMagFnzFnz(x, D128_POW_ONE) == 0 {
         let q = if d128_qExp(x) < 0 && !y_neg { -33 } else { 0 };
         return d128_oneWithQExp(neg, q);
     }
@@ -131,7 +133,7 @@ fn powInfFnz(y: D128) -> D128 {
 
 // pow(x, ±∞), x finite non-zero or ±∞.
 fn powFnzInf(x: D128, y: D128) -> D128 {
-    if d128_isFNZ(x) && cmpMagFnzFnz(x, d128_fromInt64(1)) == 0 {
+    if d128_isFNZ(x) && cmpMagFnzFnz(x, D128_POW_ONE) == 0 {
         return d128_fromInt64(1); // pow(±1, ±∞) = 1
     }
     let x_less_than_one = d128_isFNZ(x) && d128_sciExp(x) < 0;

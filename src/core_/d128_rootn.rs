@@ -12,6 +12,8 @@
 use super::*;
 use crate::primitive::*;
 
+const D128_ROOTN_ONE: D128 = d128_fromInt64(1);
+
 pub(crate) fn d128_rootn_tte(x: D128, n: i64) -> D128 {
     d128_rootn_rnd_ctxnull(x, n, Round::ROUND_TIES_TO_EVEN, None)
 }
@@ -110,7 +112,7 @@ fn rootnFNZ(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D128
             i += 1;
         }
         if n < 0 {
-            z = d128_divide_rnd_ctxnull(d128_fromInt64(1), z, rounding, ctxnull);
+            z = d128_divide_rnd_ctxnull(D128_ROOTN_ONE, z, rounding, ctxnull);
         }
         return z;
     }

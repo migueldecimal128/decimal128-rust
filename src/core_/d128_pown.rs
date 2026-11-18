@@ -15,6 +15,10 @@
 use super::*;
 use crate::primitive::*;
 
+const D128_TEN: D128 = d128_fromInt64(10);
+
+const D128_ONE: D128 = d128_fromInt64(1);
+
 // MARK: - ladder
 
 pub(crate) fn d128_pown_tte(x: D128, n: i64) -> D128 {
@@ -94,7 +98,7 @@ fn pownFNZ(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D128 
 
     // |x| == 1: result is +-1 carrying the preferred exponent n*Q(x), clamped to [-33, 0].
     // n*Q(x) can overflow for |n| near 2^63; the clamp then needs only its sign.
-    if cmpMagFnzFnz(x, d128_fromInt64(1)) == 0 {
+    if cmpMagFnzFnz(x, D128_ONE) == 0 {
         let q = d128_qExp(x);
         let (p, overflow) = n.overflowing_mul(q);
         let nq = if overflow {
@@ -111,7 +115,7 @@ fn pownFNZ(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D128 
     }
 
     // |x| == 10: an exact power of ten, carrying the preferred cohort exponent.
-    if cmpMagFnzFnz(x, d128_fromInt64(10)) == 0 {
+    if cmpMagFnzFnz(x, D128_TEN) == 0 {
         if n > 6144 {
             return finalizeOverflow_ctxnull(negative, rounding, ctxnull);
         }
@@ -145,9 +149,9 @@ fn pownFNZ(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D128 
         let estimated_result_exp = d128_sciExp(x) * abs_pow;
         if estimated_result_exp < 6100 {
             let raised = pownFNZ(x, abs_pow, rounding, ctxnull);
-            return d128_divide_rnd_ctxnull(d128_fromInt64(1), raised, rounding, ctxnull);
+            return d128_divide_rnd_ctxnull(D128_ONE, raised, rounding, ctxnull);
         }
-        let reciprocal = d128_divide_rnd_ctxnull(d128_fromInt64(1), x, rounding, ctxnull);
+        let reciprocal = d128_divide_rnd_ctxnull(D128_ONE, x, rounding, ctxnull);
         return pownFNZ(reciprocal, abs_pow, rounding, ctxnull);
     }
 
