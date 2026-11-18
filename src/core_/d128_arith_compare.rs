@@ -68,7 +68,9 @@ pub(crate) fn cmpMagFnzFnz(x: D128, y: D128) -> i64 {
     }
     let mut x_aligned = x_coeff;
     let mut y_aligned = y_coeff;
-    let q_delta = d128_qExp(x) - d128_qExp(y);
+    // |qDelta| is bounded by digitLen_max (34 for decimal128) because sciExps
+    // match, so qDelta = digitLen_y - digitLen_x. The binary-bracket pre-check
+    // makes typical qDelta small but doesn't tighten this worst-case bound.
     if q_delta > 0 {
         x_aligned = mulPow10_128_128(x_aligned.dw0(), x_aligned.dw1(), q_delta);
     } else if q_delta < 0 {

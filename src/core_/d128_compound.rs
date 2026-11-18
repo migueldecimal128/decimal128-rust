@@ -144,9 +144,10 @@ fn compoundMinusOne(x: D128, n: i64, ctxnull: Option<&Context>) -> D128 {
 /// A zero power takes the preferred exponent ⌊|n|·min(0, Q(x))⌋.
 fn compoundZeroResult(x: D128, n: i64, result: D128) -> D128 {
     if d128_isZER(result) {
-        let q_preferred =
-            (n.unsigned_abs() as i128 * d128_qExp(x).min(0) as i128).clamp(-6176, 6111);
-        return d128_zero(false, q_preferred as i64);
+        // |n| capped so the product stays in range; Q(x) <= -1 already gives <= -10^4.
+        let abs_n = n.unsigned_abs().min(10_000) as i64;
+        let q_preferred = (abs_n * d128_qExp(x).min(0)).clamp(-6176, 6111);
+        return d128_zero(false, q_preferred);
     }
     result
 }

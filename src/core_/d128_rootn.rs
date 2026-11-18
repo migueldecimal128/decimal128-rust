@@ -324,29 +324,52 @@ fn rootnExact(
     }
     let (ys_c, ys_q) = stripTens(d128_u128(candidate).0, d128_qExp(candidate));
     let (xs_c, xs_q) = stripTens(d128_u128(x).0, d128_qExp(x));
-    let pow2: i128 = 1i128 << shifts;
-    let q_pow = ys_q as i128 * pow2;
+    // ys.q * 2^shifts, shifts <= 63 (|n| <= 2^63). An exact root has |ys.q * 2^shifts|
+    // within a few thousand, so a product that doesn't fit i64 is not exact: `<<` would
+    // drop its high bits silently, hence the round-trip check.
+    let q_pow = ys_q.wrapping_shl(shifts as u32);
+    if q_pow.wrapping_shr(shifts as u32) != ys_q {
+        return None;
+    }
     if !invert {
         let mut p = ys_c;
         let mut j = 0;
         while j < shifts {
-            p = p.checked_mul(p)?;
+            let (t, o) = p.overflowing_mul(p);
+            if o {
+                return None;
+            }
+            p = t;
             j += 1;
         }
-        if (p != xs_c) || (q_pow != xs_q as i128) {
+        if (p != xs_c) || (q_pow != xs_q) {
             return None;
         }
     } else {
         // y^(2^s) * x = P*c_x * 10^(qPow + q_x) must equal 1.
-        let k = -(q_pow + xs_q as i128);
+        let (q_sum, q_sum_overflow) = q_pow.overflowing_add(xs_q);
+        if q_sum_overflow {
+            return None;
+        }
+        let (k, k_overflow) = 0i64.overflowing_sub(q_sum);
+        if k_overflow {
+            return None;
+        }
         if (k < 0) || (k > 231) {
             return None;
         }
-        let (fy_a, fy_b) = twoFive(ys_c)?;
-        let (fx_a, fx_b) = twoFive(xs_c)?;
-        if ((fy_a as i128 * pow2 + fx_a as i128) != k)
-            || ((fy_b as i128 * pow2 + fx_b as i128) != k)
-        {
+        let (Some((fy_a, fy_b)), Some((fx_a, fx_b))) = (twoFive(ys_c), twoFive(xs_c)) else {
+            return None;
+        };
+        // fy.a, fy.b <= 113 (cy < 2^113): past k <= 231 once shifted, unless they are 0.
+        let ya = fy_a.wrapping_shl(shifts as u32);
+        let yb = fy_b.wrapping_shl(shifts as u32);
+        if (ya.wrapping_shr(shifts as u32) != fy_a) || (yb.wrapping_shr(shifts as u32) != fy_b) {
+            return None;
+        }
+        let (a, a_overflow) = ya.overflowing_add(fx_a);
+        let (b, b_overflow) = yb.overflowing_add(fx_b);
+        if a_overflow || b_overflow || (a != k) || (b != k) {
             return None;
         }
     }
