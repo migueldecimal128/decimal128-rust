@@ -13,8 +13,8 @@ use crate::primitive::{
     vReciprocal_64_128_mg,
 };
 
-/// 256/128 -> <=128-bit quotient (the D128 divide hot path): x > 2^128, y > 2^64,
-/// quotient <= 2^128. One reciprocal build + two DIV3BY2 steps.
+/// M&G 256/128 division for the D128 divide: x > 2^128, y > 2^64,
+/// quotient <= 2^128 (divide contract). One reciprocal build + two DIV3BY2 steps.
 pub(crate) fn div_256_128_q128r128_mg(x: U256, y: U128) -> Quot128Rem128 {
     verify!("", y.dw1() != 0);
 
@@ -87,10 +87,11 @@ pub(crate) fn div_256_128_q128r128_mg(x: U256, y: U128) -> Quot128Rem128 {
     )
 }
 
-/// 256/128 -> full quotient (sqrt), up to ~192 bits. The Knuth replacement.
-/// Schoolbook over the 5-limb dividend / 2-limb divisor: the top two limbs give
-/// the 2^192 digit (qh in {0,1}, normalized-divisor property), then one DIV3BY2
-/// per lower limb.
+/// Full-quotient M&G 256/128 division: x > 2^128, y > 2^64, quotient up to
+/// ~192 bits. The sqrt / D38 callers consume the whole U256 quotient (unlike the
+/// divide path's <=128-bit `div_256_128_q128r128_mg`). Schoolbook over the 5-limb
+/// dividend / 2-limb divisor: the top two limbs give the 2^192 digit
+/// (qh in {0,1}, normalized-divisor property), then one DIV3BY2 per lower limb.
 pub(crate) fn div_256_128_q256r128_mg(x: U256, y: U128) -> Quot256Rem128 {
     verify!("", y.dw1() != 0);
 

@@ -15,6 +15,9 @@ use super::quot64_rem128::Quot64Rem128;
 
 // --- Single-word reciprocal (M&G Alg. 3, GMP invert_limb) ---
 
+/// Single-word reciprocal `v` of a normalized 1-word divisor `d` (top bit set):
+/// `v = floor((2^128 - 1) / d) - 2^64`. The value DIV2BY1 (Alg. 4) consumes.
+/// One 128/64 divide. Precondition: `d` normalized (`d >= 2^63`).
 #[inline(always)]
 pub(crate) fn vReciprocal_64_64_mg(d: i64) -> i64 {
     let d = d as u64;
@@ -24,9 +27,10 @@ pub(crate) fn vReciprocal_64_64_mg(d: i64) -> i64 {
 
 // --- Two-word reciprocal (extends Alg. 3; GMP invert_pi1) ---
 
-/// Reciprocal `v` of the normalized 2-word divisor `(d1:d0)` (d1's top bit set):
-/// extends the Alg. 3 reciprocal of `d1` to the two-word divisor. The value
-/// DIV3BY2 (Alg. 5) consumes. One 128/64 divide.
+/// Single-word reciprocal `v` of the normalized 2-word divisor `(d1:d0)` (d1's
+/// top bit set): extends the Alg. 3 single-word reciprocal of `d1` to the
+/// two-word divisor. Returns the value DIV3BY2 (Alg. 5) consumes. One 128/64
+/// divide. Precondition: `d1 >= 2^63`.
 #[inline(always)]
 pub(crate) fn vReciprocal_64_128_mg(d1: i64, d0: i64) -> i64 {
     let d1 = d1 as u64;

@@ -5,6 +5,8 @@
 use super::*;
 use crate::primitive::*;
 
+/// `d128_fma_rnd_ctxnull` is the general body; the `_tte` (bare), `_rnd`,
+/// and `_ctx` forms are thin specializations.
 #[inline(never)]
 pub(crate) fn d128_fma_rnd_ctxnull(
     x: D128,
@@ -112,6 +114,11 @@ fn fmaSlow_rnd_ctxnull(
     )
 }
 
+/// NaN propagation across three operands. sNaN priority: if any operand is
+/// sNaN, signal invalid-op and pick an sNaN to quiet; otherwise pick the
+/// first qNaN in (x, y, a) order. IEEE 754 also requires invalid-op to be
+/// raised if the product would have been 0*INF, even when a NaN is being
+/// propagated.
 #[inline(never)]
 fn fmaNanOperand_ctxnull(x: D128, y: D128, a: D128, ctxnull: Option<&Context>) -> D128 {
     let has_snan = d128_isSNAN(x) || d128_isSNAN(y) || d128_isSNAN(a);
@@ -149,6 +156,8 @@ fn fmaNanOperand_ctxnull(x: D128, y: D128, a: D128, ctxnull: Option<&Context>) -
     quieted
 }
 
+/// Product is zero (x or y is ZER, both finite). a is FIN. Determine the
+/// signed-zero or scaled-FNZ result per IEEE 754.
 #[inline(never)]
 fn fmaZeroProd_ctxnull(
     x: D128,
@@ -183,6 +192,8 @@ fn fmaInfProdCtx(infSign: bool, a: D128) -> D128 {
     d128_infinity(infSign)
 }
 
+/// FNZ * FNZ + (signed zero). Result equals the product with preferred-
+/// exponent rule: result qExp = min(prodQ, aQ) when achievable.
 #[inline(never)]
 fn fmaFnzFnzZer_ctxnull(
     prodSign: bool,
@@ -256,6 +267,9 @@ fn addWideAndFinalize_rnd_ctxnull(
 // right with a residue, which keeps the far-addend case on finalize's 128-bit path.
 const FMA_EXACT_ALIGN_DIGITS: i64 = 69;
 
+/// Like-sign path. Result magnitude is |m| + |n| >= |m|.
+/// shiftLeft cap = max(0, targetDigits - m.digitLen()). Truncated bits of n
+/// are at most half an ULP at qAlign, absorbed by residue.
 #[inline(always)]
 fn addWideAndFinalizeLikeSign_rnd_ctxnull(
     sign: bool,

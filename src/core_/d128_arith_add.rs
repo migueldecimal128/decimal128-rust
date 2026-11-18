@@ -19,9 +19,9 @@ pub(crate) fn d128_add_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
     d128_add_rnd_ctxnull(x, y, ctx.round, Some(ctx))
 }
 
-// Fast path: same sign and exponent, coefficient sum fits. Everything else
-// tail-calls the #[inline(never)] d128_add_slow_rnd_ctxnull, so this body stays
-// tiny and inlines (through the _tte/_rnd/_ctx wrappers) into the + operator.
+// Fast entry: same sign and exponent, and a coefficient sum that fits in 112
+// bits, returns directly (no rounding, no flags). Every other case tail-calls
+// the out-of-line d128_add_slow_rnd_ctxnull.
 #[inline(always)]
 pub(crate) fn d128_add_rnd_ctxnull(
     x: D128,
@@ -29,6 +29,8 @@ pub(crate) fn d128_add_rnd_ctxnull(
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> D128 {
+    // The slow entry is #[inline(never)]; this body stays tiny and inlines (via
+    // _tte/_rnd/_ctx) into the operator.
     let x_hi49 = d128_hi49(x);
     let y_hi49 = d128_hi49(y);
     let hi49_sum = x_hi49.wrapping_add(y_hi49);
@@ -44,6 +46,8 @@ pub(crate) fn d128_add_rnd_ctxnull(
     d128_add_slow_rnd_ctxnull(x, y, rounding, ctxnull)
 }
 
+/// Slow entry: the non-finite, zero, and general finite-nonzero cases. Kept out
+/// of line so the fast entry stays small.
 #[inline(never)]
 pub(crate) fn d128_add_slow_rnd_ctxnull(
     x: D128,
@@ -89,8 +93,10 @@ pub(crate) fn d128_add_slow_rnd_ctxnull(
     addFnzFnz_rnd_ctxnull(x, y, rounding, ctxnull)
 }
 
-// `pub(crate)` (was file-private) so d128_arith_sub.rs's negate-and-add path
-// can reach it after the Add/Sub file split.
+// Finite-nonzero + finite-nonzero add core: nearly aligned operands are
+// aligned exactly, the rest go to the unaligned kernels. Subtract delegates
+// here through subtract(x, y) = add(x, negate(y)), so it is module-internal
+// rather than file-private.
 #[inline(never)]
 pub(crate) fn addFnzFnz_rnd_ctxnull(
     x: D128,
@@ -98,6 +104,8 @@ pub(crate) fn addFnzFnz_rnd_ctxnull(
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> D128 {
+    // pub(crate) (was file-private) so d128_arith_sub.rs's negate-and-add path can
+    // reach it.
     let q_aligned = d128_qExp(x).min(d128_qExp(y));
     let abs_x_shift = d128_qExp(x) - q_aligned; // one is zero
     let abs_y_shift = d128_qExp(y) - q_aligned; // one is zero
@@ -293,6 +301,9 @@ fn addNonFinite_rnd_ctxnull(x: D128, y: D128, ctxnull: Option<&Context>) -> D128
 
 // MARK: - Shared helpers
 
+/// Lowers x's exponent toward otherExp by scaling its coefficient up into the
+/// free digits, exactly (the value is unchanged). Returns x unchanged when
+/// there is no headroom or otherExp >= qExp(x). Shared with fma.
 pub(crate) fn preferMinimumQExp_exact(x: D128, otherExp: i64) -> D128 {
     let x_sign = d128_signFlag(x);
     let x_q = d128_qExp(x);

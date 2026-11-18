@@ -112,6 +112,7 @@ pub(crate) fn subAbs_d128swap_128x128(xDw0: i64, xDw1: i64, yDw0: i64, yDw1: i64
 }
 
 /// Returns `|x - y|` and whether the operands were swapped (y > x).
+/// Single-pass borrow chain + branch-free conditional negate (D2).
 pub(crate) fn subAbs_d256swap_256x128(
     xDw0: i64,
     xDw1: i64,
@@ -134,6 +135,7 @@ pub(crate) fn subAbs_d256swap_256x128(
 }
 
 /// Returns `|x - y|` and whether the operands were swapped (y > x).
+/// Single-pass borrow chain + branch-free conditional negate (D2).
 pub(crate) fn subAbs_d256swap_256x256(
     xDw0: i64,
     xDw1: i64,

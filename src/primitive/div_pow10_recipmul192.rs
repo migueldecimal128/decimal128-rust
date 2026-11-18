@@ -12,11 +12,21 @@ use super::residue::{RESIDUE_EXACT, RESIDUE_GT_HALF, RESIDUE_HALF, RESIDUE_LT_HA
 use super::u256::{U256, shr_256_256, shr1_256_256};
 use crate::verify::impossible;
 
-// 192x192 -> 384 product as six u64 limbs (r[0] least significant). Comba with a
-// (acc_lo: u128, acc_hi: u64) accumulator; 9 macs / 6 columns. Mirrors mul512.
+// Full 192x192 -> 384 product, M supplied as its three dwords m0/m1/m2.
+// A comba over the 256 kernel's accumulator and mac/emit helpers, 9 macs across
+// 6 columns:
+//   r0: a0*m0
+//   r1: a1*m0 + a0*m1
+//   r2: a2*m0 + a1*m1 + a0*m2
+//   r3: a2*m1 + a1*m2
+//   r4: a2*m2
+//   r5: final carry
 #[inline(always)]
 #[allow(unused_assignments)] // the final emit! clears acc_hi, never re-read
 fn mul384_192x192(a: [u64; 3], m: [u64; 3]) -> [u64; 6] {
+    // Returns the product as six u64 limbs (r[0] least significant); a comba with a
+    // (acc_lo: u128, acc_hi: u64) accumulator. The final emit! clears acc_hi, never
+    // re-read.
     let mut acc_lo: u128 = 0;
     let mut acc_hi: u64 = 0;
     let mut r = [0u64; 6];
@@ -89,6 +99,13 @@ fn low_bits_nonzero_192(x: U256, n: i64) -> bool {
     lo != 0 || (hi & ((1u128 << (n - 128)) - 1)) != 0
 }
 
+/// 3x3 recipmul kernel for x / 10^pow10 when the stripped dividend A = x >>
+/// (pow10 - 1) fits 3 limbs (A < 2^191), pow10 1..77. A narrowed sibling of the
+/// 4x4 divPow10_q128res_256_recipmul: the reciprocal M also fits 3 limbs, so
+/// the reciprocal multiply is a 192*192->384 comba, 9 64*64 macs against the
+/// 4x4's 16 (PrimitiveLayer.md D52). Same 128-bit quotient and classified
+/// residue. Backs Core's div_256_pow10_q128res dispatch when bitLen(x) <= 190 +
+/// pow10.
 pub(crate) fn divPow10_q128res_192_recipmul(
     xDw0: i64,
     xDw1: i64,

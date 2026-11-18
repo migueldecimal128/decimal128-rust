@@ -54,6 +54,8 @@ pub(crate) fn u256DivRem_128(x: U256, y: U128) -> Quot128Rem128 {
     Quot128Rem128::new(qr.quotDw0, qr.quotDw1, qr.remDw0, qr.remDw1)
 }
 
+/// x / y with the residue of the discarded remainder (128-bit divisor; the
+/// quotient fits in 128 bits). The divider behind D128 divide.
 #[inline(always)]
 pub(crate) fn u256DivResidue_128(x: U256, y: U128) -> Quot128Residue {
     let qr = u256DivRem_128(x, y);

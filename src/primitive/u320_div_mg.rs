@@ -16,7 +16,7 @@ use super::reciprocal_div_mg::{
 use super::u320::{U192, U320, bitLen_int_320, limbs_320};
 use crate::verify::demand;
 
-/// x / y and x mod y for a nonzero y < 2^160 and any x < 2^320.
+/// x / y and x mod y for a nonzero y < 2^160 (as a U192) and any x < 2^320.
 pub(crate) fn divRem_320_160_mg(x: U320, y: U192) -> Quot320Rem160 {
     let y3 = U320::from_u192(y);
     demand("division by zero", !y.is_zero());

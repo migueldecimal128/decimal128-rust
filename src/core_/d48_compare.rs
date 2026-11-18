@@ -10,6 +10,13 @@
 use super::d48::{D48, d48_isZero, d48_qExp, d48_sciExp, d48_u320};
 use crate::primitive::{cmp_int_320x320, mulPow10_320};
 
+/// Magnitude comparison over D48: -1 / 0 / +1.
+///
+/// One deliberate difference from d38_cmpMag: D38 aligns by multiplying the
+/// larger-exponent coefficient up, which needs the exponent gap to fit the wide
+/// type. D48 first compares scientific
+/// exponents (exact for nonzero values), so any gap is safe; alignment then
+/// needs at most 47 extra digits.
 pub(crate) fn d48_cmpMag(x: D48, y: D48) -> i64 {
     let x_zero = d48_isZero(x);
     let y_zero = d48_isZero(y);

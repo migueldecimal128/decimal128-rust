@@ -18,12 +18,16 @@ use super::u320::{U320, lowBitsNonZero_320, shr_320_320};
 use super::u320_mul::mulWide_640_320x320;
 use super::u320_pow10::cmp_int_320_pow10;
 
+/// The 320-bit-dividend recipmul divPow10 kernel for the D48 domain: x / 10^k
+/// with the residue of the discarded digits. Contract: 1 <= k <= 96, x < 10^96
+/// (every D48 intermediate).
 pub(crate) fn divPow10_q320res_320_recipmul(x: U320, k: i64) -> Quot320Residue {
     recipmul320(x, k)
 }
 
 // Fixed-k entry points for d48_finalize_320's common drops: a 95-96-digit
-// product loses 47 or 48 digits, a 49-digit quotient 1.
+// product loses 47 or 48 digits, a 49-digit quotient 1. With k a constant, the
+// table reads, the shift amounts and the limb selection fold at compile time.
 pub(crate) fn divPow10_q320res_320_recipmul_48(x: U320) -> Quot320Residue {
     recipmul320(x, 48)
 }

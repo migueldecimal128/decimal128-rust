@@ -152,8 +152,8 @@ pub(crate) fn mulPow10_320(x: U320, k: i64) -> U320 {
     mulTrunc_320(x, m, m_len)
 }
 
-/// x * m for an m_len-limb m, the product known to fit 320 bits:
-/// operand-scanning schoolbook over x's nonzero limbs and m's limbs only.
+/// x * m for an mLen-limb m, the product known to fit 320 bits: operand-scanning
+/// schoolbook over x's nonzero limbs and m's limbs only.
 #[inline(always)]
 pub(crate) fn mulTrunc_320(x: U320, m: [u64; 5], mLen: usize) -> U320 {
     let a = limbs_320(x);

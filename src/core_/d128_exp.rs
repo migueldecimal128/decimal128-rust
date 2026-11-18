@@ -18,6 +18,12 @@ pub(crate) fn d128_exp_rnd(x: D128, rnd: Round) -> D128 {
 pub(crate) fn d128_exp_ctx(x: D128, ctx: &Context) -> D128 {
     d128_exp_rnd_ctxnull(x, ctx.round, Some(ctx))
 }
+/// IEEE 754-2019 Section 9.2 exp(x) = e^x. The finite nonzero magnitude is
+/// computed in the 48-digit D48 domain (range reduction, a [12/12] Pade
+/// approximant, three squarings), then rounded once with the caller's rounding.
+/// A non-special result is irrational, hence always inexact. Correctly rounded,
+/// except within the documented 1-ulp gap (CrossPlatformArchitecture.md,
+/// "Transcendental accuracy").
 pub(crate) fn d128_exp_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     expDispatch(x, false, rounding, ctxnull)
 }

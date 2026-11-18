@@ -7,6 +7,8 @@ use crate::primitive::*;
 
 // MARK: - Tri-state cores
 
+/// IEEE 754 quiet compare core. NaN operands yield `.unordered`.
+/// Signaling NaNs do not signal under `Quiet` (flags discarded).
 fn comparePartialQuiet754(x: D128, y: D128) -> Comparison754 {
     if bothFinite(x, y) {
         return compareFinFin(x, y);
@@ -17,6 +19,8 @@ fn comparePartialQuiet754(x: D128, y: D128) -> Comparison754 {
     compareNonFinite(x, y)
 }
 
+/// IEEE 754 signaling compare core. Same as `comparePartialQuiet754` but signals
+/// invalid on any NaN (quiet or signaling). Under `Quiet`, signaling is a no-op.
 fn comparePartialSignaling754(x: D128, y: D128) -> Comparison754 {
     if bothFinite(x, y) {
         return compareFinFin(x, y);
@@ -30,16 +34,22 @@ fn comparePartialSignaling754(x: D128, y: D128) -> Comparison754 {
 
 // MARK: - Int boundary
 
+/// IEEE 754 quiet compare. Returns a `CMP754_*` code; NaN operands yield
+/// `CMP754_UNORDERED`.
 pub(crate) fn d128_comparePartial(x: D128, y: D128) -> i64 {
     comparePartialQuiet754(x, y).rawValue()
 }
 
+/// IEEE 754 signaling compare. As `d128_comparePartial`, but signals invalid on any
+/// NaN. Returns a `CMP754_*` code.
 pub(crate) fn d128_comparePartialSignaling(x: D128, y: D128) -> i64 {
     comparePartialSignaling754(x, y).rawValue()
 }
 
 // MARK: - Magnitude compare (FNZ vs FNZ)
 
+/// Magnitude compare of two finite-nonzero values: -1 / 0 / +1. Shared with the
+/// add and subtract cores.
 pub(crate) fn cmpMagFnzFnz(x: D128, y: D128) -> i64 {
     verify!("", d128_isFNZ(x) && d128_isFNZ(y));
     let q_delta = d128_qExp(x) - d128_qExp(y);
@@ -140,16 +150,22 @@ pub(crate) fn d128_isUnordered(x: D128, y: D128) -> bool {
 pub(crate) fn d128_isOrdered(x: D128, y: D128) -> bool {
     comparePartialQuiet754(x, y) != Comparison754::UNORDERED
 }
+/// `not(x > y)` -- true when `x <= y` or unordered. Distinct from
+/// `isLessEqual` because NaN cases differ: this returns true on
+/// unordered, the other false.
 pub(crate) fn d128_isNotGreater(x: D128, y: D128) -> bool {
     comparePartialQuiet754(x, y) != Comparison754::GT
 }
+/// `not(x < y)` -- true when `x >= y` or unordered.
 pub(crate) fn d128_isNotLess(x: D128, y: D128) -> bool {
     comparePartialQuiet754(x, y) != Comparison754::LT
 }
+/// True when `x > y` or unordered.
 pub(crate) fn d128_isGreaterUnordered(x: D128, y: D128) -> bool {
     let r = comparePartialQuiet754(x, y);
     r == Comparison754::GT || r == Comparison754::UNORDERED
 }
+/// True when `x < y` or unordered.
 pub(crate) fn d128_isLessUnordered(x: D128, y: D128) -> bool {
     let r = comparePartialQuiet754(x, y);
     r == Comparison754::LT || r == Comparison754::UNORDERED
@@ -313,6 +329,7 @@ pub(crate) fn d128_isEqual_ctx(x: D128, y: D128, ctx: &Context) -> bool {
 }
 
 // Remaining 22+22 predicate fill-in (the Intel corpus exercises the full set).
+
 pub(crate) fn d128_isNotEqual_ctx(x: D128, y: D128, ctx: &Context) -> bool {
     comparePartialQuiet754_ctx(x, y, ctx) != Comparison754::EQ
 }

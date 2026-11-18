@@ -16,6 +16,8 @@ use crate::primitive::{
 };
 use crate::verify::impossible;
 
+/// x / 10^pow10 with the residue of the discarded digits. Tolerant entry point:
+/// pow10 in 0...13000, in any relation to digitLen(x).
 pub(crate) fn div_128_pow10_checked_q128res(x: U128, pow10: i64) -> Quot128Residue {
     verify!("", pow10 >= 0 && pow10 <= 13000);
     if pow10 == 0 {
@@ -38,6 +40,8 @@ pub(crate) fn div_128_pow10_checked_q128res(x: U128, pow10: i64) -> Quot128Resid
     Quot128Residue::from_quot(U128(0), residue)
 }
 
+/// x / 10^pow10 with the residue of the discarded digits. Requires 1 <= pow10 <
+/// digitLen(x).
 pub(crate) fn div_128_pow10_q128res(x: U128, pow10: i64) -> Quot128Residue {
     verify!("", pow10 >= 1 && pow10 < digitLen_int_128(x.dw0(), x.dw1()));
     // A single reciprocal-multiply kernel covers pow10 2..38 uniformly,
@@ -82,7 +86,7 @@ pub(crate) fn div_256_pow10_checked_q256res(x: U256, pow10: i64) -> Quot256Resid
     Quot256Residue::from_quot(U256::zero(), residue)
 }
 
-// Currently only used by AddWide.
+// currently only used by AddWide
 #[inline(always)]
 pub(crate) fn div_256_pow10_q256res(x: U256, pow10: i64) -> Quot256Residue {
     let mut pow10_remaining = pow10;

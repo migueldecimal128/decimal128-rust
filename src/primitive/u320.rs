@@ -291,7 +291,7 @@ pub(crate) fn shr_320_320(x: U320, n: i64) -> U320 {
 }
 
 /// The low-n-bits mask for limb i (bits 64i .. 64i+63): all ones, partial or
-/// none.
+/// none, branch-free.
 #[inline(always)]
 fn lowMaskLimb(n: i64, i: i64) -> u64 {
     let m = n - 64 * i; // bits of this limb below n
@@ -318,9 +318,10 @@ pub(crate) fn lowBitsNonZero_320(x: U320, n: i64) -> bool {
 
 // MARK: - Add / sub
 
-/// x + y; 320-bit overflow is impossible by contract (panics).
+/// x + y, trapping on 320-bit overflow.
 #[inline(always)]
 pub(crate) fn add_320_320x320(x: U320, y: U320) -> U320 {
+    // Overflow panics.
     let (r0, c0) = (x.dw0 as u64).overflowing_add(y.dw0 as u64);
     let (s1, c1a) = (x.dw1 as u64).overflowing_add(y.dw1 as u64);
     let (r1, c1b) = s1.overflowing_add(c0 as u64);
@@ -336,15 +337,16 @@ pub(crate) fn add_320_320x320(x: U320, y: U320) -> U320 {
     U320::new(r0 as i64, r1 as i64, r2 as i64, r3 as i64, r4 as i64)
 }
 
-/// x + y for a one-limb y; 320-bit overflow is impossible by contract.
+/// x + y for a one-limb y, trapping on 320-bit overflow.
 #[inline(always)]
 pub(crate) fn add_320_320x64(x: U320, y: i64) -> U320 {
     add_320_320x320(x, U320::from_dw0(y))
 }
 
-/// x - y; underflow (x < y) is impossible by contract (panics).
+/// x - y, trapping on underflow (x < y).
 #[inline(always)]
 pub(crate) fn sub_320_320x320(x: U320, y: U320) -> U320 {
+    // Underflow panics.
     let (r0, b0) = (x.dw0 as u64).overflowing_sub(y.dw0 as u64);
     let (s1, b1a) = (x.dw1 as u64).overflowing_sub(y.dw1 as u64);
     let (r1, b1b) = s1.overflowing_sub(b0 as u64);

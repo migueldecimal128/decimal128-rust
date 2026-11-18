@@ -52,6 +52,10 @@ pub(crate) fn d128_lnp1_rnd(x: D128, rnd: Round) -> D128 {
 pub(crate) fn d128_lnp1_ctx(x: D128, ctx: &Context) -> D128 {
     d128_lnp1_rnd_ctxnull(x, ctx.round, Some(ctx))
 }
+/// IEEE 754-2019 Section 9.2 lnp1(x) = ln(1 + x), computed in D48 with one
+/// final rounding: accurate for x near 0, where ln(1 + x) composed in
+/// decimal128 loses digits. Correctly rounded, except within the documented
+/// 1-ulp gap (CrossPlatformArchitecture.md, "Transcendental accuracy").
 pub(crate) fn d128_lnp1_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     logP1Dispatch(x, LOGP1_BASE_E, rounding, ctxnull)
 }
@@ -393,9 +397,9 @@ fn exp10M1Integer(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     }
 }
 
-/// RN (§3): exp10m1 at x = k + delta, k = round(x) in [-34, -1], sciExp(delta) + k <
+/// RN (Section 3): exp10m1 at x = k + delta, k = round(x) in [-34, -1], sciExp(delta) + k <
 /// RN_SCI_EXP: 10^x - 1 = (10^k - 1) + 10^k*(10^delta - 1), whose second term is below
-/// D48's resolution; the result is 10^k - 1 nudged by delta's sign.
+/// D48's resolution; the result is 10^k - 1 nudged by delta's sign. nil otherwise.
 fn nearNegativeInteger(xd: D48, rounding: Round, ctxnull: Option<&Context>) -> Option<D128> {
     if !d48_signFlag(xd) {
         return None;
@@ -434,10 +438,10 @@ fn nudgeD128(x: D128, up: bool, rounding: Round, ctxnull: Option<&Context>) -> D
     d48_nudge_320(d128_signFlag(x), d128_qExp(x), c320, up, rounding, ctxnull)
 }
 
-/// R2 (§3), lnp1 / expm1 series path, TINY_SCI_EXP <= sciExp(x) < R2_SCI_EXP, x of
-/// at most 8 significant digits: v2 = x -+ x^2/2 (lnp1 -, expm1 +), exact, nudged
+/// R2 (Section 3), lnp1 / expm1 series path, TINY_SCI_EXP <= sciExp(x) < R2_SCI_EXP, x of
+/// at most 8 significant digits: v2 = x -/+ x^2/2 (lnp1 -, expm1 +), exact, nudged
 /// toward x's sign (the x^3 term has x's sign in both). Only such x can put v2 on
-/// a decimal128 point or midpoint. None when the gate fails.
+/// a decimal128 point or midpoint. nil when the gate fails.
 fn secondOrder(x: D128, isExpm1: bool, rounding: Round, ctxnull: Option<&Context>) -> Option<D128> {
     if d128_sciExp(x) >= R2_SCI_EXP {
         return None;

@@ -33,7 +33,7 @@ pub(crate) struct Scaled {
     pub(crate) n: i64,
 }
 
-/// exp(x) = z*10^n via range reduction + [12/12] Padé of r/8 + three squarings.
+/// exp(x) = z*10^n via range reduction + [12/12] Pade of r/8 + three squarings.
 /// The caller has checked sciExp(x) < 6, so n = round(x/ln10) is small.
 pub(crate) fn expScaled_d48(x: D128) -> Scaled {
     let xd = d48_fromD128(x, d128_signFlag(x));
@@ -83,7 +83,7 @@ pub(crate) fn exp10Scaled_d48(xd: D48) -> Scaled {
 /// measured maximum on transc_truth.txt is 42 (d48_bounds); x250 slack.
 pub(crate) const E_EXP_D48: U320 = U320::from_dw0(10_000);
 
-/// +-exp(z)^8 scaled by 10^n, rounded once into decimal128; a non-special exp /
+/// +/-exp(z)^8 scaled by 10^n, rounded once into decimal128; a non-special exp /
 /// exp10 / pow / large-n pown result is irrational, hence Inexact. `sign` is the
 /// result's sign: false except for pown of a negative base to an odd large n
 /// (PownLargeNWorkOrder.md LN-5).
@@ -110,8 +110,8 @@ pub(crate) fn ambiguousScaled(s: Scaled, e: U320) -> bool {
     d48_ambiguous(d48_u320(s.z), d48_qExp(s.z) + s.n, e)
 }
 
-/// +-10^xd when it needs no kernel: an exact integer power, or certain overflow /
-/// underflow. None otherwise. `sign` as for finalizeScaled.
+/// +/-10^xd when it needs no kernel: an exact integer power, or certain overflow /
+/// underflow. nil otherwise. `sign` as for finalizeScaled.
 pub(crate) fn exp10Trivial(
     sign: bool,
     xd: D48,
@@ -154,7 +154,7 @@ pub(crate) fn exp10Trivial(
 
 /// exp(x) for a finite non-zero x. Results within 10^4 units of a rounding
 /// boundary go to the tiny-argument rule; one it doesn't decide is rounded as
-/// is (the documented 1-ulp gap, CrossPlatformArchitecture.md §12).
+/// is (the documented 1-ulp gap, CrossPlatformArchitecture.md).
 pub(crate) fn expImplFNZ_d48(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     // |x| >= 10^6: exp certainly overflows (x > 0) or underflows to 0 (x < 0).
     if d128_sciExp(x) >= 6 {

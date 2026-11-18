@@ -61,8 +61,8 @@ static RMP10_128_S128: [u8; 39] = [
     34, 34, 36, 38, 41, 42, 41, 44, 44, 46, 49, 50, 50,
 ];
 
-// Dword accessors over the RMP10_128_M table (native-128: one u128 slot per k);
-// dw0/dw1 are the low/high 64 bits of the 5^k reciprocal M. Mirrors rmp10_256_dw*.
+// Dword accessors over the RMP10_128_M table; dw0/dw1 are the low/high 64 bits
+// of the 5^k reciprocal M. Mirrors rmp10_256_dw*.
 #[inline(always)]
 fn rmp10_128_dw0(k: i64) -> i64 {
     RMP10_128_M[k as usize] as i64
@@ -72,6 +72,10 @@ fn rmp10_128_dw1(k: i64) -> i64 {
     (RMP10_128_M[k as usize] >> 64) as i64
 }
 
+/// Single reciprocal-multiply kernel for x / 10^pow10 (128-bit dividend), pow10
+/// 1..38, returning the quotient and the classified residue. One 128*128->256
+/// multiply plus a shift, uniform across the whole range. Backs Core's divPow10
+/// dispatch for pow10 >= 2 (pow10 == 1 keeps the divide-by-10 magic).
 pub(crate) fn divPow10_q128res_128_recipmul(xDw0: i64, xDw1: i64, pow10: i64) -> Quot128Residue {
     if pow10 > 0 && pow10 <= 38 {
         let m =

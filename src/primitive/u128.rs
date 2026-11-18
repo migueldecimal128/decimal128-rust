@@ -23,7 +23,8 @@ impl U128 {
         (self.0 >> 64) as i64
     }
 
-    /// Parse a decimal magnitude; aborts on malformed input (debug carve-out).
+    /// Parses a decimal magnitude into a U128; malformed input is impossible (a
+    /// debug carve-out).
     pub(crate) fn from(s: &str) -> U128 {
         if let Ok(c) = s.parse::<u128>() {
             return U128(c);

@@ -63,8 +63,7 @@ impl U256 {
         U256::from_lo(1)
     }
 
-    // Primitive-interior sugar (§3.4); core uses bitLen_int_256. Used by the
-    // 256÷64 divisor-width dispatch.
+    // Primitive-interior sugar (Section 3.4); internal -- core uses bitLen_int_256.
     #[inline(always)]
     pub(crate) fn bitLen(self) -> i64 {
         let hi = self.hi();
@@ -82,6 +81,9 @@ impl U256 {
 // extracts 19-digit chunks via the 256/64 divide.
 #[cfg(feature = "std")]
 impl U256 {
+    /// Parses an unsigned decimal string (underscores allowed, leading zeros
+    /// stripped), accumulating 19-digit chunks. Up to 77 significant digits;
+    /// anything else is impossible.
     pub(crate) fn from(str: &str) -> U256 {
         let mut result = U256::zero();
         let mut accumulator19: u64 = 0;
@@ -186,6 +188,7 @@ pub(crate) fn shl1_256_256(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64) -> U256 {
 }
 
 /// Returns `x` shifted right by exactly 1 bit.
+/// The bottom bit of `hi` flows into the top bit of the new `lo`.
 #[inline(always)]
 pub(crate) fn shr1_256_256(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64) -> U256 {
     let lo = fromLoHi_128_64x64(xDw0, xDw1).0;
@@ -195,7 +198,7 @@ pub(crate) fn shr1_256_256(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64) -> U256 {
     U256::from_hi_lo(new_hi, new_lo)
 }
 
-/// Returns `x` shifted right by `n` bits; `n` in `0..256`.
+/// Returns `x` shifted right by `n` bits; `n` in `0..<256`.
 #[inline(always)]
 pub(crate) fn shr_256_256(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64, n: i64) -> U256 {
     verify!("", n >= 0 && n < 256);

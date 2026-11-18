@@ -16,12 +16,15 @@ use super::u128::U128;
 use super::u256::U256;
 use crate::verify::impossible;
 
-// 256x256 -> 512 product as eight u64 limbs (r[0] least significant). Comba with
-// a (acc_lo: u128, acc_hi: u64) accumulator so each column's up-to-four 64x64
-// products never lose carry. Mirrors the swift/C mul512_256x256.
+// Full 256x256 -> 512 product, M supplied as its two 128-bit limbs. A comba
+// whose column accumulator never loses the carry of up to four 64x64 products:
+// columns 0..3 of a 4-limb M = A*Mlo, columns 4..7 = A*Mhi, summed in place.
 #[inline(always)]
 #[allow(unused_assignments)] // the final emit! clears acc_hi, never re-read
 fn mul512_256x256(a: [u64; 4], m: [u64; 4]) -> [u64; 8] {
+    // Returns the product as eight u64 limbs (r[0] least significant); a comba with
+    // a (acc_lo: u128, acc_hi: u64) accumulator. The final emit! clears acc_hi,
+    // never re-read.
     let mut acc_lo: u128 = 0;
     let mut acc_hi: u64 = 0;
     let mut r = [0u64; 8];
@@ -71,11 +74,13 @@ fn mul512_256x256(a: [u64; 4], m: [u64; 4]) -> [u64; 8] {
     r
 }
 
-// Dword accessors over the interleaved RMP10_256_M table (D50): M for index k is
-// the u128 pair (M[k<<1], M[(k<<1)|1]); dw0/dw1 are the low-128 halves, dw2/dw3
-// the high-128 halves. Mirrors the pow10_256_dw0..dw3 surface.
+// Dword accessors over the single interleaved RMP10_256_M table (D50); dw0..dw3
+// are the four 64-bit dwords of M in ascending significance. Mirrors
+// pow10_256_dw*.
 #[inline(always)]
 fn rmp10_256_dw0(k: i64) -> i64 {
+    // Storage: M for index k is the u128 pair (M[k<<1], M[(k<<1)|1]); dw0/dw1 are
+    // the low-128 halves, dw2/dw3 the high-128 halves.
     RMP10_256_M[(k << 1) as usize] as i64
 }
 #[inline(always)]
@@ -108,6 +113,11 @@ fn low_bits_nonzero_256(x: U256, n: i64) -> bool {
     lo != 0 || (hi & ((1u128 << (n - 128)) - 1)) != 0
 }
 
+/// Single reciprocal-multiply kernel for x / 10^pow10 (256-bit dividend,
+/// coefficient above 128 bits), pow10 1..77, returning the 128-bit quotient and
+/// the classified residue. One 256*256->512 multiply plus a shift, uniform
+/// across the whole range (PrimitiveLayer.md D47). Backs Core's
+/// div_256_pow10_q128res dispatch when the high half is nonzero.
 pub(crate) fn divPow10_q128res_256_recipmul(
     xDw0: i64,
     xDw1: i64,

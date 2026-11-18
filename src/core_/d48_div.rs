@@ -8,6 +8,11 @@ use super::d48::*;
 use super::d48_finalize::d48_finalize_320;
 use crate::primitive::{U320, divRem_320_160_mg, mulPow10_320, residueFromRemainderDivisor_320};
 
+/// D48 divide (ties-to-even). Mirrors d38_divide: the numerator is scaled so
+/// the quotient lands in [10^47, 10^49) -- 48 or 49 digits -- and the full U320
+/// quotient goes to d48_finalize_320, which scales the 49-digit case down. So
+/// the result always has exactly 48 digits, exact quotients included. The
+/// division is the 320/160 MG kernel.
 pub(crate) fn d48_divide(x: D48, y: D48) -> D48 {
     verify!("", !d48_isZero(y));
     if d48_isZero(x) {

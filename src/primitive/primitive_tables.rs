@@ -183,9 +183,9 @@ pub(in crate::primitive) static POW10_320_DW: [i64; 160] = [
 
 // MARK: - Read surface
 
-// Region A — 10^p (p <= 38) as one u128 at index p; split into (lo, hi) i64 dwords
-// for the core-facing surface. The index is masked with POW10_BCE so the read is
-// provably in-bounds (BCE).
+// Region A -- 10^p (p <= 38), read as its (lo, hi) i64 dwords for the
+// core-facing surface. The index is masked with POW10_BCE so the read is
+// provably in-bounds (BCE); for in-contract p the mask is a no-op.
 #[inline(always)]
 pub(crate) fn pow10_128_dw0(p: i64) -> i64 {
     verify!("", p <= 38);
@@ -197,10 +197,12 @@ pub(crate) fn pow10_128_dw1(p: i64) -> i64 {
     (POW10[(p & POW10_BCE) as usize] >> 64) as i64
 }
 
-// Region B — 10^(39+i) as a (lo128, hi128) pair at POW10_QUAD_BASE + (i << 1).
-// dw0/dw1 are the lo128 halves, dw2/dw3 the hi128 halves.
+// Region B -- 10^(39+i) as its four dwords dw0..dw3, ascending. `i` is the
+// 0-based index into the region (i = p - 39), so core call sites need no edits.
 #[inline(always)]
 pub(crate) fn pow10_256_dw0(i: i64) -> i64 {
+    // Storage: a (lo128, hi128) pair at POW10_QUAD_BASE + (i << 1); dw0/dw1 are the
+    // lo128 halves, dw2/dw3 the hi128 halves.
     POW10[((POW10_QUAD_BASE + (i << 1)) & POW10_BCE) as usize] as i64
 }
 #[inline(always)]
@@ -218,6 +220,7 @@ pub(crate) fn pow10_256_dw3(i: i64) -> i64 {
 
 // Region C — 10^(78+i) as five dwords at POW10_320_DW[5i .. 5i+4], the entry index
 // masked with POW10_320_BCE (BCE).
+
 #[inline(always)]
 pub(crate) fn pow10_320_dw0(i: i64) -> i64 {
     POW10_320_DW[((i & POW10_320_BCE) * 5) as usize]
@@ -239,20 +242,21 @@ pub(crate) fn pow10_320_dw4(i: i64) -> i64 {
     POW10_320_DW[((i & POW10_320_BCE) * 5 + 4) as usize]
 }
 
-// POW5_64 region — 5^p (p <= 13) as a single i64 limb (5^13 < 2^31, so the sign
-// bit is always clear).
+// POW5_64 region -- 5^p (p <= 13) as a single i64 limb (5^13 < 2^31, so the
+// sign bit is always clear).
 #[inline(always)]
 pub(crate) fn pow5_64(p: i64) -> i64 {
     verify!("", p <= 13);
     POW5_64[(p & POW5_BCE) as usize]
 }
 
-// Whole-value 10^p as a U128 — a direct Region-A element read. Used only by the
-// verify carve-out below (debug-only) and U128_POW10_38; non-verify core reads the
-// dword surface, so no whole-value table read reaches a hot path. Mirrors the
-// Java/Kotlin pow10U128.
+// Whole-value read of table ENTRY e as a U128. Region-A entries are 10^e;
+// Region-B entries are the lo128/hi128 halves of 10^(39 + (e - 39)/2).
 #[inline(always)]
 pub(crate) fn pow10U128(p: i64) -> U128 {
+    // A direct Region-A element read, used only by the verify carve-out below
+    // (debug-only) and U128_POW10_38; non-verify core reads the dword surface, so no
+    // whole-value table read reaches a hot path.
     U128(POW10[(p & POW10_BCE) as usize])
 }
 
@@ -262,7 +266,9 @@ pub(crate) fn U128_POW10_38() -> U128 {
 }
 
 // The FNZ/canonical coefficient bound predicates over 10^34, the seam form of
-// Core's `coeff < 10^34` / `coeff >= 10^34`.
+// Core's `coeff < 10^34` / `coeff >= 10^34`. Naming follows isZero_bool_128. Non-verify Core reads the dword
+// surface, so the body does too. No fixed _38 pair was added: the general
+// cmp_int_128x128_pow10 (below) serves the 10^38 and variable-power compares (D40).
 #[inline(always)]
 pub(crate) fn isLt_pow10_34_bool_128(dw0: i64, dw1: i64) -> bool {
     cmp_int_128x128(dw0, dw1, pow10_128_dw0(34), pow10_128_dw1(34)) < 0
@@ -273,8 +279,9 @@ pub(crate) fn isGe_pow10_34_bool_128(dw0: i64, dw1: i64) -> bool {
     cmp_int_128x128(dw0, dw1, pow10_128_dw0(34), pow10_128_dw1(34)) >= 0
 }
 
-// Core's `cmp(coeff, 10^p)` against the POW10 table, both lookups folded into
-// Primitive. Returns the cmp_int_128x128 sign code (<0 / 0 / >0).
+// Core's `cmp(coeff, 10^p)` against the POW10 table, with both dword lookups
+// folded into the Primitive layer so Core carries no table reads. Returns the
+// cmp_int_128x128 sign code (<0 / 0 / >0); Core applies the relational test.
 #[inline(always)]
 pub(crate) fn cmp_int_128x128_pow10(dw0: i64, dw1: i64, p: i64) -> i64 {
     cmp_int_128x128(dw0, dw1, pow10_128_dw0(p), pow10_128_dw1(p))

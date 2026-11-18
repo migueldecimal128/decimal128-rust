@@ -9,6 +9,9 @@ use super::d48_finalize::d48_finalize_320;
 use super::residue::residueSubtractionInverse;
 use crate::primitive::*;
 
+/// D48 add/subtract (ties-to-even, no flags). Mirrors D38AddSub: aligns
+/// operands by exponent, folding the smaller operand's shifted-out digits into a
+/// residue, then routes through d48_finalize_320. Intermediates are U320.
 pub(crate) fn d48_add(x: D48, y: D48) -> D48 {
     // A zero operand must short-circuit: the alignment paths would shift the
     // non-zero operand down and shred its precision.
@@ -116,6 +119,7 @@ fn d48_addUnalignedUnlikeSign(x: D48, y: D48) -> D48 {
     D48_ZERO
 }
 
+/// |m| - |s| with sign zSign, for qExp(m) != qExp(s) and |m| > |s|.
 pub(crate) fn d48_subMagUnalignedFnzFnz(zSign: bool, m: D48, s: D48) -> D48 {
     verify!("", d48_qExp(m) != d48_qExp(s));
     verify!("", d48_cmpMag(m, s) > 0);

@@ -35,8 +35,9 @@ fn full_mul_128x128(x: u128, y: u128) -> (u128, u128) {
 }
 
 /// Returns `x * y`; the result fits in 192 bits by construction.
-/// Primitive-interior helper (§3.4, D21 test): no core consumer; used by
-/// mulPow10_256_256.
+///
+/// Primitive-interior helper (Section 3.4, D21 test): no core consumes it, so it
+/// has no limb form and is `internal` -- invisible outside the module.
 pub(crate) fn mul_256_128x64(x: u128, y: u64) -> U256 {
     let x_lo = x as u64 as u128;
     let x_hi = (x >> 64) as u64 as u128;
@@ -49,7 +50,7 @@ pub(crate) fn mul_256_128x64(x: u128, y: u64) -> U256 {
     U256::new(p0 as i64, mid_full as i64, hi as i64, 0)
 }
 
-/// Returns the full-width 128×128→256 product.
+/// Returns the full-width 128*128->256 product.
 #[inline(always)]
 pub(crate) fn mul_256_128x128(xDw0: i64, xDw1: i64, yDw0: i64, yDw1: i64) -> U256 {
     let x = fromLoHi_128_64x64(xDw0, xDw1).0;
@@ -204,6 +205,8 @@ fn full_product(a: u64, b: u64) -> u128 {
     (a as u128) * (b as u128)
 }
 
+/// acc += a*b in a 128-bit running column; didOverflow records a carry out of
+/// the column.
 #[inline(always)]
 fn add_product(a: u64, b: u64, acc: &mut u128, didOverflow: &mut bool) {
     let p = full_product(a, b);

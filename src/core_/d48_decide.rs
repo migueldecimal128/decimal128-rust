@@ -16,14 +16,14 @@ use crate::primitive::{
     pow10_128_dw0, pow10_128_dw1, sub_320_320x320,
 };
 
-/// True if a value R = coeff*10^qExp, known only to within +-e units of its last
+/// True if a value R = coeff*10^qExp, known only to within +/-e units of its last
 /// digit, could round differently into decimal128 than R itself: the digits that
 /// rounding drops (to 34 digits, or further in the subnormal range) lie within e
 /// of 0, of half a unit, or of a whole unit. e == 0 means R is exact.
 ///
 /// The unit 10^drop is never built as a value (D-4): each comparison against it
-/// is cmp_int_320_pow10. tail >= unit - e <=> tail + e >= 10^drop, and (the unit
-/// is even) |tail - unit/2| <= e <=> 2*tail - 2e <= 10^drop <= 2*tail + 2e.
+/// is cmp_int_320_pow10. tail >= unit - e <=> tail + e >= 10^drop, and (the unit is
+/// even) |tail - unit/2| <= e <=> 2*tail - 2e <= 10^drop <= 2*tail + 2e.
 pub(crate) fn d48_ambiguous(coeff: U320, qExp: i64, e: U320) -> bool {
     if coeff.is_zero() || e.is_zero() {
         return false;
@@ -60,7 +60,7 @@ pub(crate) fn d48_ambiguous(coeff: U320, qExp: i64, e: U320) -> bool {
 
 /// Emit an exact result c*10^q (c with trailing zeros stripped) at the exponent
 /// closest to `preferred`: pad zeros toward it, at most to 34 digits and not
-/// below Etiny (IEEE 754-2019 §5.2 / the D128 ops' preferred-exponent rule).
+/// below Etiny (IEEE 754-2019 Section 5.2 / the D128 ops' preferred-exponent rule).
 pub(crate) fn d48_exactWithPreferred(
     sign: bool,
     cIn: U128,
@@ -113,9 +113,9 @@ pub(crate) fn d48_onePlusTiny(positive: bool, rounding: Round, ctxnull: Option<&
     d48_nudge_320(false, 0, U320::from_dw0(1), positive, rounding, ctxnull)
 }
 
-/// round(v +- tiny) for an exact value v = +-coeff*10^qExp (coeff != 0, below
-/// 10^77): v moved toward +inf (`up`) or -inf by less than any ulp, rounded once
-/// into decimal128, Inexact (LogP1ExpM1WorkOrder.md §3, the nudge helper;
+/// round(v +/- tiny) for an exact value v = +/-coeff*10^qExp (coeff != 0, below
+/// 10^77): v moved toward +inf (`up`) or -inf by less than any ulp, rounded once into
+/// decimal128, Inexact (LogP1ExpM1WorkOrder.md Section 3, the nudge helper;
 /// d48_onePlusTiny is v = 1). v may be a decimal128 point, a midpoint, or any
 /// other value. coeff is first scaled to at least 35 digits, so the final round
 /// always drops a digit; the tiny is then a residue below coeff's last digit:

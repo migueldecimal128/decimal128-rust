@@ -6,6 +6,7 @@ use super::d48_finalize::d48_finalize_320;
 use super::u320_sqrt::sqrtFloorScaled48;
 use crate::primitive::U192;
 
+/// D48 square root (ties-to-even) via the exact scaled integer floor root.
 pub(crate) fn d48_sqrt(x: D48) -> D48 {
     if d48_isZero(x) {
         // sqrt(+-0) = +0 with halved exponent; the internal domain has no -0.

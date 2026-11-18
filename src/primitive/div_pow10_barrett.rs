@@ -46,6 +46,9 @@ pub(crate) const BARRETT_POW5_MU: [u64; 14] = [
 // MARK: - 128-bit Barrett pow10 entry
 
 /// Computes `x / 10^pow10` and returns the exact remainder.
+///
+/// Strategy: `10 = 2 * 5`, so dividing by `10^k` = dividing by `2^k` then by `5^k`.
+/// The `2^k` part is a shift; the `5^k` part uses Barrett reduction.
 pub(crate) fn divPow10_q128r64_128_barrett(xDw0: i64, xDw1: i64, pow10: i64) -> Quot128Rem64 {
     verify!("", pow10 >= 1);
     verify!("", pow10 <= BARRETT_POW10_MAX);
@@ -64,7 +67,8 @@ pub(crate) fn divPow10_q128r64_128_barrett_typed(x: U128, pow10: i64) -> Quot128
     divPow10_q128r64_128_barrett(x.dw0(), x.dw1(), pow10)
 }
 
-/// Computes `x / 5^pow5` using Barrett reduction.
+/// Computes `x / 5^pow5` using Barrett reduction. Specialized by `pow5` and
+/// dividend bit length.
 #[inline(always)]
 fn barrett_128_pow5_q128r64(x: U128, pow5: i64) -> Quot128Rem64 {
     verify!("", (pow5 >= 1) && (pow5 <= BARRETT_POW10_MAX));
@@ -75,6 +79,10 @@ fn barrett_128_pow5_q128r64(x: U128, pow5: i64) -> Quot128Rem64 {
 
 // MARK: - 32-bit chunk kernel (shared with the 256-bit side)
 
+/// 32-bit chunk kernel: divides a 128-bit dividend by denom (a tabulated 5^k,
+/// with its reciprocal mu), three Barrett steps folding the high dword and the
+/// two 32-bit halves of the low dword, high to low. Shared with the 256-bit
+/// chunk ladder.
 fn barrett_128_32_mu_q128r64(xDw0: i64, xDw1: i64, denom: i64, mu: i64) -> Quot128Rem64 {
     let dw0 = xDw0 as u64;
     let dw1 = xDw1 as u64;
@@ -119,6 +127,9 @@ pub(crate) fn divPow10_q256res_256_barrett(
 // MARK: - 256-bit Barrett pow10 entry, width dispatch, and chunk ladder (D20)
 
 /// Computes `x / 10^pow10` (256-bit dividend) and returns the exact remainder.
+///
+/// Strategy: `10 = 2 * 5`, so dividing by `10^k` = dividing by `2^k` then by `5^k`.
+/// The `2^k` part is a shift; the `5^k` part uses Barrett reduction.
 pub(crate) fn divPow10_q256r64_256_barrett(
     xDw0: i64,
     xDw1: i64,
@@ -135,8 +146,8 @@ pub(crate) fn divPow10_q256r64_256_barrett(
     Quot256Rem64::new(qr.quotDw0, qr.quotDw1, qr.quotDw2, qr.quotDw3, remainder10)
 }
 
-/// Computes `x / 5^pow5` (256-bit) using Barrett reduction, specialized by pow5
-/// and dividend bit length.
+/// Computes `x / 5^pow5` using Barrett reduction. Specialized by `pow5` and
+/// dividend bit length.
 fn barrett_256_pow5_q256r64(x: U256, pow5: i64) -> Quot256Rem64 {
     verify!("", (pow5 >= 1) && (pow5 <= BARRETT_POW10_MAX));
     let denom = pow5_64(pow5);

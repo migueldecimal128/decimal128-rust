@@ -53,6 +53,9 @@ fn d48_scaleDownTail(sign: bool, qExp: i64, coeff: U320, residue: Residue) -> D4
     d48_fromSignQExp_160(sign, qExp.wrapping_add(1), D48_POW10_47.to_u192())
 }
 
+/// Rounds (sign, qExp, coefficient, residue) into a 48-digit D48
+/// (ties-to-even): one entry over U320, where D38 has d38_finalize_128 and
+/// _256.
 pub(crate) fn d48_finalize_320(sign: bool, qExp: i64, coeff: U320, residue: Residue) -> D48 {
     let digit_len = digitLen_320(coeff);
     if digit_len <= 48 {

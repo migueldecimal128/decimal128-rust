@@ -36,6 +36,7 @@ impl Context {
         }
     }
 
+    /// IEEE 754 default context. Equivalent to `Context()`.
     pub(crate) fn ieee754() -> Context {
         Context::new()
     }
@@ -54,6 +55,7 @@ impl Context {
         self.flags.set(f);
     }
 
+    /// Whether the given exception flag is currently set.
     pub(crate) fn isSet(&self, exception: Exception754) -> bool {
         self.flags.get().isSet(exception)
     }
@@ -63,20 +65,26 @@ impl Context {
         self.flags.set(Flags::new());
     }
 
+    /// Convenience predicate for the `overflow` flag.
     pub(crate) fn isOverflow(&self) -> bool {
         self.isSet(Exception754::OVERFLOW)
     }
 
+    /// Convenience predicate for the `underflow` flag.
     pub(crate) fn isUnderflow(&self) -> bool {
         self.isSet(Exception754::UNDERFLOW)
     }
 
+    /// Canonical letter rendering of the signaled exceptions (see `Flags`).
     #[cfg(feature = "std")]
     pub(crate) fn exceptionLetters(&self) -> String {
         self.flags.get().exceptionLetters()
     }
 
-    /// Raw flag word (low 5 bits), bit positions per Exception754.
+    /// The raised exception flags as the raw `Int` bit word, bit positions per
+    /// `Exception754` (`INVALID_OPERATION=0 ... INEXACT=4`). This is the Int-typed
+    /// boundary the wrapper reads to build its public `DecimalFlags` OptionSet
+    /// (CrossPlatformArchitecture.md Section 6.4); only the low 5 bits are ever set.
     pub(crate) fn exceptionFlagsInt(&self) -> i64 {
         self.flags.get().raw()
     }
@@ -86,21 +94,26 @@ impl Context {
     }
 }
 
+/// Whether this context's rounding direction is `towardNegative`.
 pub(crate) fn isRoundTowardNegative(ctx: &Context) -> bool {
     ctx.round == Round::ROUND_TOWARD_NEGATIVE
 }
 
+/// The context-free counterpart of isRoundTowardNegative, used where no context
+/// is threaded: always false (the default rounding is ties-to-even).
 #[inline(always)]
 pub(crate) fn isRoundTowardNegative_quiet() -> bool {
     false
 }
 
+/// Signals inexact and returns d.
 #[inline(always)]
 pub(crate) fn ctxSignalInexact_ctxnull(ctx: &Context, d: D128) -> D128 {
     ctx.set_exception(Exception754::INEXACT);
     d
 }
 
+/// Signals overflow and inexact, and returns d.
 #[inline(always)]
 pub(crate) fn ctxSignalInexactOverflow_ctxnull(ctx: &Context, d: D128) -> D128 {
     ctx.set_exception(Exception754::OVERFLOW);
@@ -115,6 +128,8 @@ pub(crate) fn ctxSignalInexactUnderflow_ctxnull(ctx: &Context, d: D128) -> D128 
     d
 }
 
+/// Signals divisionByZero (when ctxnull is non-nil) and returns the infinity of
+/// the given sign.
 #[inline(always)]
 pub(crate) fn ctxSignalDivByZero_ctxnull(ctxnull: Option<&Context>, sign: bool) -> D128 {
     if let Some(c) = ctxnull {
@@ -127,6 +142,7 @@ pub(crate) fn ctxSignalDivByZero_ctxnull(ctxnull: Option<&Context>, sign: bool) 
     }
 }
 
+/// Signals invalidOperation (when ctxnull is non-nil) and returns result.
 pub(crate) fn ctxSignalInvalidOperation_ctxnull(
     ctxnull: Option<&Context>,
     cause: InvalidCause,
@@ -139,6 +155,9 @@ pub(crate) fn ctxSignalInvalidOperation_ctxnull(
     result
 }
 
+/// Returns nan quieted and signals invalidOperation (when ctxnull is non-nil).
+/// The operand must be a NaN; callers pass one only when an operand was
+/// signaling.
 #[inline(always)]
 pub(crate) fn ctxSignalSNanOperandFound_ctxnull(ctxnull: Option<&Context>, nan: D128) -> D128 {
     verify!("", d128_isNAN(nan));
@@ -153,6 +172,9 @@ pub(crate) fn ctxSignalSNanOperandFound_ctxnull(ctxnull: Option<&Context>, nan: 
     quieted
 }
 
+/// Selects and propagates the NaN of a two-operand operation: x's, unless only
+/// y is a NaN or only y is signaling. If either operand is signaling, the
+/// result is quieted and invalidOperation is signaled.
 #[inline(never)]
 pub(crate) fn ctxNanOperand2_ctxnull(ctxnull: Option<&Context>, x: D128, y: D128) -> D128 {
     verify!("", d128_isNAN(x) || d128_isNAN(y));
@@ -166,6 +188,8 @@ pub(crate) fn ctxNanOperand2_ctxnull(ctxnull: Option<&Context>, x: D128, y: D128
     ctxSignalSNanOperandFound_ctxnull(ctxnull, the_nan)
 }
 
+/// Propagates a single NaN operand: a quiet NaN unchanged; a signaling NaN
+/// quieted, with invalidOperation signaled.
 pub(crate) fn ctxNanOperand1_ctxnull(ctxnull: Option<&Context>, x: D128) -> D128 {
     verify!("", d128_isNAN(x));
     if d128_isQNAN(x) {

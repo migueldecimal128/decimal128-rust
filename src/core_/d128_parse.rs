@@ -49,6 +49,8 @@ impl FiniteParseResult {
 
 // MARK: - Boundary API
 
+/// Parse a `D128`, observing parse flags on `ctx` when non-nil. `ctx == nil`
+/// means a quiet parse. Returns `nil` on syntactic failure.
 pub(crate) fn d128_parse_ctxnull(s: &str, ctxnull: Option<&Context>) -> Option<D128> {
     let mut txt = Txt::new(s);
     let r = parseDec34_ctxnull(&mut txt, ctxnull);
@@ -60,22 +62,25 @@ pub(crate) fn d128_parse_ctxnull(s: &str, ctxnull: Option<&Context>) -> Option<D
     None
 }
 
+/// Parse a `D128` using the default decimal128 context (tiesToEven, no flag
+/// sink). Returns `nil` on syntactic failure.
 pub(crate) fn d128_parse(s: &str) -> Option<D128> {
     d128_parse_ctxnull(s, None)
 }
 
+/// Parse a `D128`, observing flags raised during parsing on `ctx`.
 pub(crate) fn d128_parse_ctx(s: &str, ctx: &Context) -> Option<D128> {
     d128_parse_ctxnull(s, Some(ctx))
 }
 
+/// Parse, or return a quiet NaN on failure ("best effort", never `nil`).
 pub(crate) fn d128_parseOrNaN(s: &str) -> D128 {
     d128_parse(s).unwrap_or(D128_QNAN0)
 }
 
 /// Parse a `D48` exactly: an optional sign, digits with at most one '.', an
-/// optional exponent; at most 48 significant digits. Panics on malformed or
-/// inexact input (Swift/Zig d48_parse; the D128 parser stops at 34 digits). A
-/// zero parses to D48_ZERO (no -0).
+/// optional exponent; at most 48 significant digits. Traps on malformed or
+/// inexact input. A zero parses to D48_ZERO (no -0).
 pub(crate) fn d48_parse(s: &str) -> D48 {
     use crate::primitive::{U320, add_320_320x64, mulPow10_320};
     use crate::verify::impossible;
@@ -250,19 +255,19 @@ fn parseInfinityText(sign: bool, chFirst: u8, txt: &mut Txt) -> D128ParseResult 
     D128ParseResult::success(d128_infinity(sign))
 }
 
-// Parse "NaN", "qNaN" or "sNaN" (case-insensitive) with an optional decimal
-// payload. The payload may be written bare (NaN123) or parenthesised
-// (NaN(123)); the two spellings produce bit-identical values.
+// Parse `NaN`, `qNaN` or `sNaN` (case-insensitive) with an optional decimal
+// payload. The payload may be written bare (`NaN123`) or parenthesised
+// (`NaN(123)`); the two spellings produce bit-identical values.
 //
-// The parenthesised form is positional and balanced: the '(' must follow the
-// word immediately, at least one digit must appear, and the ')' must be the
-// last character of the input. So "NaN()", "NaN(1", "NaN(1]", "NaN(1)2(3)"
-// and "NaN (1)" are all rejected, and "NaN[1]" / "NaN{1}" are not this form
+// The parenthesised form is positional and balanced: the `(` must follow the
+// word immediately, at least one digit must appear, and the `)` must be the
+// last character of the input. So `NaN()`, `NaN(1`, `NaN(1]`, `NaN(1)2(3)`
+// and `NaN (1)` are all rejected, and `NaN[1]` / `NaN{1}` are not this form
 // at all. The payload alphabet stays decimal digits -- this is a
-// paren-tolerant spelling of our own payload syntax, not C strtod's
-// NAN(n-char-sequence), which reads letters and underscores too.
+// paren-tolerant spelling of our own payload syntax, not C `strtod`'s
+// `NAN(n-char-sequence)`, which reads letters and underscores too.
 //
-// Rendering never emits parentheses: NaN(123) prints back as NaN123.
+// Rendering never emits parentheses: `NaN(123)` prints back as `NaN123`.
 fn parseNanText(sign: bool, chFirst: u8, txt: &mut Txt) -> D128ParseResult {
     let mut ch = chFirst | 0x20;
     let has_s = ch == ascii_s;

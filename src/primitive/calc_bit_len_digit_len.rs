@@ -8,12 +8,15 @@
 use super::primitive_tables::{POW10, POW10_BCE, POW10_QUAD_BASE, pow10U128};
 use super::u128_arith::fromLoHi_128_64x64;
 
+/// Bit length of a non-negative Int; calcBitLenInt(0) == 0.
 #[inline(always)]
 fn calcBitLenInt(x: i64) -> i64 {
     verify!("", x >= 0);
     64 - (x as u64).leading_zeros() as i64
 }
 
+/// Decimal digit length of a small non-negative scalar (qExp etc.): the same
+/// (bitLen * 1233) >> 12 estimate plus one POW10 compare as the 128-bit form.
 #[inline(always)]
 pub(crate) fn digitLen_int_32(x: i64) -> i64 {
     verify!("", x >= 0);
@@ -22,6 +25,8 @@ pub(crate) fn digitLen_int_32(x: i64) -> i64 {
     calcDigitLen64(bit_len, x64)
 }
 
+/// Digit length of a 64-bit value given its bit length: the (bitLen * 1233) >>
+/// 12 estimate plus one unsigned POW10 compare.
 #[inline(always)]
 fn calcDigitLen64(bitLen: i64, x: u64) -> i64 {
     let lo_digit_count = (bitLen * 1233) >> 12;

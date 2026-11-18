@@ -30,6 +30,9 @@ pub(crate) fn d128_compound_ctx(x: D128, n: i64, ctx: &Context) -> D128 {
     d128_compound_rnd_ctxnull(x, n, ctx.round, Some(ctx))
 }
 
+/// IEEE 754-2019 Section 9.2 compound(x, n) = (1 + x)^n for x >= -1 and integer
+/// n. Correctly rounded, except within the documented 1-ulp gap
+/// (CrossPlatformArchitecture.md, "Transcendental accuracy").
 pub(crate) fn d128_compound_rnd_ctxnull(
     x: D128,
     n: i64,
@@ -135,8 +138,8 @@ fn compoundFNZ(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D
     )
 }
 
-/// x = -1 exactly (n != 0): +∞ with divideByZero for n < 0, else +0 with the
-/// preferred exponent ⌊n·min(0, Q(x))⌋.
+/// x = -1 exactly (n != 0): +inf with divideByZero for n < 0, else +0 with the
+/// preferred exponent floor(n*min(0, Q(x))).
 fn compoundMinusOne(x: D128, n: i64, ctxnull: Option<&Context>) -> D128 {
     if n < 0 {
         return ctxSignalDivByZero_ctxnull(ctxnull, false); // +∞
@@ -145,7 +148,7 @@ fn compoundMinusOne(x: D128, n: i64, ctxnull: Option<&Context>) -> D128 {
     d128_zero(false, n_capped * d128_qExp(x).min(0))
 }
 
-/// A zero power takes the preferred exponent ⌊|n|·min(0, Q(x))⌋.
+/// A zero power takes the preferred exponent floor(|n|*min(0, Q(x))).
 fn compoundZeroResult(x: D128, n: i64, result: D128) -> D128 {
     if d128_isZER(result) {
         // |n| capped so the product stays in range; Q(x) <= -1 already gives <= -10^4.
@@ -156,9 +159,8 @@ fn compoundZeroResult(x: D128, n: i64, result: D128) -> D128 {
     result
 }
 
-/// t^n (n not in {0, 1}) for t = 1 + x > 0 held in D48, rounded once into
-/// decimal128. `t_exact`: t is 1 + x exactly (else it is rounded to odd and the
-/// result inexact).
+/// t^n (n not in {0, 1}) for t = 1 + x > 0 held in D48, rounded once into decimal128.
+/// `tExact`: t is 1 + x exactly (else it is rounded to odd and the result inexact).
 fn compoundPowerD48(
     t: D48,
     tExact: bool,

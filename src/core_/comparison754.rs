@@ -17,7 +17,9 @@ impl Comparison754 {
         self as i64
     }
 
-    /// Maps a signum (-1/0/1) to LT/EQ/GT via `signum + 1`. Never UNORDERED.
+    /// Maps a signum (`-1`/`0`/`1`) to `.LT`/`.EQ`/`.GT` by shifting it into
+    /// the raw-value domain (`signum + 1`). Never yields `.UNORDERED` -- that is
+    /// set explicitly on the NaN path.
     #[inline(always)]
     pub(crate) fn fromSignum(signum: i64) -> Comparison754 {
         verify!("", signum >= -1 && signum <= 1);

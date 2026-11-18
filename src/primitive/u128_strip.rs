@@ -9,6 +9,11 @@ use super::primitive_tables::pow10_128_dw0;
 use super::stripped128_strip_count::Stripped128StripCount;
 use super::u128_arith::{add_128_128x128, fromLoHi_128_64x64};
 
+/// Strips up to `maxToStrip` trailing zero decimal digits from `c`
+/// (D18 shape). Bulk removal goes through the
+/// exact-remainder Barrett pow10 unit in chunks of BARRETT_POW10_MAX;
+/// a nonzero remainder ends the bulk phase and the dword tail helper
+/// finishes the job.
 pub(crate) fn strip_s128sc_128(cDw0: i64, cDw1: i64, maxToStrip: i64) -> Stripped128StripCount {
     verify!("", (cDw0 | cDw1) != 0);
     let mut stripped128 = fromLoHi_128_64x64(cDw0, cDw1);
@@ -38,6 +43,8 @@ pub(crate) fn strip_s128sc_128(cDw0: i64, cDw1: i64, maxToStrip: i64) -> Strippe
     }
 }
 
+/// Strips up to maxToStrip trailing zero digits from a single dword (< 10^14),
+/// descending by powers of two; returns the stripped value and the count.
 fn u64StripTrailingZeroDigits(dw: u64, maxToStrip: i64) -> (u64, i64) {
     verify!("", dw != 0);
     verify!("", dw < pow10_128_dw0(14) as u64);

@@ -59,7 +59,8 @@ pub(crate) const D48_DIGITS: i64 = 48;
 
 pub(crate) const D48_ZERO: D48 = D48::from_raw(0, 0, 0, 0);
 
-/// From an explicit sign, qExp, and a coefficient below 10^48 (a U192).
+/// From an explicit sign, qExp, and a coefficient below 10^48 (the value is
+/// < 2^160, held as a U192).
 #[inline(always)]
 pub(crate) fn d48_fromSignQExp_160(sign: bool, qExp: i64, coeff: U192) -> D48 {
     D48::from_sign_qexp(sign, qExp, coeff.dw0, coeff.dw1, coeff.dw2)
@@ -119,7 +120,7 @@ pub(crate) fn d48_negated(x: D48) -> D48 {
     D48::from_raw(x.qExpAndSignBit ^ 1, x.coeffDw0, x.coeffDw1, x.coeffDw2)
 }
 
-/// The coefficient as a U192 / U320 value (the limb fields are the surface).
+/// The coefficient as a U192 / U320 value.
 #[inline(always)]
 pub(crate) fn d48_u160(x: D48) -> U192 {
     U192::new(x.coeffDw0, x.coeffDw1, x.coeffDw2)
@@ -153,6 +154,8 @@ pub(crate) fn d48_square(x: D48) -> D48 {
     d48_finalize_320(false, z_exp, p, RESIDUE_EXACT)
 }
 
+/// n as a D48 (exact, qExp 0); |n| is taken as unsigned, so the minimum is
+/// safe.
 pub(crate) fn d48_fromInt32(n: i64) -> D48 {
     let mag = n.unsigned_abs(); // |n|, i64::MIN safe
     D48::from_sign_qexp(n < 0, 0, mag as i64, 0, 0)

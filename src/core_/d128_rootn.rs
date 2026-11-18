@@ -24,6 +24,9 @@ pub(crate) fn d128_rootn_ctx(x: D128, n: i64, ctx: &Context) -> D128 {
     d128_rootn_rnd_ctxnull(x, n, ctx.round, Some(ctx))
 }
 
+/// IEEE 754-2019 Section 9.2 rootn(x, n) = x^(1/n) for integer n != 0.
+/// Correctly rounded, except within the documented 1-ulp gap
+/// (CrossPlatformArchitecture.md, "Transcendental accuracy").
 pub(crate) fn d128_rootn_rnd_ctxnull(
     x: D128,
     n: i64,
@@ -179,12 +182,12 @@ fn rootnGeneral_d48(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>)
     finalizeScaled(sign, s.z, s.n, rounding, ctxnull)
 }
 
-/// If y = cy*10^qy is exactly |x|^(1/n), return +-y at the exponent nearest the
-/// preferred floor(Q(x)/n) (RootnGeneralNWorkOrder.md RN-3); None otherwise.
-/// Integers only, with x and y stripped of trailing zeros: n > 0 needs
-/// qx = n*qy and cy^n = cx (cx < 10^34, so the power is abandoned once it passes
-/// cx); n < 0 needs cx*cy^|n| = 10^k with k = n*qy - qx, so both coefficients
-/// are 2^a*5^b and it reduces to exponent arithmetic.
+/// If y = cy*10^qy is exactly |x|^(1/n), return +/-y at the exponent nearest the
+/// preferred floor(Q(x)/n) (RootnGeneralNWorkOrder.md RN-3); nil otherwise. Integers
+/// only, with x and y stripped of trailing zeros: n > 0 needs qx = n*qy and
+/// cy^n = cx (cx < 10^34, so the power is abandoned once it passes cx); n < 0
+/// needs cx*cy^|n| = 10^k with k = n*qy - qx, so both coefficients are 2^a*5^b
+/// and it reduces to exponent arithmetic.
 fn rootnExactGeneral(
     x: D128,
     n: i64,
@@ -252,11 +255,10 @@ fn rootnExactGeneral(
 
 // MARK: - D48 chain for power-of-two n
 
-/// x^(+-1/2^shifts) for x > 0 over D48, rounded once. The boundary test gates
-/// the exactness check (rootnExact); a result it doesn't decide is rounded as
-/// is, and is inexact. Error bound: each sqrt halves the error so far and adds
-/// 1/2 ulp (< 1 ulp in total), 1/z adds 1/2: under 1.5 units; 40 leaves wide
-/// slack.
+/// x^(+/-1/2^shifts) for x > 0 over D48, rounded once. The boundary test gates the
+/// exactness check (rootnExact); a result it doesn't decide is rounded as is, and
+/// is inexact. Error bound: each sqrt halves the error so far and adds 1/2 ulp (< 1
+/// ulp in total), 1/z adds 1/2: under 1.5 units; 40 leaves wide slack.
 fn rootnChain_d48(
     x: D128,
     shifts: i64,
@@ -306,14 +308,13 @@ fn twoFive(cIn: u128) -> Option<(i64, i64)> {
     if c == 1 { Some((a, b)) } else { None }
 }
 
-/// If y = candidate is exactly x^(+-1/2^shifts), return it at the exponent
-/// closest to the preferred one the D128 chain would give (sqrt: floor(Q/2) per
-/// step; 1/z: -Q(z)). Exact test in integers: y^(2^s) == x, or y^(2^s)*x == 1.
+/// If y = candidate is exactly x^(+/-1/2^shifts), return it at the exponent
+/// closest to the preferred one the D128 chain would give (sqrt: floor(Q/2) per step;
+/// 1/z: -Q(z)). Exact test in integers: y^(2^s) == x, or y^(2^s)*x == 1.
 ///
 /// y^(2^s) == x needs the power to equal x's coefficient (< 2^113), so it is
-/// computed in u128 and abandoned on overflow; y^(2^s)*x = 10^k needs both
-/// stripped coefficients to be 2^a*5^b, which reduces it to exponent
-/// arithmetic (i128: shifts reaches 63 at n = i64::MIN).
+/// computed in U128 and abandoned on overflow; y^(2^s)*x = 10^k needs both
+/// stripped coefficients to be 2^a*5^b, which reduces it to exponent arithmetic.
 fn rootnExact(
     x: D128,
     shifts: i64,

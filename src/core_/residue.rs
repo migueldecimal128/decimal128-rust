@@ -9,12 +9,15 @@ use crate::primitive::{
     pow10_256_dw3, shl1_256_256, shr_128_128, shr1_256_256,
 };
 
+/// Merges two residues from a single quantity (left = the higher-order
+/// truncation).
 pub(crate) fn residueMerge(leftResidue: Residue, rightResidue: Residue) -> Residue {
     verify!("", ((leftResidue | rightResidue) & !3) == 0);
     // The final & 3 masking is not strictly required.
     (leftResidue | (rightResidue >> 1) | (rightResidue & 1)) & 3
 }
 
+/// The residue of the additive inverse (subtraction) of a value.
 pub(crate) fn residueSubtractionInverse(residue: Residue) -> Residue {
     verify!("", (residue & !3) == 0);
     // Subtraction inverse map (nybbles, low = index 0):
@@ -23,6 +26,7 @@ pub(crate) fn residueSubtractionInverse(residue: Residue) -> Residue {
     (inverse_map >> (residue << 2)) & 0x3
 }
 
+/// Residue of a 256-bit remainder against a 256-bit divisor.
 pub(crate) fn residueFromRemainderDivisor_256(remainder: U256, divisor: U256) -> Residue {
     if (remainder.dw3 >> 63) == 0 {
         if isZero_bool_128(remainder.dw2 | remainder.dw0, remainder.dw3 | remainder.dw1) {
@@ -37,6 +41,7 @@ pub(crate) fn residueFromRemainderDivisor_256(remainder: U256, divisor: U256) ->
     RESIDUE_GT_HALF
 }
 
+/// Residue of truncating an entire decade (all digitLen digits) from a value.
 pub(crate) fn residueFromDecadeWithDigitLen_128(dw0: i64, dw1: i64, digitLen: i64) -> Residue {
     // Cannot merge with residueFromRemainderDivisor_128: digitLen could be 39
     // but 10^39 does not fit in 128 bits.

@@ -25,6 +25,10 @@ pub(crate) fn d128_multiply_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
     d128_multiply_rnd_ctxnull(x, y, ctx.round, Some(ctx))
 }
 
+/// Fast entry: both coefficients fit in 64 bits, the exponent sum is in range,
+/// and the 64*64 product fits in 112 bits (a canonical coefficient): returns
+/// directly, no rounding, no flags. Every other case tail-calls the out-of-line
+/// d128_multiply_slow_rnd_ctxnull.
 #[inline(always)]
 pub(crate) fn d128_multiply_rnd_ctxnull(
     x: D128,
@@ -51,6 +55,10 @@ pub(crate) fn d128_multiply_rnd_ctxnull(
     d128_multiply_slow_rnd_ctxnull(x, y, rounding, ctxnull)
 }
 
+/// Slow entry: the wide 128*128->256 product (with its own fits-in-112
+/// early-out before finalize), plus the zero and non-finite cases. Kept out of
+/// line so the fast entry stays small; square's fast entry also tail-calls
+/// it.
 #[inline(never)]
 pub(crate) fn d128_multiply_slow_rnd_ctxnull(
     x: D128,
@@ -120,6 +128,9 @@ pub(crate) fn d128_square_ctx(x: D128, ctx: &Context) -> D128 {
     d128_square_rnd_ctxnull(x, ctx.round, Some(ctx))
 }
 
+/// Square: x*x. The fast entry carries a square-specialized compact guard (one
+/// operand to check; the sign is always non-negative) and tail-calls the
+/// multiply slow entry for everything else.
 #[inline(always)]
 pub(crate) fn d128_square_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     // See d128_multiply_rnd_ctxnull: the 15-bit left shift drops sign+qExp, so

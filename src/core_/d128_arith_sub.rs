@@ -20,10 +20,10 @@ pub(crate) fn d128_subtract_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
     d128_subtract_rnd_ctxnull(x, y, ctx.round, Some(ctx))
 }
 
-// Fast path: same exponent. Opposite signs -> magnitude add; same signs ->
-// magnitude subtract. A zero magnitude-subtract result falls through to the
-// #[inline(never)] d128_subtract_slow_rnd_ctxnull, as does any non-fast case,
-// so this body stays tiny and inlines (via _tte/_rnd/_ctx) into the - operator.
+// Fast entry: same exponent and a coefficient sum that fits in 112 bits.
+// Opposite signs add the magnitudes; same signs subtract them, returning
+// directly unless the difference is zero. A zero difference, and every other
+// case, tail-calls the out-of-line d128_subtract_slow_rnd_ctxnull.
 #[inline(always)]
 pub(crate) fn d128_subtract_rnd_ctxnull(
     x: D128,
@@ -31,6 +31,8 @@ pub(crate) fn d128_subtract_rnd_ctxnull(
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> D128 {
+    // The slow entry is #[inline(never)]; this body stays tiny and inlines (via
+    // _tte/_rnd/_ctx) into the operator.
     let x_hi49 = d128_hi49(x);
     let y_hi49 = d128_hi49(y);
     let hi49_sum = x_hi49.wrapping_add(y_hi49);
@@ -55,6 +57,9 @@ pub(crate) fn d128_subtract_rnd_ctxnull(
     d128_subtract_slow_rnd_ctxnull(x, y, rounding, ctxnull)
 }
 
+/// Slow entry: NaN operands, then everything else the fast entry did not
+/// resolve, through add's non-finite, zero and finite-nonzero paths with y
+/// negated (subtract(x, y) = add(x, negate(y))).
 #[inline(never)]
 pub(crate) fn d128_subtract_slow_rnd_ctxnull(
     x: D128,

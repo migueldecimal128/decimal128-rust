@@ -55,6 +55,14 @@ pub(crate) fn d128_sqrt_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&C
     D128_POS_INFINITY
 }
 
+/// Square root of a positive, finite, non-zero value, correctly rounded.
+///
+/// The coefficient is scaled to a 75-76 digit integer `R` (parity chosen so
+/// `(scaleUp - rQExp)` is even, keeping the exponent halving exact). Its exact
+/// integer floor root `s = floor(sqrtR)` then has 38 digits -- 34 for the result
+/// plus 4 guard digits -- and the exact remainder `rem = R - s^2` gives the
+/// residue for the final round. `R`, `s^2` and the Newton intermediates all
+/// stay below U256's 1.157*10^77 ceiling.
 fn sqrtMagnitudeFnz_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     let f = sqrtFloorScaled(d128_u128(x), d128_qExp(x), d128_digitLen(x));
     let result = finalize_256_ctxnull(false, f.resultQExp, f.s, f.residue, rounding, ctxnull);
@@ -72,8 +80,8 @@ fn sqrtMagnitudeFnz_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>)
     result
 }
 
-/// True iff `s` is divisible by 10^4 (s is always exactly 38 digits, so this
-/// holds when its root reduces to <=34 significant digits).
+/// True iff `s` is divisible by 10^4. Since `s` is always exactly 38 digits,
+/// this holds exactly when its root reduces to <=34 significant digits.
 #[inline(always)]
 fn isMultipleOfPow10_4(s: U256) -> bool {
     let qr = u256DivRem128(s, U128(10000));

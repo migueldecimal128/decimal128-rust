@@ -43,8 +43,16 @@ impl Flags {
         self.bits
     }
 
-    /// Canonical `xuozi`-ordered letter rendering of the signaled exceptions —
-    /// the lingua franca across the fptest/Intel/dectest suites.
+    /// Canonical letter rendering of the signaled exceptions.
+    ///
+    /// This is *the* standard flag representation across all three test
+    /// suites (fptest, Intel, dectest) -- fptest's letter string, promoted to
+    /// the lingua franca. Maps each flag to its single letter:
+    ///
+    ///   `x` = inexact, `u` = underflow, `o` = overflow,
+    ///   `z` = divisionByZero, `i` = invalidOperation
+    ///
+    /// Returned in `xuozi` order regardless of which combination is set.
     #[cfg(feature = "std")]
     pub(crate) fn exceptionLetters(self) -> String {
         let mut s = String::new();

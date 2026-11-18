@@ -15,10 +15,9 @@
 //!
 //! Messages are `&str` literals so the contracts stay `no_std`/alloc-free.
 
-/// Production runtime guard (§9.2). Aborts via [`impossible`] when `cond` is
-/// false; survives into release builds. Argument order mirrors the Swift
-/// reference (`demand("msg") { cond }`): message first, condition second. An
-/// empty `msg` (`""`) is a legal omission and renders as `"demand failed"`.
+/// Production runtime guard (CrossPlatformArchitecture.md Section 9.2): always
+/// evaluated; aborts through impossible when cond is false. Message first,
+/// condition second. An empty msg renders as "demand failed".
 #[inline(always)]
 #[track_caller]
 pub(crate) fn demand(msg: &str, cond: bool) {
@@ -27,11 +26,12 @@ pub(crate) fn demand(msg: &str, cond: bool) {
     }
 }
 
-/// Unconditional abort marking unreachable code (§9.3). Returns the never type
-/// `!` — Rust's equivalent of Swift `-> Never` / C `noreturn`.
+/// Unconditional abort marking unreachable code (CrossPlatformArchitecture.md
+/// Section 9.3); never returns.
 #[inline(always)]
 #[track_caller]
 pub(crate) fn impossible(msg: &str) -> ! {
+    // Returns the never type ! -- Rust's equivalent of Swift -> Never / C noreturn.
     panic!("{msg}")
 }
 

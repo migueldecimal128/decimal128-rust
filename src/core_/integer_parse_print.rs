@@ -29,6 +29,8 @@ pub(crate) fn uIntToASCII(digitPrintCount: i64, u: i64, ascii: &mut AsciiBuffer,
     u64ToASCII(digitPrintCount, u, ascii, off);
 }
 
+/// Render the low `digitPrintCount` decimal digits of `value` into `ascii`
+/// starting at `off`. Returns `digitPrintCount`.
 #[inline(never)]
 pub(crate) fn u64ToASCII(digitPrintCount: i64, value: i64, ascii: &mut AsciiBuffer, off: i64) {
     let mut digits_remaining = digitPrintCount;
@@ -47,6 +49,8 @@ pub(crate) fn u64ToASCII(digitPrintCount: i64, value: i64, ascii: &mut AsciiBuff
     }
 }
 
+/// Render the low `digitPrintCount` decimal digits of `value` into `ascii`
+/// starting at `off`. Returns `digitPrintCount`.
 #[inline(never)]
 pub(crate) fn u128ToASCII(digitPrintCount: i64, value: U128, ascii: &mut AsciiBuffer, off: i64) {
     let mut hi = value.dw1();

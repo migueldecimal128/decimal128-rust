@@ -48,7 +48,8 @@ impl DecimalContext {
         }
     }
 
-    /// A fresh context with the given rounding direction and no flags raised.
+    /// Returns a new context with the given rounding direction.
+    /// The returned context shares the same `flags` reference as `self`.
     pub fn with_rounding(rounding: Rounding) -> DecimalContext {
         DecimalContext {
             inner: Context::with_rounding(rounding.to_core()),

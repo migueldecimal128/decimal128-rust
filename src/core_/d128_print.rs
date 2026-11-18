@@ -42,6 +42,7 @@ fn ascii_to_string(ascii: &AsciiBuffer, length: i64) -> String {
         .to_string()
 }
 
+/// Renders `x` as text in `formatStyle`, one of the `FORMAT_*` styles.
 pub(crate) fn d128_format(x: D128, formatStyle: i64) -> String {
     d128ToString(x, formatStyle)
 }

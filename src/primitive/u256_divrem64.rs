@@ -9,7 +9,9 @@ use super::reciprocal_div_mg::{divRem_q64r64_128x64x64_v_mg, vReciprocal_64_64_m
 use super::u256::{U256, shr_256_256_typed};
 use crate::verify::{demand, impossible};
 
-/// Returns `(x / y0, x % y0)` — full 256÷64 quotient and 64-bit remainder.
+/// Returns `(x / y0, x % y0)` -- the simple-division unit
+/// (PrimitiveLayer.md D3, Section 4.4), full 256/64 quotient and 64-bit
+/// remainder, divisor nonzero.
 pub(crate) fn divRem_q256r64_256x64(
     xDw0: i64,
     xDw1: i64,
@@ -56,10 +58,13 @@ pub(crate) fn divRem_q256r64_256x64(
     divRem256by64_typed(x, y0)
 }
 
-/// Möller–Granlund Algorithm 4 (DIV2BY1): U256 ÷ u64, base 2^64 — the
-/// 33–64-bit-divisor strategy. One reciprocal build + four DIV2BY1 steps
-/// (multiply + correct) replace four serial hardware divides. The normalization
-/// shift <= 31, so the top normalized limb u4 < dn (the DIV2BY1 precondition).
+/// Moller-Granlund Algorithm 4 division: U256 / u64, base 2^64, for the
+/// 33-64-bit-divisor strategy of `divRem_q256r64_256x64`. One reciprocal build
+/// (`vReciprocal_64_64_mg`) + four DIV2BY1 steps replace the four serial
+/// hardware divides -- no per-limb hardware divide, no Knuth machinery.
+/// Module-internal (not Core-facing), so Core reaches 256/64 only through the
+/// canonical dispatcher. Precondition: 33-64-bit divisor (`y >> 32 != 0`), so
+/// the normalization shift <= 31 and the top normalized limb `u4 < dn`.
 fn divRem256by64(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64, y: i64) -> Quot256Rem64 {
     let d0 = y as u64;
     verify!("", (d0 >> 32) != 0); // 33–64-bit divisor: shift <= 31, so u4 < dn

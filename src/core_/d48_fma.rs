@@ -88,7 +88,7 @@ fn d48_addWideUnlikeSign(
 }
 
 /// prod + c for an exact wide product (sign, qExp, U320 coefficient) and a
-/// value c, rounded once. Also exp's range reduction x - n*ln10 (Phase 4).
+/// value c, rounded once. Also exp's range reduction x - n*ln10.
 pub(crate) fn d48_addWide(
     prodSign: bool,
     prodQ: i64,
@@ -110,6 +110,7 @@ pub(crate) fn d48_addWide(
     d48_addWideUnlikeSign(cSign, cQ, cCoeff, prodSign, prodQ, prodCoeff)
 }
 
+/// D48 fused multiply-add (ties-to-even): x*y + c with one rounding.
 pub(crate) fn d48_fma(x: D48, y: D48, c: D48) -> D48 {
     let prod = mul_320_192x192(d48_u160(x), d48_u160(y));
     if prod.is_zero() {

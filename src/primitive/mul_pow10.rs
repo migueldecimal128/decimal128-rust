@@ -96,7 +96,8 @@ pub(crate) fn mulPow10_256_256(xDw0: i64, xDw1: i64, xDw2: i64, xDw3: i64, pow10
 // Swift platform-local helper (§3.4); sole consumer is U256.from's 19-digit-chunk
 // accumulation. Hand-interleaves the limb products with the addend's carry chain.
 
-/// Returns `x * 10^pow10 + addend`. Preconditions: pow10 in [0, 19], result
+/// Returns `x * 10^pow10 + addend`, interleaving the limb products with
+/// the addend's carry chain. Preconditions: pow10 in [0, 19], result
 /// fits 77 digits.
 pub(crate) fn fusedMulPow10Add_256_256x64(x: U256, pow10: i64, addend: u64) -> U256 {
     demand(

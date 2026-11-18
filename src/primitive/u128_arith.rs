@@ -62,6 +62,8 @@ pub(crate) fn not_128_128(xDw0: i64, xDw1: i64) -> U128 {
     U128(!fromLoHi_128_64x64(xDw0, xDw1).0)
 }
 
+/// -1/0/+1 unsigned 128-bit compare: high limb first, the low limb to break a
+/// tie.
 #[inline(always)]
 pub(crate) fn cmp_int_128x128(xDw0: i64, xDw1: i64, yDw0: i64, yDw1: i64) -> i64 {
     let x = fromLoHi_128_64x64(xDw0, xDw1).0;
@@ -74,15 +76,16 @@ pub(crate) fn isZero_bool_128(xDw0: i64, xDw1: i64) -> bool {
     (xDw0 | xDw1) == 0
 }
 
-/// Compose a `U128` from signed lo/hi dwords. Widening goes through `u64` so
-/// the sign bit is never extended into the high half.
+/// Composes a U128 from its low and high dwords (signed dwords, read as
+/// unsigned).
 #[inline(always)]
 pub(crate) fn fromLoHi_128_64x64(dw0: i64, dw1: i64) -> U128 {
+    // Widening goes through u64 so the sign bit is never extended into the high
+    // half.
     U128(((dw1 as u64 as u128) << 64) | (dw0 as u64 as u128))
 }
 
-/// Full-width 64×64→128 product (PrimitiveLayer.md §4.2); replaces
-/// core-visible `multipliedFullWidth`.
+/// Full-width 64*64->128 product (PrimitiveLayer.md Section 4.2).
 #[inline(always)]
 pub(crate) fn mul_128_64x64(x: i64, y: i64) -> U128 {
     U128((x as u64 as u128).wrapping_mul(y as u64 as u128))

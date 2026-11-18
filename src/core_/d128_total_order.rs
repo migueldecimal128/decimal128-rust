@@ -8,15 +8,17 @@
 use super::*;
 use crate::primitive::*;
 
+/// Returns `true` iff `x` totalOrders before-or-equal-to `other`.
 pub(crate) fn d128_isTotallyOrdered(x: D128, other: D128) -> bool {
     d128_compareTotal(x, other) <= 0
 }
 
+/// Returns `true` iff `|x|` totalOrders before-or-equal-to `|other|`.
 pub(crate) fn d128_isTotallyOrderedMag(x: D128, other: D128) -> bool {
     d128_compareTotalMag(x, other) <= 0
 }
 
-/// Negative / 0 / positive, like memcmp.
+/// Internal: returns negative / 0 / positive, like memcmp.
 pub(crate) fn d128_compareTotal(x: D128, y: D128) -> i64 {
     let x_sign_mask = d128_signMask(x); // 0 or -1
     let y_sign_mask = d128_signMask(y);
@@ -104,6 +106,8 @@ fn cmp_int(a: i64, b: i64) -> i64 {
     0
 }
 
+/// (cmp ^ signMask) - signMask: cmp when signMask == 0, -cmp when signMask ==
+/// -1.
 #[inline(always)]
 fn negateForSign(cmp: i64, signMask: i64) -> i64 {
     (cmp ^ signMask).wrapping_sub(signMask)

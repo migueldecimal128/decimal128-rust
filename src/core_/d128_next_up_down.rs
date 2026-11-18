@@ -6,6 +6,8 @@
 use super::*;
 use crate::primitive::*;
 
+/// The largest finite magnitude, (10^34 - 1) * 10^6111, with the given sign
+/// (also finalize's overflow saturation value).
 pub(crate) fn maxFiniteMagnitude(sign: bool) -> D128 {
     // (10^34 - 1) x 10^6111
     decimalFNZ_128(
@@ -15,15 +17,35 @@ pub(crate) fn maxFiniteMagnitude(sign: bool) -> D128 {
     )
 }
 
+/// The smallest finite (subnormal) magnitude, 1 * 10^-6176, with the given
+/// sign.
 pub(crate) fn minFiniteMagnitude(sign: bool) -> D128 {
     // 1 x 10^-6176
     decimalFNZ_64x64(sign, -6176, 1, 0)
 }
 
+/// Returns the smallest representable value greater than `x`.
+/// IEEE 754-2019 Section 5.3.1 `nextUp`.
+///
+/// - For finite values, walks one ulp toward +inf.
+/// - `+inf` returns `+inf`; `-inf` returns the most-negative finite.
+/// - `+0` and `-0` return the smallest positive subnormal.
+/// - A quiet NaN is returned unchanged.
+/// - A signaling NaN is quieted; under a context, `invalidOperation`
+///   is signaled. Under Quiet (`ctx == nil`), no flag is raised.
 pub(crate) fn d128_nextUp_ctxnull(x: D128, ctxnull: Option<&Context>) -> D128 {
     nextUpOrDown_ctxnull(x, true, ctxnull)
 }
 
+/// Returns the largest representable value smaller than `x`.
+/// IEEE 754-2019 Section 5.3.1 `nextDown`.
+///
+/// - For finite values, walks one ulp toward -inf.
+/// - `-inf` returns `-inf`; `+inf` returns the most-positive finite.
+/// - `+0` and `-0` return the smallest negative subnormal magnitude.
+/// - A quiet NaN is returned unchanged.
+/// - A signaling NaN is quieted; under a context, `invalidOperation`
+///   is signaled. Under Quiet (`ctx == nil`), no flag is raised.
 pub(crate) fn d128_nextDown_ctxnull(x: D128, ctxnull: Option<&Context>) -> D128 {
     nextUpOrDown_ctxnull(x, false, ctxnull)
 }
