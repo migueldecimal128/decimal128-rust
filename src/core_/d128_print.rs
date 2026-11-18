@@ -232,8 +232,7 @@ fn toEngineeringString(
     if is_zero {
         zer_exp_adjustment = (3 - eExp.rem_euclid(3)) % 3;
     } else {
-        // ((eExp >= 0) ? eExp : (eExp % 3 + 3)) % 3 == eExp.rem_euclid(3) for all signs.
-        fnz_exp_adjustment = eExp.rem_euclid(3);
+        fnz_exp_adjustment = (if eExp >= 0 { eExp } else { (eExp % 3) + 3 }) % 3;
     }
     let adjusted_exp = eExp + zer_exp_adjustment - fnz_exp_adjustment;
 
@@ -246,39 +245,44 @@ fn toEngineeringString(
     };
     let exp_sign_len = 1;
     let exp_digit_len = digitLen_int_32(adjusted_exp_abs).max(1);
-    let mut i: i64;
+    let i: i64 = if is_zero {
+        sign_len + 1 + (if zer_exp_adjustment == 0 { 0 } else { 1 + zer_exp_adjustment })
+    } else {
+        let left_of_radix_point_count = 1 + fnz_exp_adjustment;
+        let decimal_point_len = (digitLen > left_of_radix_point_count) as i64;
+        let exp_align_zero_count = (1 + fnz_exp_adjustment - digitLen).clamp(0, 2);
+        sign_len + decimal_point_len + digitLen + exp_align_zero_count
+    };
+
+    let total_len = i + (if adjusted_exp == 0 { 0 } else { 1 + exp_sign_len + exp_digit_len });
+
+    if sign {
+        ascii[at(0)] = ascii_minus;
+    }
     if is_zero {
         ascii[at(sign_len)] = b'0';
-        ascii[at(sign_len + 1)] = ascii_dot;
-        ascii[at(sign_len + 2)] = b'0';
-        ascii[at(sign_len + 3)] = b'0';
-        i = sign_len
-            + 1
-            + (if zer_exp_adjustment == 0 {
-                0
-            } else {
-                1 + zer_exp_adjustment
-            });
+        if zer_exp_adjustment > 0 {
+            ascii[at(sign_len + 1)] = ascii_dot;
+            ascii[at(sign_len + 2)] = b'0';
+            if zer_exp_adjustment > 1 {
+                ascii[at(sign_len + 3)] = b'0';
+            }
+        }
     } else {
-        let exp_align_zero_count = (1 + fnz_exp_adjustment - digitLen).clamp(0, 2);
         let left_of_radix_point_count = 1 + fnz_exp_adjustment;
-        let decimal_point_len = if digitLen > left_of_radix_point_count {
-            1
-        } else {
-            0
-        };
-        let printed_digit_len = digitLen;
+        let decimal_point_len = (digitLen > left_of_radix_point_count) as i64;
+        let exp_align_zero_count = (1 + fnz_exp_adjustment - digitLen).clamp(0, 2);
 
-        u128ToASCII(printed_digit_len, u128, ascii, sign_len + decimal_point_len);
-        i = sign_len + decimal_point_len + printed_digit_len;
+        u128ToASCII(digitLen, u128, ascii, sign_len + decimal_point_len);
 
         if exp_align_zero_count >= 1 {
+            let start_zero_idx = sign_len + decimal_point_len + digitLen;
             if exp_align_zero_count > 1 {
-                ascii[at(i)] = b'0';
-                i += 1;
+                ascii[at(start_zero_idx)] = b'0';
+                ascii[at(start_zero_idx + 1)] = b'0';
+            } else {
+                ascii[at(start_zero_idx)] = b'0';
             }
-            ascii[at(i)] = b'0';
-            i += 1;
         } else if digitLen > left_of_radix_point_count {
             let mut j = 0;
             while j < left_of_radix_point_count {
@@ -288,15 +292,12 @@ fn toEngineeringString(
             ascii[at(sign_len + left_of_radix_point_count)] = ascii_dot;
         }
     }
-    if adjusted_exp == 0 {
-        return ascii_to_string(ascii, i);
+
+    if adjusted_exp != 0 {
+        ascii[at(i)] = ascii_E;
+        ascii[at(i + 1)] = exp_sign;
+        uIntToASCII(exp_digit_len, adjusted_exp_abs, ascii, i + 1 + exp_sign_len);
     }
-    ascii[at(i)] = ascii_E;
-    i += 1;
-    ascii[at(i)] = exp_sign;
-    i += exp_sign_len;
-    uIntToASCII(exp_digit_len, adjusted_exp_abs, ascii, i);
-    let total_len = i + exp_digit_len;
     ascii_to_string(ascii, total_len)
 }
 

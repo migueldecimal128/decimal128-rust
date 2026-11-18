@@ -215,13 +215,14 @@ fn rootnExactGeneral(
         }
     } else {
         let k = nqy.checked_sub(xs_q)?;
-        let (fy_a, fy_b) = twoFive(ys_c)?;
-        let (fx_a, fx_b) = twoFive(xs_c)?;
+        let (Some((fy_a, fy_b)), Some((fx_a, fx_b))) = (twoFive(ys_c), twoFive(xs_c)) else {
+            return None;
+        };
         // cx*cy^m = 2^(fx_a + m*fy_a) * 5^(fx_b + m*fy_b); both exponents must be k.
+        let m = n.unsigned_abs();
         let mut a = fx_a;
         let mut b = fx_b;
         if ys_c != 1 {
-            let m = n.unsigned_abs();
             if m > 400 {
                 return None; // cy >= 2: cy^m would dwarf any 10^k in range
             }

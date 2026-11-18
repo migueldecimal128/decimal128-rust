@@ -169,17 +169,16 @@ fn compoundPowerD48(
         s = compoundStripToU128(t);
         rules_apply = s.coeffDw2 == 0;
     }
-    let sc = ((s.coeffDw1 as u64 as u128) << 64) | (s.coeffDw0 as u64 as u128);
     if n > 0 {
-        let exact = rules_apply && pown_positiveExactCoeff(sc, n as u64);
+        let exact = rules_apply && pown_positiveExactCoeff(fromLoHi_128_64x64(s.coeffDw0, s.coeffDw1).0, n as u64);
         return pown_d48Positive(t, n as u64, exact, rounding, ctxnull);
     }
-    let abs_pow = n.unsigned_abs();
+    let abs_pow = (-n) as u64;
     if rules_apply {
         // The preferred exponent is -absPow·Q(t), from t before stripping.
         if let Some(exact) = pown_negativeExactCoeff(
             false,
-            sc,
+            fromLoHi_128_64x64(s.coeffDw0, s.coeffDw1).0,
             d48_qExp(s),
             d48_qExp(t),
             abs_pow,

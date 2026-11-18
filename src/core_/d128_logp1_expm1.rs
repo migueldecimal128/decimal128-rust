@@ -181,7 +181,7 @@ fn logP1FNZ(x: D128, base: i64, rounding: Round, ctxnull: Option<&Context>) -> D
     let xd = d48_fromD128(x, d128_signFlag(x));
     let series = d128_sciExp(x) < SERIES_SCI_EXP;
     let t = if series {
-        d48_fromInt32(0)
+        D48_ZERO
     } else {
         d48_add(D48_ONE, xd)
     }; // 1 + x, kernel path only
@@ -248,13 +248,13 @@ fn logP1ExactPower(t: D48, base: i64) -> Option<i64> {
     if (c.dw2 | c.dw3 | c.dw4) != 0 {
         return None; // c' >= 2^128: neither 1, 2^k (k <= 112) nor 5^k (k <= 34)
     }
-    let u = ((c.dw1 as u64 as u128) << 64) | (c.dw0 as u64 as u128);
+    let u = fromLoHi_128_64x64(c.dw0, c.dw1).0;
     if base == LOGP1_BASE_10 {
         return if u == 1 && q != 0 { Some(q) } else { None };
     }
     if q == 0 {
         // t = c': a power of two other than 1
-        return if u != 1 && u.is_power_of_two() {
+        return if u != 1 && (u & (u - 1)) == 0 {
             Some(u.trailing_zeros() as i64)
         } else {
             None
@@ -263,7 +263,12 @@ fn logP1ExactPower(t: D48, base: i64) -> Option<i64> {
     if q > 0 || q < -34 {
         return None; // c'*10^q has a factor 5; 2^k needs k >= -34
     }
-    let p = 5u128.pow((-q) as u32); // t = 2^q = 5^-q * 10^q; 5^34 < 2^80
+    let mut p: u128 = 1; // t = 2^q = 5^-q * 10^q
+    let mut i = 0;
+    while i < -q {
+        p *= 5; // 5^34 < 2^80
+        i += 1;
+    }
     if u == p { Some(q) } else { None }
 }
 
@@ -374,7 +379,7 @@ fn exp10M1Integer(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     if k < -34 {
         return minusOnePlusTiny(rounding, ctxnull);
     }
-    let nines = U128(10u128.pow(k.unsigned_abs() as u32) - 1);
+    let nines = U128(fromLoHi_128_64x64(pow10_128_dw0(k.abs()), pow10_128_dw1(k.abs())).0 - 1);
     if k > 0 {
         D128::from_sign_qexp_coeff(false, 0, nines)
     } else {

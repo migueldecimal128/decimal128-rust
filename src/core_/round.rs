@@ -64,7 +64,7 @@ fn ulpBias(roundingCode: Round, isOdd: bool, residue: Residue) -> i64 {
 #[inline(always)]
 pub(crate) fn forMagnitude(roundingCode: Round, sign: bool) -> Round {
     let magnitude_map: i64 = 0x0003_4210_0004_3210;
-    let index = ((sign as i64) << 3) | roundingCode.code;
+    let index = (if sign { 8 } else { 0 }) | roundingCode.code;
     let shift = index << 2; // index * 4
     let result = (magnitude_map >> shift) & 0xF;
     Round::from_code(result)

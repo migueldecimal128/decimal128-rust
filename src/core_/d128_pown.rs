@@ -127,7 +127,7 @@ fn pownFNZ(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D128 
     // |n| > 2^31: 10^(n*log1p(e)/ln10) with e = |x| - 1, whose error does not grow
     // with n (pown_largeN).
     if n.unsigned_abs() > POWN_LARGE_N {
-        let eps = d48_subtract(d48_fromD128(x, false), d48_fromInt32(1));
+        let eps = d48_subtract(d48_fromD128(x, false), D48_ONE);
         return pown_largeN(eps, n, negative, false, rounding, ctxnull);
     }
 
@@ -137,10 +137,18 @@ fn pownFNZ(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D128 
     if n < -1 {
         return pownFNZ_negative_d48(x, n.unsigned_abs(), rounding, ctxnull);
     }
-    // n = -1: one correctly rounded divide. (Swift's raise-first /
-    // reciprocate-first branch computes 1/x on both arms when |n| = 1.)
+    // n = -1: raise to |n| then reciprocate. Choosing raise-first vs
+    // reciprocate-first by the estimated result exponent avoids a spurious
+    // subnormal underflow on the intermediate.
     if n < 0 {
-        return d128_divide_rnd_ctxnull(d128_fromInt64(1), x, rounding, ctxnull);
+        let abs_pow = -n;
+        let estimated_result_exp = d128_sciExp(x) * abs_pow;
+        if estimated_result_exp < 6100 {
+            let raised = pownFNZ(x, abs_pow, rounding, ctxnull);
+            return d128_divide_rnd_ctxnull(d128_fromInt64(1), raised, rounding, ctxnull);
+        }
+        let reciprocal = d128_divide_rnd_ctxnull(d128_fromInt64(1), x, rounding, ctxnull);
+        return pownFNZ(reciprocal, abs_pow, rounding, ctxnull);
     }
 
     pownFNZ_powGE3(x, n as u64, rounding, ctxnull)
@@ -435,7 +443,7 @@ fn pownFNZ_negative_d48(x: D128, n: u64, rounding: Round, ctxnull: Option<&Conte
 pub(crate) fn d128_oneWithQExp(sign: bool, qExp: i64) -> D128 {
     let p = -qExp;
     let coeff = fromLoHi_128_64x64(pow10_128_dw0(p), pow10_128_dw1(p));
-    decimalFNZ_128(sign, qExp, coeff)
+    D128::from_sign_qexp_coeff(sign, qExp, coeff)
 }
 
 /// ±10^n with the preferred cohort exponent; `finalize` clamps / overflows in
