@@ -21,14 +21,7 @@ impl Comparison754 {
     #[inline(always)]
     pub(crate) fn fromSignum(signum: i64) -> Comparison754 {
         verify!("", signum >= -1 && signum <= 1);
-        let v = signum + 1;
-        if v == 0 {
-            Comparison754::LT
-        } else if v == 1 {
-            Comparison754::EQ
-        } else {
-            Comparison754::GT
-        }
+        [Comparison754::LT, Comparison754::EQ, Comparison754::GT][(signum + 1) as usize]
     }
 }
 
