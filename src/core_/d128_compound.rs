@@ -174,7 +174,8 @@ fn compoundPowerD48(
         rules_apply = s.coeffDw2 == 0;
     }
     if n > 0 {
-        let exact = rules_apply && pown_positiveExactCoeff(fromLoHi_128_64x64(s.coeffDw0, s.coeffDw1).0, n as u64);
+        let exact = rules_apply
+            && pown_positiveExactCoeff(fromLoHi_128_64x64(s.coeffDw0, s.coeffDw1).0, n as u64);
         return pown_d48Positive(t, n as u64, exact, rounding, ctxnull);
     }
     let abs_pow = (-n) as u64;

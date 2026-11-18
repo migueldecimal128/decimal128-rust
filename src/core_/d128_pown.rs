@@ -439,7 +439,12 @@ fn pownFNZ_negative_d48(x: D128, n: i64, rounding: Round, ctxnull: Option<&Conte
     if let Some(exact) = pownNegativeExact(x, abs_pow, rounding, ctxnull) {
         return exact;
     }
-    pown_d48Negative(d48_fromD128(x, d128_signFlag(x)), abs_pow, rounding, ctxnull)
+    pown_d48Negative(
+        d48_fromD128(x, d128_signFlag(x)),
+        abs_pow,
+        rounding,
+        ctxnull,
+    )
 }
 
 // MARK: - exact builders

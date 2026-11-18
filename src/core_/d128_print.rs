@@ -246,7 +246,13 @@ fn toEngineeringString(
     let exp_sign_len = 1;
     let exp_digit_len = digitLen_int_32(adjusted_exp_abs).max(1);
     let i: i64 = if is_zero {
-        sign_len + 1 + (if zer_exp_adjustment == 0 { 0 } else { 1 + zer_exp_adjustment })
+        sign_len
+            + 1
+            + (if zer_exp_adjustment == 0 {
+                0
+            } else {
+                1 + zer_exp_adjustment
+            })
     } else {
         let left_of_radix_point_count = 1 + fnz_exp_adjustment;
         let decimal_point_len = (digitLen > left_of_radix_point_count) as i64;
@@ -254,7 +260,12 @@ fn toEngineeringString(
         sign_len + decimal_point_len + digitLen + exp_align_zero_count
     };
 
-    let total_len = i + (if adjusted_exp == 0 { 0 } else { 1 + exp_sign_len + exp_digit_len });
+    let total_len = i
+        + (if adjusted_exp == 0 {
+            0
+        } else {
+            1 + exp_sign_len + exp_digit_len
+        });
 
     if sign {
         ascii[at(0)] = ascii_minus;

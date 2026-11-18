@@ -10,7 +10,10 @@ use super::*;
 use crate::verify::demand;
 
 const FIN_ONE: D128 = d128_fromInt64(1);
-const FIN_HALF_CENT: D128 = D128 { ubdLo64: 5, ubdHi64: 0xFFF4_0000_0000_0000_u64 as i64 }; // 0.005
+const FIN_HALF_CENT: D128 = D128 {
+    ubdLo64: 5,
+    ubdHi64: 0xFFF4_0000_0000_0000_u64 as i64,
+}; // 0.005
 
 // MARK: - Simple & compound interest
 
