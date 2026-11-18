@@ -79,11 +79,6 @@ fn pownZER(x: D128, n: i64, ctxnull: Option<&Context>) -> D128 {
 
 // MARK: - finite non-zero magnitude
 
-/// v clamped into i64 (for n * qExp products formed in i128).
-fn clamp_i64(v: i128) -> i64 {
-    v.clamp(i64::MIN as i128, i64::MAX as i128) as i64
-}
-
 fn pownFNZ(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     if n == 0 {
         return d128_fromInt64(1);
@@ -97,10 +92,21 @@ fn pownFNZ(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D128 
 
     let negative = d128_signFlag(x) && (n & 1) != 0;
 
-    // |x| == 1: result is +-1 carrying the preferred exponent n*Q(x), clamped to
-    // [-33, 0] (the product in i128: n may be i64::MIN).
+    // |x| == 1: result is +-1 carrying the preferred exponent n*Q(x), clamped to [-33, 0].
+    // n*Q(x) can overflow for |n| near 2^63; the clamp then needs only its sign.
     if cmpMagFnzFnz(x, d128_fromInt64(1)) == 0 {
-        let result_q_exp = clamp_i64((n as i128 * d128_qExp(x) as i128).clamp(-33, 0));
+        let q = d128_qExp(x);
+        let (p, overflow) = n.overflowing_mul(q);
+        let nq = if overflow {
+            if (n < 0) == (q < 0) {
+                i64::MAX
+            } else {
+                i64::MIN
+            }
+        } else {
+            p
+        };
+        let result_q_exp = nq.clamp(-33, 0);
         return d128_oneWithQExp(negative, result_q_exp);
     }
 
@@ -151,12 +157,6 @@ fn pownFNZ(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>) -> D128 
 const POWN_QEXP_OVER: i64 = 6200;
 const POWN_QEXP_UNDER: i64 = -6250;
 
-/// The ladder's first bit below |n|'s top bit (|n| >= 2), as u64.
-fn ladder_start_bit(m: u64) -> u64 {
-    let top = 63 - m.leading_zeros();
-    if top == 0 { 0 } else { 1u64 << (top - 1) }
-}
-
 fn pownFNZ_powGE3(x: D128, n: u64, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     verify!("", n >= 3);
     pown_d48Positive(
@@ -185,7 +185,7 @@ pub(crate) fn pown_d48Ladder(m: D48, n: u64) -> D48 {
         return m; // the top-bit shift needs n >= 2
     }
     let mut z = m;
-    let mut bit = ladder_start_bit(n);
+    let mut bit = 1u64 << (62 - n.leading_zeros());
     while bit != 0 {
         z = d48_square(z);
         if (n & bit) != 0 {

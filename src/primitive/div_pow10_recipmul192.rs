@@ -57,7 +57,22 @@ fn mul384_192x192(a: [u64; 3], m: [u64; 3]) -> [u64; 6] {
     r
 }
 
-// Low n bits (0 <= n < 256) of the U256 nonzero.
+// Dword accessors over the flat RMP10_192_M table: the three dwords of M live at
+// [k*3 + 0/1/2] in ascending significance (m3 is implicitly 0 by the N=191 gate).
+#[inline(always)]
+fn rmp10_192_dw0(k: usize) -> i64 {
+    RMP10_192_M[k * 3]
+}
+#[inline(always)]
+fn rmp10_192_dw1(k: usize) -> i64 {
+    RMP10_192_M[k * 3 + 1]
+}
+#[inline(always)]
+fn rmp10_192_dw2(k: usize) -> i64 {
+    RMP10_192_M[k * 3 + 2]
+}
+
+// True iff any of the low `n` bits (0 <= n < 256) of x are set.
 #[inline(always)]
 fn low_bits_nonzero_192(x: U256, n: i64) -> bool {
     if n <= 0 {
@@ -83,9 +98,9 @@ pub(crate) fn divPow10_q128res_192_recipmul(
 ) -> Quot128Residue {
     if pow10 > 0 && pow10 <= 77 {
         let k = pow10 as usize;
-        let m0 = RMP10_192_M[k * 3];
-        let m1 = RMP10_192_M[k * 3 + 1];
-        let m2 = RMP10_192_M[k * 3 + 2];
+        let m0 = rmp10_192_dw0(k);
+        let m1 = rmp10_192_dw1(k);
+        let m2 = rmp10_192_dw2(k);
         let s192 = RMP10_192_S192[k] as i64; // = S192 - 192, in 1..173
 
         // Strip k-1 low bits (the 2^(k-1) factor of 10^k); track as sticky.

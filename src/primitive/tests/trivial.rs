@@ -10,6 +10,6 @@ fn test_trivial_passes() {
 #[test]
 fn test_one() {
     let s = "1234";
-    let parsed = u256_from_decimal(s);
-    assert_eq!(u256_to_decimal_string(parsed), s);
+    let parsed = U256::from(s);
+    assert_eq!(parsed.description(), s);
 }

@@ -18,8 +18,8 @@ const TCS: [&str; 11] = [
 #[test]
 fn test_one() {
     let s = "1234";
-    let parsed = u256_from_decimal(s);
-    assert_eq!(u256_to_decimal_string(parsed), s);
+    let parsed = U256::from(s);
+    assert_eq!(parsed.description(), s);
 }
 
 /// Every table case round-trips; from() drops underscores and leading zeros,
@@ -35,10 +35,6 @@ fn round_trip_all_cases() {
         if t.is_empty() {
             t = "0".into();
         }
-        assert_eq!(
-            u256_to_decimal_string(u256_from_decimal(s)),
-            t,
-            "round-trip {s}"
-        );
+        assert_eq!(U256::from(s).description(), t, "round-trip {s}");
     }
 }

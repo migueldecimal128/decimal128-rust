@@ -21,7 +21,7 @@ pub(crate) struct D128 {
 
 impl D128 {
     #[inline(always)]
-    pub(crate) fn new(ubdLo64: i64, ubdHi64: i64) -> D128 {
+    pub(crate) const fn new(ubdLo64: i64, ubdHi64: i64) -> D128 {
         D128 { ubdLo64, ubdHi64 }
     }
 
@@ -346,7 +346,7 @@ pub(crate) fn d128_bitwiseEQ(x: D128, y: D128) -> bool {
 }
 
 #[inline(always)]
-pub(crate) fn d128_fromInt64(n: i64) -> D128 {
+pub(crate) const fn d128_fromInt64(n: i64) -> D128 {
     let mask = n >> 63;
     let abs = (n ^ mask).wrapping_sub(mask);
     let sign_bit = mask & (1i64 << 49);

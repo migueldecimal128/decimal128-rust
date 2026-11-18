@@ -9,10 +9,7 @@
 use super::*;
 use crate::verify::demand;
 
-#[inline]
-fn fin_one() -> D128 {
-    d128_fromInt64(1)
-}
+const FIN_ONE: D128 = d128_fromInt64(1);
 
 // MARK: - Simple & compound interest
 
@@ -29,7 +26,7 @@ pub(crate) fn d128_compoundInterest_tte(principal: D128, rate: D128, numPeriods:
 /// Effective annual rate: (1 + nominalRate / timesPerYear)^timesPerYear − 1.
 pub(crate) fn d128_effectiveAnnualRate_tte(nominalRate: D128, timesPerYear: i64) -> D128 {
     let per_period = d128_divide_tte(nominalRate, d128_fromInt64(timesPerYear));
-    d128_subtract_tte(d128_compound_tte(per_period, timesPerYear), fin_one())
+    d128_subtract_tte(d128_compound_tte(per_period, timesPerYear), FIN_ONE)
 }
 
 // MARK: - Mortgage / annuity payment
@@ -46,7 +43,7 @@ pub(crate) fn d128_mortgagePayment_tte(
     }
     let factor = d128_compound_tte(periodicRate, numPayments); // (1+r)^n
     let num = d128_multiply_tte(d128_multiply_tte(principal, periodicRate), factor);
-    let denom = d128_subtract_tte(factor, fin_one());
+    let denom = d128_subtract_tte(factor, FIN_ONE);
     d128_divide_tte(num, denom)
 }
 
@@ -106,8 +103,8 @@ pub(crate) fn d128_presentValueAnnuity_tte(
     if d128_isZER(periodicRate) {
         return d128_multiply_tte(payment, d128_fromInt64(numPeriods));
     }
-    let discount = d128_divide_tte(fin_one(), d128_compound_tte(periodicRate, numPeriods));
-    let one_minus = d128_subtract_tte(fin_one(), discount);
+    let discount = d128_divide_tte(FIN_ONE, d128_compound_tte(periodicRate, numPeriods));
+    let one_minus = d128_subtract_tte(FIN_ONE, discount);
     d128_divide_tte(d128_multiply_tte(payment, one_minus), periodicRate)
 }
 
@@ -120,7 +117,7 @@ pub(crate) fn d128_futureValueAnnuity_tte(
     if d128_isZER(periodicRate) {
         return d128_multiply_tte(payment, d128_fromInt64(numPeriods));
     }
-    let growth = d128_subtract_tte(d128_compound_tte(periodicRate, numPeriods), fin_one());
+    let growth = d128_subtract_tte(d128_compound_tte(periodicRate, numPeriods), FIN_ONE);
     d128_divide_tte(d128_multiply_tte(payment, growth), periodicRate)
 }
 
@@ -147,7 +144,7 @@ pub(crate) fn d128_cagr_tte(presentValue: D128, futureValue: D128, numPeriods: i
         d128_isGreater(futureValue, D128_ZERO)
     );
     let ratio = d128_divide_tte(futureValue, presentValue);
-    d128_subtract_tte(d128_rootn_tte(ratio, numPeriods), fin_one())
+    d128_subtract_tte(d128_rootn_tte(ratio, numPeriods), FIN_ONE)
 }
 
 // MARK: - NPV / IRR / MIRR
@@ -175,8 +172,8 @@ pub(crate) fn d128_irr_tte(cashFlows: &[D128], guess: D128, tolerance: D128, max
     while iter < maxIter {
         let mut npv_val = D128_ZERO;
         let mut npv_deriv = D128_ZERO;
-        let mut divisor = fin_one();
-        let one_plus_r = d128_add_tte(fin_one(), rate);
+        let mut divisor = FIN_ONE;
+        let one_plus_r = d128_add_tte(FIN_ONE, rate);
         let mut t: i64 = 0;
         while (t as usize) < cashFlows.len() {
             let cf = cashFlows[t as usize];
@@ -228,5 +225,5 @@ pub(crate) fn d128_mirr_tte(cashFlows: &[D128], financeRate: D128, reinvestRate:
     }
     verify!("mirr: no negative cash flows found", !d128_isZER(pv_neg));
     let ratio = d128_divide_tte(fv_pos, d128_negate(pv_neg));
-    d128_subtract_tte(d128_rootn_tte(ratio, n - 1), fin_one())
+    d128_subtract_tte(d128_rootn_tte(ratio, n - 1), FIN_ONE)
 }

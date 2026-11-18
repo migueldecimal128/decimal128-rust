@@ -3,13 +3,19 @@
 // type, so U256 is always a four-dword struct; the `lo`/`hi` u128 halves are
 // primitive-interior reconstructions (§3.4).
 //
-// Deferred to wave 3 (need `fusedMulPow10Add` / alloc): `from`, `toU256`,
-// `description`, and the `divRem(u64)` method (its sole consumer is `description`).
+// Not ported: `toU256` and the `divRem(u64)` method (description divides through
+// divRem256by64_typed).
 
 use core::cmp::Ordering;
 
 use super::calc_bit_len_digit_len::bitLen_int_256;
+#[cfg(feature = "std")]
+use super::calc_bit_len_digit_len::digitLen_int_256;
+#[cfg(feature = "std")]
+use super::mul_pow10::fusedMulPow10Add_256_256x64;
 use super::u128_arith::fromLoHi_128_64x64;
+#[cfg(feature = "std")]
+use super::u256_divrem64::divRem256by64_typed;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) struct U256 {
@@ -66,6 +72,89 @@ impl U256 {
             return 256 - hi.leading_zeros() as i64;
         }
         128 - self.lo().leading_zeros() as i64
+    }
+}
+
+// Decimal parse/print (Swift-local §3.4; debug + test support). They use `String`,
+// so they are gated on the `std` feature; the core compute path never touches them.
+// Parsing takes underscores and aborts on a non-digit or more than 77 significant
+// digits; it accumulates 19-digit chunks through fusedMulPow10Add, and printing
+// extracts 19-digit chunks via the 256/64 divide.
+#[cfg(feature = "std")]
+impl U256 {
+    pub(crate) fn from(str: &str) -> U256 {
+        let mut result = U256::zero();
+        let mut accumulator19: u64 = 0;
+        let mut accumulator19_digit_count: i64 = 0;
+        let mut total_significant_digits: i64 = 0;
+        let mut seen_non_zero = false;
+
+        let bytes = str.as_bytes();
+        let mut i_b = 0;
+        while i_b < bytes.len() {
+            let byte = bytes[i_b];
+            i_b += 1;
+            if byte == 0x5F {
+                // '_'
+                continue;
+            }
+            if !(0x30..=0x39).contains(&byte) {
+                crate::verify::impossible("U256::from: invalid character");
+            }
+            let digit = (byte - 0x30) as u64;
+
+            // Leading-zero stripping: skip '0' until a non-zero is seen.
+            if !seen_non_zero {
+                if digit == 0 {
+                    continue;
+                }
+                seen_non_zero = true;
+            }
+
+            total_significant_digits += 1;
+            if total_significant_digits > 77 {
+                crate::verify::impossible("U256::from: more than 77 significant digits");
+            }
+
+            accumulator19 = accumulator19.wrapping_mul(10).wrapping_add(digit);
+            accumulator19_digit_count += 1;
+
+            if accumulator19_digit_count == 19 {
+                result = fusedMulPow10Add_256_256x64(result, 19, accumulator19);
+                accumulator19 = 0;
+                accumulator19_digit_count = 0;
+            }
+        }
+
+        // Tail flush.
+        if accumulator19_digit_count > 0 {
+            result = fusedMulPow10Add_256_256x64(result, accumulator19_digit_count, accumulator19);
+        }
+        result
+    }
+
+    pub(crate) fn description(self) -> String {
+        let mut digit_count = digitLen_int_256(self.dw0, self.dw1, self.dw2, self.dw3);
+        if digit_count == 0 {
+            return "0".to_string();
+        }
+        // Extract 19-digit chunks from the low end, prepending each. 10^19 fits in
+        // u64, so the 256/64 divide gives hardware 128/64 division per limb.
+        let chunk_divisor: u64 = 10_000_000_000_000_000_000;
+        let mut current = self;
+        let mut lower_chunks = String::new();
+        while digit_count > 19 {
+            let qr = divRem256by64_typed(current, chunk_divisor);
+            let q = U256::new(qr.quotDw0, qr.quotDw1, qr.quotDw2, qr.quotDw3);
+            let r = qr.remDw0 as u64;
+            let chunk_str = r.to_string();
+            let pad = 19 - chunk_str.len();
+            lower_chunks = format!("{}{}{}", "0".repeat(pad), chunk_str, lower_chunks);
+            current = q;
+            digit_count -= 19;
+        }
+        // The final (most-significant) chunk uses only the remaining digits; all in lo.
+        format!("{}{}", current.lo(), lower_chunks)
     }
 }
 

@@ -63,11 +63,6 @@ impl Context {
         self.flags.set(Flags::new());
     }
 
-    /// Replace the rounding direction (the wrapper's `DecimalContext.set_rounding`).
-    pub(crate) fn set_round(&mut self, round: Round) {
-        self.round = round;
-    }
-
     pub(crate) fn isOverflow(&self) -> bool {
         self.isSet(Exception754::OVERFLOW)
     }
@@ -198,14 +193,6 @@ pub(crate) fn signalInexactOverflow_quiet(dec: D128) -> D128 {
 #[inline(always)]
 pub(crate) fn signalInexactUnderflow_quiet(dec: D128) -> D128 {
     dec
-}
-
-#[inline(always)]
-pub(crate) fn signalInvalidOperationWithResult_quiet(
-    _invalidCause: InvalidCause,
-    theNaN: D128,
-) -> D128 {
-    theNaN
 }
 
 #[inline(always)]

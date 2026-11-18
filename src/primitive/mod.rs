@@ -64,8 +64,6 @@ mod u256_div_mg;
 mod u256_divrem64;
 mod u256_double;
 mod u256_mul;
-#[cfg(feature = "std")]
-mod u256_text;
 mod u320;
 mod u320_div_mg;
 mod u320_isqrt;
@@ -111,8 +109,6 @@ pub(crate) use u256_div_mg::*;
 pub(crate) use u256_divrem64::*;
 pub(crate) use u256_double::*;
 pub(crate) use u256_mul::*;
-#[cfg(feature = "std")]
-pub(crate) use u256_text::*;
 pub(crate) use u320::*;
 pub(crate) use u320_div_mg::*;
 pub(crate) use u320_isqrt::*;

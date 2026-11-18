@@ -62,7 +62,7 @@ impl DecimalContext {
 
     /// Set the rounding direction (affects subsequent `*_context` operations).
     pub fn set_rounding(&mut self, rounding: Rounding) {
-        self.inner.set_round(rounding.to_core());
+        self.inner.round = rounding.to_core();
     }
 
     /// A snapshot of the flags raised so far.
