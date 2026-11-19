@@ -121,8 +121,8 @@ fn tcs() -> Vec<TC> {
 #[test]
 fn test_case() {
     for tc in tcs() {
-        let c = U128::from(&tc.c);
-        let expected_stripped = U128::from(&tc.expected_stripped);
+        let c = u128_from_decimal(&tc.c);
+        let expected_stripped = u128_from_decimal(&tc.expected_stripped);
         let ss = strip_s128sc_128(c.dw0(), c.dw1(), tc.max_to_strip);
         let stripped = fromLoHi_128_64x64(ss.strippedDw0, ss.strippedDw1);
         assert!(

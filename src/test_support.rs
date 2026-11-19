@@ -8,9 +8,14 @@ use std::sync::Once;
 
 use num_bigint::{BigInt, Sign};
 
-use crate::primitive::U256;
+use crate::primitive::{U128, U256};
 
 pub(crate) type BI = BigInt;
+
+/// A U128 from its decimal spelling (test vectors carry 128-bit values as strings).
+pub(crate) fn u128_from_decimal(s: &str) -> U128 {
+    U128(s.parse::<u128>().expect("a decimal u128"))
+}
 
 /// The unsigned value of a 64-bit limb.
 pub(crate) fn ubig(x: i64) -> BI {

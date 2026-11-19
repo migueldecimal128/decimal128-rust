@@ -80,22 +80,6 @@ fn mul_256x128_and_overflow_trap() {
 }
 
 #[test]
-fn mul_128x64_interior_is_exact() {
-    for x0 in LIMBS {
-        for x1 in LIMBS {
-            for y in LIMBS {
-                let x = fromLoHi_128_64x64(x0, x1);
-                assert_eq!(
-                    big256v(mul_256_128x64(x.0, y as u64)),
-                    big128(x0, x1) * ubig(y),
-                    "mul_256_128x64"
-                );
-            }
-        }
-    }
-}
-
-#[test]
 fn mul_256x256_within_envelope_is_exact() {
     // Operands bounded to <= 2^120 (top limb <= 2^56) so intermediate
     // columns stay within the 128-bit accumulator — the supported

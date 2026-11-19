@@ -22,13 +22,4 @@ impl U128 {
     pub(crate) fn dw1(self) -> i64 {
         (self.0 >> 64) as i64
     }
-
-    /// Parses a decimal magnitude into a U128; malformed input is impossible (a
-    /// debug carve-out).
-    pub(crate) fn from(s: &str) -> U128 {
-        if let Ok(c) = s.parse::<u128>() {
-            return U128(c);
-        }
-        crate::verify::impossible("cannot parse a U128")
-    }
 }
