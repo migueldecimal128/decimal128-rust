@@ -423,6 +423,7 @@ impl Decimal128 {
 pub struct TryFromDecimalError(());
 
 impl core::fmt::Display for TryFromDecimalError {
+    /// Writes the message `Decimal128 value is not an exact integer in range`.
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.write_str("Decimal128 value is not an exact integer in range")
     }
