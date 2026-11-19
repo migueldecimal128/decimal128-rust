@@ -77,7 +77,7 @@ impl DecimalContext {
 
     /// A snapshot of the exception flags raised so far through this context.
     pub fn raised_flags(&self) -> DecimalFlags {
-        DecimalFlags::from_raw(self.inner.raw())
+        DecimalFlags::from_raw_value(self.inner.raw())
     }
 
     /// Resets the accumulated flags to empty, keeping the rounding direction.

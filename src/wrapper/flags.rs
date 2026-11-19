@@ -1,5 +1,5 @@
 //! The raised-exception set (`WrapperLayer.md §2.2`, §4.6). An immutable bitset
-//! over the engine's `Exception754` bit positions (0–4), so `from_raw` is a
+//! over the engine's `Exception754` bit positions (0–4), so `from_raw_value` is a
 //! zero-translation crossing.
 
 /// The set of IEEE 754-2019 exceptions raised by an operation.
@@ -11,6 +11,18 @@
 pub struct DecimalFlags(i64);
 
 impl DecimalFlags {
+    /// The raw bitset, with the same bit positions as the core's `Exception754`.
+    #[inline]
+    pub const fn raw_value(self) -> i64 {
+        self.0
+    }
+
+    /// Creates a flag set from its raw bitset.
+    #[inline]
+    pub const fn from_raw_value(raw: i64) -> DecimalFlags {
+        DecimalFlags(raw)
+    }
+
     /// No flags raised.
     pub const NONE: DecimalFlags = DecimalFlags(0);
     /// An operand or operation was mathematically undefined (e.g. `0/0`, `inf - inf`, a signaling
@@ -53,11 +65,5 @@ impl DecimalFlags {
     #[inline]
     pub fn is_empty(self) -> bool {
         self.0 == 0
-    }
-
-    /// Creates a flag set from its raw bitset.
-    #[inline]
-    pub(crate) fn from_raw(raw: i64) -> DecimalFlags {
-        DecimalFlags(raw)
     }
 }
