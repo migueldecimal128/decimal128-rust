@@ -202,6 +202,7 @@ impl Div for Decimal128 {
 }
 impl Rem for Decimal128 {
     type Output = Decimal128;
+    /// The truncating remainder of `self / rhs` -- quotient truncated toward zero (`remainder_trunc`).
     fn rem(self, rhs: Decimal128) -> Decimal128 {
         self.remainder_trunc(rhs)
     }
