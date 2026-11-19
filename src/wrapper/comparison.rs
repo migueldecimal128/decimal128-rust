@@ -2,17 +2,19 @@
 
 use crate::core_::{CMP754_EQ, CMP754_GT, CMP754_LT};
 
-/// The outcome of a three-way compare. `Unordered` arises when either operand
-/// is NaN (the quiet/signaling distinction is in which compare you call).
+/// The outcome of an IEEE 754 comparison of two `Decimal128` values.
+///
+/// `Unordered` arises only from the quiet/signaling numeric comparisons when an operand is NaN; the
+/// total-order comparisons never produce it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum DecimalComparison {
-    /// left < right.
+    /// The receiver is less than the operand.
     Ascending,
-    /// left == right (with `+0 == -0`).
+    /// The two compare equal (numerically, or -- for total order -- identically).
     Equal,
-    /// left > right.
+    /// The receiver is greater than the operand.
     Descending,
-    /// At least one operand is NaN.
+    /// At least one operand is NaN, so the two are not numerically ordered.
     Unordered,
 }
 

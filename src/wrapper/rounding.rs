@@ -21,21 +21,23 @@ use crate::core_::{
     d128_toUInt64TowardZeroSignalInexact_ctxnull,
 };
 
-/// IEEE 754-2019 rounding direction. The discriminants mirror the engine's
-/// `Round` codes (0–4), so the crossing is a zero-translation cast.
+/// A rounding direction for inexact results, per IEEE 754-2019.
+///
+/// The wrapper face of the core's `Round` codes (CrossPlatformArchitecture.md Section 6.4); the raw
+/// values mirror the core ordering exactly.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 #[repr(i64)]
 pub enum Rounding {
-    /// Round to nearest, ties to even — the default (matches `f64`).
+    /// Round to nearest, ties to even.
     #[default]
     TiesToEven = 0,
     /// Round to nearest, ties away from zero.
     TiesToAway = 1,
     /// Round toward zero (truncate).
     TowardZero = 2,
-    /// Round toward +∞ (ceiling).
+    /// Round toward positive infinity (ceiling).
     TowardPositive = 3,
-    /// Round toward −∞ (floor).
+    /// Round toward negative infinity (floor).
     TowardNegative = 4,
 }
 
@@ -86,14 +88,14 @@ impl Rounding {
         Decimal128::from_core(d128_divide_rnd(a.core(), b.core(), self.to_core()))
     }
 
-    /// `x` re-expressed to share `other`'s quantum (IEEE `quantize`), rounded in
-    /// this direction.
+    /// `x` re-expressed to share `other`'s quantum (IEEE `quantize`), rounding the coefficient in
+    /// this direction. Quiet -- raises no flags.
     pub fn quantized_to(self, x: Decimal128, other: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_quantize_rnd(x.core(), other.core(), self.to_core()))
     }
 
-    /// `x` rounded to an integral (no fractional digits) in this direction.
-    /// Quiet — raises no flags.
+    /// `x` rounded to an integral (no fractional digits) in this direction. Quiet -- raises no
+    /// flags.
     pub fn round_to_integral(self, x: Decimal128) -> Decimal128 {
         let r = match self {
             Rounding::TiesToEven => d128_roundToIntegralTiesToEven(x.core()),
@@ -118,10 +120,9 @@ impl Rounding {
         }
     }
 
-    /// Like [`to_int64`](Rounding::to_int64), but the signaling form (IEEE
-    /// convertToIntegerExact). Without a context there is no flag sink, so the
-    /// `inexact` signal is dropped; use
-    /// [`DecimalContext::to_int64_signaling_inexact`] to capture it.
+    /// Like `to_int64`, but the signaling form (IEEE convertToIntegerExact). Without a context
+    /// there is no sink, so the `INEXACT` signal is dropped; use
+    /// `DecimalContext::to_int64_signaling_inexact` to capture it.
     pub fn to_int64_signaling_inexact(self, x: Decimal128) -> i64 {
         match self {
             Rounding::TiesToEven => d128_toInt64TiesToEvenSignalInexact_ctxnull(x.core(), None),
@@ -136,8 +137,9 @@ impl Rounding {
         }
     }
 
-    /// Converts `x` to `u64`, discarding any fraction in this direction, with no
-    /// flag tracking. A NaN/infinite/negative/out-of-range operand returns `0`.
+    /// Converts `x` to `u64`, discarding any fraction in this direction, with no flag tracking. A
+    /// NaN/infinite/negative/out-of-range operand returns an unspecified sentinel (`0`); guard with
+    /// `x.fits_u64` if that matters.
     pub fn to_uint64(self, x: Decimal128) -> u64 {
         match self {
             Rounding::TiesToEven => d128_toUInt64TiesToEven_ctxnull(x.core(), None),
@@ -148,10 +150,9 @@ impl Rounding {
         }
     }
 
-    /// Like [`to_uint64`](Rounding::to_uint64), but the signaling form (IEEE
-    /// convertToIntegerExact). Without a context there is no flag sink, so the
-    /// `inexact` signal is dropped; use
-    /// [`DecimalContext::to_uint64_signaling_inexact`] to capture it.
+    /// Like `to_uint64`, but the signaling form (IEEE convertToIntegerExact). Without a context
+    /// there is no sink, so the `INEXACT` signal is dropped; use
+    /// `DecimalContext::to_uint64_signaling_inexact` to capture it.
     pub fn to_uint64_signaling_inexact(self, x: Decimal128) -> u64 {
         match self {
             Rounding::TiesToEven => d128_toUInt64TiesToEvenSignalInexact_ctxnull(x.core(), None),

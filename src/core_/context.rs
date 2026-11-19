@@ -41,7 +41,11 @@ impl Context {
         Context::new()
     }
 
+    /// Returns a new context with the given rounding direction and a
+    /// fresh, empty `Flags` sink.
     pub(crate) fn with_rounding(newRounding: Round) -> Context {
+        // Swift's withRoundingAndNewFlags: a Rust Context owns its flags in a Cell,
+        // so it cannot share another context's flags (rust-cell-flags).
         Context {
             round: newRounding,
             flags: Cell::new(Flags::new()),

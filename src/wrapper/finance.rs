@@ -15,15 +15,19 @@ use crate::core_::{
 /// One row in an amortization schedule.
 #[derive(Clone, Copy, Debug)]
 pub struct AmortizationRow {
+    /// The 1-based payment period.
     pub period: i64,
+    /// The fixed payment made this period.
     pub payment: Decimal128,
+    /// The interest portion of this period's payment.
     pub interest: Decimal128,
+    /// The principal portion of this period's payment.
     pub principal_paid: Decimal128,
+    /// The remaining balance after this period's payment.
     pub balance: Decimal128,
 }
 
-/// Financial calculations built on `Decimal128`. An uninstantiable namespace;
-/// every member is an associated function (`Finance::npv(…)`).
+/// Financial calculations built on `Decimal128` (IEEE 754-2019 decimal128).
 pub enum Finance {}
 
 fn cores(cash_flows: &[Decimal128]) -> Vec<D128> {
@@ -31,7 +35,7 @@ fn cores(cash_flows: &[Decimal128]) -> Vec<D128> {
 }
 
 impl Finance {
-    /// Simple interest earned over `periods` periods: principal × rate × periods.
+    /// Simple interest earned over `periods` periods: principal * rate * periods.
     pub fn simple_interest(
         principal: Decimal128,
         rate: Decimal128,
@@ -44,7 +48,7 @@ impl Finance {
         ))
     }
 
-    /// Future value with compound interest: principal × (1 + rate)^periods.
+    /// Future value with compound interest: principal * (1 + rate)^numPeriods.
     pub fn compound_interest(
         principal: Decimal128,
         rate: Decimal128,
@@ -57,7 +61,7 @@ impl Finance {
         ))
     }
 
-    /// Effective annual rate: (1 + nominalRate / timesPerYear)^timesPerYear − 1.
+    /// Effective annual rate: (1 + nominalRate / timesPerYear)^timesPerYear - 1.
     pub fn effective_annual_rate(nominal_rate: Decimal128, times_per_year: i64) -> Decimal128 {
         Decimal128::from_core(d128_effectiveAnnualRate_tte(
             nominal_rate.core(),
@@ -65,7 +69,7 @@ impl Finance {
         ))
     }
 
-    /// Fixed-rate mortgage / annuity payment. `periodic_rate` = 0 → principal / num_payments.
+    /// Fixed-rate mortgage / annuity payment. `periodic_rate` = 0 -> principal / numPayments.
     pub fn mortgage_payment(
         principal: Decimal128,
         periodic_rate: Decimal128,
@@ -78,7 +82,7 @@ impl Finance {
         ))
     }
 
-    /// Full amortization schedule — one `AmortizationRow` per payment period.
+    /// Full amortization schedule -- one `AmortizationRow` per payment period.
     pub fn amortization_schedule(
         principal: Decimal128,
         periodic_rate: Decimal128,
@@ -96,7 +100,7 @@ impl Finance {
             .collect()
     }
 
-    /// Present value of an ordinary annuity. `periodic_rate` = 0 → payment × num_periods.
+    /// Present value of an ordinary annuity. `periodic_rate` = 0 -> payment * numPeriods.
     pub fn present_value_annuity(
         payment: Decimal128,
         periodic_rate: Decimal128,
@@ -109,7 +113,7 @@ impl Finance {
         ))
     }
 
-    /// Future value of an ordinary annuity. `periodic_rate` = 0 → payment × num_periods.
+    /// Future value of an ordinary annuity. `periodic_rate` = 0 -> payment * numPeriods.
     pub fn future_value_annuity(
         payment: Decimal128,
         periodic_rate: Decimal128,
@@ -135,7 +139,7 @@ impl Finance {
         ))
     }
 
-    /// Future value of a single present cash flow: present_value × (1+rate)^num_periods.
+    /// Future value of a single present cash flow: presentValue * (1+rate)^numPeriods.
     pub fn future_value(
         present_value: Decimal128,
         rate: Decimal128,
@@ -148,8 +152,8 @@ impl Finance {
         ))
     }
 
-    /// Compound annual growth rate: (future_value/present_value)^(1/num_periods) − 1.
-    /// Both values must be positive.
+    /// Compound annual growth rate: (futureValue/presentValue)^(1/numPeriods) - 1. `present_value`
+    /// and `future_value` must be positive.
     pub fn cagr(
         present_value: Decimal128,
         future_value: Decimal128,
@@ -168,8 +172,8 @@ impl Finance {
         Decimal128::from_core(d128_npv_tte(rate.core(), &cores(cash_flows)))
     }
 
-    /// Internal rate of return (Newton-Raphson) — the rate making NPV = 0, or
-    /// `None` if it does not converge. Needs ≥ 2 cash flows.
+    /// Internal rate of return -- the rate making NPV(cashFlows) = 0, via Newton-Raphson. Returns
+    /// `None` if it does not converge. Needs >= 2 cash flows.
     pub fn irr(
         cash_flows: &[Decimal128],
         guess: Decimal128,
@@ -195,8 +199,8 @@ impl Finance {
         )
     }
 
-    /// Modified IRR — positive flows reinvested at `reinvest_rate`, negative flows
-    /// discounted at `finance_rate`. Needs at least one negative cash flow.
+    /// Modified IRR -- positive flows reinvested at `reinvest_rate`, negative flows discounted at
+    /// `finance_rate`. Needs at least one negative cash flow.
     pub fn mirr(
         cash_flows: &[Decimal128],
         finance_rate: Decimal128,

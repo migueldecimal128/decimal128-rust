@@ -2,7 +2,7 @@
 //! `core::num::FpCategory` has only five cases, so the wrapper defines its own
 //! enum with discriminants mirroring the engine's `CLASS_*` codes (0–9).
 
-/// IEEE 754-2019 §5.7.2 class of a `Decimal128`.
+/// IEEE 754-2019 Section 5.7.2 class of a `Decimal128`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(i64)]
 pub enum DecimalClass {

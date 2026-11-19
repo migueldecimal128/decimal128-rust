@@ -12,29 +12,31 @@ use crate::core_::{
 use crate::primitive::U128;
 
 impl Decimal128 {
-    /// Decode from a Binary-Integer-Decimal (BID) 128-bit pattern.
+    /// Decodes a value from its BID128 interchange encoding (128-bit IEEE 754).
     pub fn from_bid128(bits: u128) -> Decimal128 {
         Decimal128::from_core(d128_from_bid128(U128(bits)))
     }
-    /// Decode from a Binary-Integer-Decimal (BID) 64-bit decimal64 pattern.
-    /// decimal64 is a subset of decimal128, so this widening decode is exact.
+    /// Decodes a value from its BID64 interchange encoding (64-bit IEEE 754 decimal64). Every
+    /// decimal64 value is a subset of decimal128, so this widening decode is exact -- never
+    /// rounding or signaling.
     pub fn from_bid64(bits: u64) -> Decimal128 {
         Decimal128::from_core(d128_from_bid64(bits as i64))
     }
-    /// The value's BID 128-bit pattern.
+    /// This value's BID128 interchange encoding (128-bit IEEE 754).
     pub fn to_bid128(self) -> u128 {
         d128_to_bid128(self.core()).0
     }
-    /// Decode from a Densely-Packed-Decimal (DPD) 128-bit pattern.
+    /// Decodes a value from its DPD128 interchange encoding (128-bit IEEE 754).
     pub fn from_dpd128(bits: u128) -> Decimal128 {
         Decimal128::from_core(d128_from_dpd128(U128(bits)))
     }
-    /// Decode from a Densely-Packed-Decimal (DPD) 64-bit decimal64 pattern.
-    /// decimal64 is a subset of decimal128, so this widening decode is exact.
+    /// Decodes a value from its DPD64 interchange encoding (64-bit IEEE 754 decimal64). Every
+    /// decimal64 value is a subset of decimal128, so this widening decode is exact -- never
+    /// rounding or signaling.
     pub fn from_dpd64(bits: u64) -> Decimal128 {
         Decimal128::from_core(d128_from_dpd64(bits as i64))
     }
-    /// The value's DPD 128-bit pattern.
+    /// This value's DPD128 interchange encoding (128-bit IEEE 754).
     pub fn to_dpd128(self) -> u128 {
         d128_to_dpd128(self.core()).0
     }

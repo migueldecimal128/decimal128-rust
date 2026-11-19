@@ -2,17 +2,27 @@
 //! over the engine's `Exception754` bit positions (0–4), so `from_raw` is a
 //! zero-translation crossing.
 
-/// The IEEE 754 exception flags an operation may raise, as an immutable set.
+/// The set of IEEE 754-2019 exceptions raised by an operation.
+///
+/// A value-type snapshot read from a `DecimalContext`. The bit positions are identical to the
+/// core's `Exception754` ordering, so a snapshot crosses the wrapper/core boundary as a single
+/// integer with no translation (CrossPlatformArchitecture.md Section 6.4).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub struct DecimalFlags(i64);
 
 impl DecimalFlags {
     /// No flags raised.
     pub const NONE: DecimalFlags = DecimalFlags(0);
+    /// An operand or operation was mathematically undefined (e.g. `0/0`, `inf - inf`, a signaling
+    /// NaN operand).
     pub const INVALID_OPERATION: DecimalFlags = DecimalFlags(1 << 0);
+    /// A finite nonzero value was divided by zero.
     pub const DIVISION_BY_ZERO: DecimalFlags = DecimalFlags(1 << 1);
+    /// The result's magnitude exceeded the largest representable finite value.
     pub const OVERFLOW: DecimalFlags = DecimalFlags(1 << 2);
+    /// The result was tiny and lost precision to subnormal representation.
     pub const UNDERFLOW: DecimalFlags = DecimalFlags(1 << 3);
+    /// The result had to be rounded; it is not exactly the true value.
     pub const INEXACT: DecimalFlags = DecimalFlags(1 << 4);
 
     /// True iff every flag in `other` is present in `self`.
@@ -45,6 +55,7 @@ impl DecimalFlags {
         self.0 == 0
     }
 
+    /// Creates a flag set from its raw bitset.
     #[inline]
     pub(crate) fn from_raw(raw: i64) -> DecimalFlags {
         DecimalFlags(raw)

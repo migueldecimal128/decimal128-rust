@@ -9,13 +9,16 @@ use super::{Decimal128, DecimalStyle};
 use crate::core_::{FORMAT_AUTO, d128_format};
 
 impl Decimal128 {
-    /// Render in the given style.
+    /// Renders this value in the given style.
     pub fn string(self, style: DecimalStyle) -> String {
         d128_format(self.core(), style.code())
     }
 }
 
 impl fmt::Display for Decimal128 {
+    /// The GDAS "to-scientific-string" rendering (plain when the adjusted exponent allows,
+    /// scientific otherwise) -- the form `BigDecimal.toString` and Python's `decimal.Decimal`
+    /// produce.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&d128_format(self.core(), FORMAT_AUTO))
     }

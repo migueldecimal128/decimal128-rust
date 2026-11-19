@@ -29,23 +29,29 @@ use crate::core_::{
 use crate::core_::{d128_parse, d128_parseOrNaN, decimalFNZ_128};
 use crate::primitive::{U128, isLt_pow10_34_bool_128};
 
-/// An IEEE 754-2019 decimal128 value.
+/// An IEEE 754-2019 decimal128 floating-point value.
 ///
-/// Equality and ordering follow IEEE semantics (matching `f64`): `+0 == -0`,
-/// NaN compares unequal to everything (including itself), and NaN is unordered
-/// under `<`. Consequently `Decimal128` is `PartialEq` + `PartialOrd` but **not**
-/// `Eq`/`Ord`/`Hash`.
+/// `Decimal128` is the public face of the library: it wraps the internal engine value and adapts it
+/// to the language's conventions.
+///
+/// The bare arithmetic operations (`+ - * /`) round ties-to-even with no flag tracking. For an
+/// explicit rounding direction use the `Rounding` methods; to also record IEEE 754 exception flags
+/// use the `DecimalContext` methods.
 #[derive(Clone, Copy)]
 pub struct Decimal128 {
+    // Equality and ordering follow IEEE semantics (matching `f64`): `+0 == -0`, NaN
+    // compares unequal to everything (including itself), and NaN is unordered under
+    // `<`. Consequently `Decimal128` is `PartialEq` + `PartialOrd` but not
+    // `Eq`/`Ord`/`Hash`.
     core: D128,
 }
 
 impl Decimal128 {
-    /// Positive zero (also `Default`).
+    /// Positive zero with a quantum exponent of 0.
     pub const ZERO: Decimal128 = Decimal128 { core: D128_ZERO };
-    /// A quiet NaN (payload 0).
+    /// A quiet NaN with no payload.
     pub const NAN: Decimal128 = Decimal128 { core: D128_QNAN0 };
-    /// A signaling NaN (payload 0).
+    /// A signaling NaN with no payload.
     pub const SIGNALING_NAN: Decimal128 = Decimal128 { core: D128_SNAN0 };
     /// Positive infinity.
     pub const INFINITY: Decimal128 = Decimal128 {
@@ -62,31 +68,27 @@ impl Decimal128 {
         self.core
     }
 
-    /// A value with the magnitude of `magnitude_of` and the sign of `sign_of`
-    /// (IEEE `copySign`, bit-level).
+    /// A value with the magnitude of `magnitude_of` and the sign of `sign_of` (IEEE `copySign`).
     pub fn from_sign_magnitude(sign_of: Decimal128, magnitude_of: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_copySign(magnitude_of.core, sign_of.core))
     }
 
-    /// Parse a decimal string, context-free: ties-to-even, no flags, `None` for
-    /// unparseable input (§4.5). For IEEE/GDAS parse semantics (round + flags,
-    /// NaN on malformed) use [`DecimalContext::parse_or_nan`].
+    /// Parses a decimal string (e.g. `"3.14"`, `"-1E+10"`, `"Infinity"`, `"NaN"`). Returns `None`
+    /// if the text is not a valid decimal128 string.
     pub fn parse(text: &str) -> Option<Decimal128> {
         d128_parse(text).map(Decimal128::from_core)
     }
 
-    /// Parse a decimal string, returning a quiet NaN instead of `None` when the
-    /// text is unparseable. Context-free: ties-to-even, no flags — the only
-    /// difference from [`parse`](Decimal128::parse) is that failure is reported
-    /// in-band as a NaN rather than `None`. For IEEE/GDAS parse semantics
-    /// (round + flags) use [`DecimalContext::parse_or_nan`].
+    /// Parses a decimal string, returning a quiet NaN instead of `None` when the text is not a
+    /// valid decimal128 string. Rounds ties-to-even and raises no flags -- the only difference from
+    /// `parse` is that failure is reported in-band as a NaN rather than as `None`. For IEEE/GDAS
+    /// parse semantics (rounding + flags) use `DecimalContext::parse_or_nan`.
     pub fn parse_or_nan(text: &str) -> Decimal128 {
         Decimal128::from_core(d128_parseOrNaN(text))
     }
 
-    /// Construct exactly from a 128-bit signed integer, or `None` if it needs
-    /// more than 34 significant digits (the `exactly:` failure). `From<i64>` etc.
-    /// are the infallible smaller-width constructors.
+    /// Exact conversion from any binary integer. Fails (returns `None`) only when the value needs
+    /// more than decimal128's 34 significant digits.
     pub fn from_i128_exactly(n: i128) -> Option<Decimal128> {
         Decimal128::from_u128_magnitude(n < 0, n.unsigned_abs())
     }
@@ -120,6 +122,7 @@ impl Default for Decimal128 {
 // `from_i128_exactly` / `from_u128_exactly` above.
 
 impl From<i64> for Decimal128 {
+    /// Creates a value exactly equal to the given integer.
     fn from(n: i64) -> Decimal128 {
         Decimal128::from_core(d128_fromInt64(n))
     }
@@ -143,14 +146,15 @@ impl From<u32> for Decimal128 {
 // MARK: - IEEE equality / ordering (matches f64; no Eq/Ord/Hash)
 
 impl PartialEq for Decimal128 {
-    /// IEEE equality: `+0 == -0`, and NaN is unequal to everything.
+    /// IEEE 754 equality: `+0 == -0`, and NaN compares unequal to everything, itself included. For
+    /// an ordering that includes NaN and distinguishes cohorts, use `total_cmp`.
     fn eq(&self, other: &Decimal128) -> bool {
         d128_isEqual(self.core, other.core)
     }
 }
 
 impl PartialOrd for Decimal128 {
-    /// IEEE ordering: `None` (unordered) when either operand is NaN.
+    /// IEEE 754 less-than: `false` if either operand is NaN.
     fn partial_cmp(&self, other: &Decimal128) -> Option<Ordering> {
         let c = d128_comparePartial(self.core, other.core);
         if c == CMP754_LT {
@@ -170,24 +174,28 @@ impl PartialOrd for Decimal128 {
 
 impl Add for Decimal128 {
     type Output = Decimal128;
+    /// The sum of the operands, rounded ties-to-even, with no flag tracking.
     fn add(self, rhs: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_add_tte(self.core, rhs.core))
     }
 }
 impl Sub for Decimal128 {
     type Output = Decimal128;
+    /// The difference of the operands, rounded ties-to-even, with no flag tracking.
     fn sub(self, rhs: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_subtract_tte(self.core, rhs.core))
     }
 }
 impl Mul for Decimal128 {
     type Output = Decimal128;
+    /// The product of the operands, rounded ties-to-even, with no flag tracking.
     fn mul(self, rhs: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_multiply_tte(self.core, rhs.core))
     }
 }
 impl Div for Decimal128 {
     type Output = Decimal128;
+    /// The quotient of the operands, rounded ties-to-even, with no flag tracking.
     fn div(self, rhs: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_divide_tte(self.core, rhs.core))
     }
@@ -200,6 +208,7 @@ impl Rem for Decimal128 {
 }
 impl Neg for Decimal128 {
     type Output = Decimal128;
+    /// Bit-level negation: the operand with its sign flipped. Never rounds and raises no flags.
     fn neg(self) -> Decimal128 {
         Decimal128::from_core(d128_negate(self.core))
     }
@@ -216,11 +225,13 @@ impl SubAssign for Decimal128 {
     }
 }
 impl MulAssign for Decimal128 {
+    /// Multiplies in place, rounded ties-to-even, with no flag tracking.
     fn mul_assign(&mut self, rhs: Decimal128) {
         *self = *self * rhs;
     }
 }
 impl DivAssign for Decimal128 {
+    /// Divides in place, rounded ties-to-even, with no flag tracking.
     fn div_assign(&mut self, rhs: Decimal128) {
         *self = *self / rhs;
     }
@@ -233,63 +244,71 @@ impl DivAssign for Decimal128 {
 // `rounding.rs`, `context.rs`, and `math.rs`.
 
 impl Decimal128 {
-    /// Fused multiply-add: `self*a + b` computed with a single rounding, matching
-    /// `f64::mul_add` (`self` is a factor). NB the operand order follows the std
-    /// `mul_add(self, a, b) = self*a + b`; this reorders relative to the earlier
-    /// `adding_product`, whose `self` was the addend.
+    /// `self * a + b` computed with a single rounding (ties-to-even).
     pub fn mul_add(self, a: Decimal128, b: Decimal128) -> Decimal128 {
+        // Matches `f64::mul_add` (`self` is a factor): the operand order follows the
+        // std `mul_add(self, a, b) = self*a + b`.
         Decimal128::from_core(d128_fma_tte(self.core, a.core, b.core))
     }
 
-    /// Remainder after truncating (toward-zero) division (fmod).
+    /// The truncating remainder of `self / other` -- quotient truncated toward zero (fmod / C `%`
+    /// semantics).
     pub fn remainder_trunc(self, other: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_remainderTrunc(self.core, other.core))
     }
 
-    /// IEEE remainder (nearest, ties to even).
+    /// The IEEE 754 near remainder of `self / other` -- quotient rounded to nearest, ties to even.
     pub fn remainder_near(self, other: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_remainderNear(self.core, other.core))
     }
 
-    /// Integer quotient `trunc(self / other)`.
+    /// The integer part of `self / other`, truncated toward zero (IEEE 754 `divideInteger` / GDAS
+    /// divide-integer), rounded ties-to-even.
     pub fn integer_divided_by(self, other: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_divideInteger(self.core, other.core))
     }
 
-    /// The adjusted (scientific) exponent, as a `Decimal128`.
+    /// The adjusted (scientific) exponent of this value as a `Decimal128` (IEEE 754 `logB`):
+    /// `floor(log10|self|)` for finite nonzero values, `-inf` for zero, `+inf` for infinity, NaN
+    /// for NaN.
     pub fn log_b(self) -> Decimal128 {
         Decimal128::from_core(d128_logB_ctxnull(self.core, None))
     }
 
-    /// `self × 10^n`.
+    /// This value multiplied by `10^n` by adjusting the exponent (IEEE `scaleB`), without changing
+    /// the coefficient when it stays in range.
     pub fn scale_b(self, n: i64) -> Decimal128 {
         Decimal128::from_core(d128_scaleB_ctxnull(self.core, n, None))
     }
 
-    /// `self` rescaled to the quantum (exponent) of `other`.
+    /// This value re-expressed to have the same quantum (exponent) as `other`, rounding the
+    /// coefficient as needed (IEEE `quantize`).
     pub fn quantized_to(self, other: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_quantize_tte(self.core, other.core))
     }
 
-    /// The smallest representable value greater than `self` (IEEE `nextUp`).
+    /// The least representable value greater than this one (IEEE `nextUp`).
     pub fn next_up(self) -> Decimal128 {
         Decimal128::from_core(d128_nextUp_ctxnull(self.core, None))
     }
-    /// The largest representable value smaller than `self` (IEEE `nextDown`).
+    /// The greatest representable value less than this one (IEEE `nextDown`).
     pub fn next_down(self) -> Decimal128 {
         Decimal128::from_core(d128_nextDown_ctxnull(self.core, None))
     }
 
-    /// `self` with trailing zeros removed (value-preserving; exact).
+    /// This value with all trailing decimal zeros removed from the coefficient (exponent raised to
+    /// match), preserving the numeric value (IEEE 754 `stripTrailingZeros`). Zeros collapse to
+    /// canonical `0E+0`.
     pub fn stripping_trailing_zeros(self) -> Decimal128 {
         Decimal128::from_core(d128_stripTrailingZeros(self.core, 99))
     }
 
-    /// `self` rounded to an integral value, ties-to-even, quiet — raises no
-    /// flags (matching IEEE 754 decimal's default, unlike `f64`'s ties-away).
-    /// For a different direction use [`Rounding::round_to_integral`]; for flag
-    /// tracking use [`DecimalContext::round_to_integral`].
+    /// This value rounded to an integral (no fractional digits), ties-to-even, quiet -- raises no
+    /// flags. For a different direction use a `Rounding` value's `round_to_integral`; for flag
+    /// tracking use `DecimalContext::round_to_integral`.
     pub fn round_ties_even(self) -> Decimal128 {
+        // Unlike `f64::round` (ties away from zero), the decimal default is
+        // ties-to-even, matching IEEE 754 decimal.
         Decimal128::from_core(d128_roundToIntegralTiesToEven(self.core))
     }
 }
@@ -297,63 +316,73 @@ impl Decimal128 {
 // MARK: - Classification, sign, quantum (§4.4, §4.9). Predicates are quiet.
 
 impl Decimal128 {
+    /// `true` if this value is a quiet or signaling NaN.
     pub fn is_nan(self) -> bool {
         d128_isNAN(self.core)
     }
+    /// `true` if this value is a signaling NaN.
     pub fn is_signaling_nan(self) -> bool {
         d128_isSNAN(self.core)
     }
+    /// `true` if this value is finite (neither infinite nor NaN).
     pub fn is_finite(self) -> bool {
         d128_isFinite(self.core)
     }
+    /// `true` if this value is positive or negative infinity.
     pub fn is_infinite(self) -> bool {
         d128_isINF(self.core)
     }
+    /// `true` if this value is positive or negative zero.
     pub fn is_zero(self) -> bool {
         d128_isZER(self.core)
     }
+    /// `true` if this value is finite, nonzero, and not subnormal.
     pub fn is_normal(self) -> bool {
         d128_isNormal(self.core)
     }
+    /// `true` if this value is finite, nonzero, and below the normal range (reduced precision).
     pub fn is_subnormal(self) -> bool {
         d128_isSubnormal(self.core)
     }
+    /// `true` if this value is in canonical encoding (always `true` for the library's internal
+    /// representation).
     pub fn is_canonical(self) -> bool {
         d128_isCanonical(self.core)
     }
 
-    /// True iff the sign bit is set (including `-0` and negative NaN), matching
-    /// `f64::is_sign_negative`.
+    /// The sign of this value. NaN and zero carry a sign like any other value.
     pub fn is_sign_negative(self) -> bool {
+        // Matches `f64::is_sign_negative`.
         d128_signFlag(self.core)
     }
     pub fn is_sign_positive(self) -> bool {
         !d128_signFlag(self.core)
     }
 
-    /// The IEEE 754 §5.7.2 number class.
+    /// The IEEE 754 class of this value.
     pub fn classify(self) -> DecimalClass {
         DecimalClass::from_code(d128_ieeeClass(self.core))
     }
 
-    /// `|self|` (bit-level: clears the sign bit), matching `f64::abs` (§4.4).
+    /// The magnitude (absolute value).
     pub fn abs(self) -> Decimal128 {
+        // Bit-level (clears the sign bit), matching `f64::abs` (Section 4.4).
         Decimal128::from_core(d128_abs(self.core))
     }
 
-    /// Flip the sign bit in place (bit-level, §4.4).
+    /// Flips the sign of this value in place (bit-level negation).
     pub fn negate(&mut self) {
         *self = -*self;
     }
 
-    /// True iff `self` and `other` share the same quantum (encoded exponent).
+    /// `true` if this value and `other` already share the same quantum (exponent).
     pub fn has_same_quantum(self, other: Decimal128) -> bool {
         d128_isSameQuantum(self.core, other.core)
     }
 
-    /// The quantum exponent `q` (the value's quantum is `1×10^q`), with no flag
-    /// tracking. NaN/∞ return `i64::MIN`; use
-    /// [`DecimalContext::quantum_exponent`] to capture `invalidOperation`.
+    /// This value's quantum exponent `q` (its quantum is `1 * 10^q`), with no flag tracking.
+    /// NaN/infinite operands return an unspecified sentinel; use `DecimalContext::quantum_exponent`
+    /// to capture `INVALID_OPERATION`.
     pub fn quantum_exponent(self) -> i64 {
         d128_quantumInt_ctxnull(self.core, None)
     }
@@ -368,25 +397,24 @@ impl Decimal128 {
 // unchanged.
 
 impl Decimal128 {
-    /// `true` iff this value is finite and lies in `i64::MIN..=i64::MAX` — the
-    /// rounding-independent guarantee that an `i64` conversion under any
-    /// direction cannot overflow. This is a *range* test only; it does not check
-    /// integrality (`3.7` fits). NaN and infinity are `false`.
+    /// `true` if this value is finite and lies in `i64::MIN...Int64.max` -- the
+    /// rounding-independent guarantee that an `i64` conversion under any direction cannot overflow.
+    /// This is a *range* test only; it does not check integrality (`3.7` fits). NaN and infinity
+    /// are `false`.
     pub fn fits_i64(&self) -> bool {
         d128_fitsInt64(self.core)
     }
 
-    /// `true` iff this value is finite, non-negative in value, and lies in
-    /// `0..=u64::MAX`. `-0` fits (it converts to `0`); a negative nonzero value
-    /// does not. Like [`fits_i64`](Decimal128::fits_i64), a range test only — it
-    /// does not check integrality. NaN and infinity are `false`.
+    /// `true` if this value is finite, non-negative in value, and lies in `0...UInt64.max`. `-0`
+    /// fits (it converts to `0`); a negative nonzero value does not. Like `fits_i64`, a range test
+    /// only -- it does not check integrality. NaN and infinity are `false`.
     pub fn fits_u64(&self) -> bool {
         d128_fitsUInt64(self.core)
     }
 }
 
 /// The error returned by the fallible-exact `TryFrom<Decimal128>` integer
-/// conversions when the value is not an exact integer in the target range — a
+/// conversions when the value is not an exact integer in the target range -- a
 /// fractional part, an out-of-range magnitude, NaN, or infinity. Like
 /// [`core::num::TryFromIntError`], it carries no detail: the failure is
 /// unconditional and the caller already knows what it attempted.
@@ -401,14 +429,18 @@ impl core::fmt::Display for TryFromDecimalError {
 
 impl core::error::Error for TryFromDecimalError {}
 
-/// Fallible-exact conversion (§4.8b): yields the `i64` only when `d` is an
-/// *exact integer* in range, and [`Err`] otherwise — a fractional part, an
+/// Fallible-exact conversion (Section 4.8b): yields the `i64` only when `d` is an
+/// *exact integer* in range, and [`Err`] otherwise -- a fractional part, an
 /// out-of-range magnitude, NaN, or infinity all fail. There is no truncation or
 /// clamping. To round a fraction use a directed [`Rounding`]/[`DecimalContext`]
 /// form; to test range only use [`Decimal128::fits_i64`].
 impl TryFrom<Decimal128> for i64 {
     type Error = TryFromDecimalError;
 
+    /// Converts the value to `i64` only when it is an *exact integer* in range, returning an `Err`
+    /// otherwise. A fractional part, NaN, infinity, or out-of-range magnitude all yield an `Err` --
+    /// there is no truncation or clamping. To round a fraction, use a directed
+    /// `Rounding`/`DecimalContext` form; to test range only, use `fits_i64`.
     fn try_from(d: Decimal128) -> Result<i64, TryFromDecimalError> {
         // Integrality gate: `d` equals its own toward-zero truncation. False for
         // any fraction and for NaN; infinity passes here but is caught by the
@@ -424,14 +456,18 @@ impl TryFrom<Decimal128> for i64 {
     }
 }
 
-/// Fallible-exact conversion (§4.8b): yields the `u64` only when `d` is an
-/// *exact integer* in range, and [`Err`] otherwise — a fractional part, a
+/// Fallible-exact conversion (Section 4.8b): yields the `u64` only when `d` is an
+/// *exact integer* in range, and [`Err`] otherwise -- a fractional part, a
 /// negative nonzero value, an out-of-range magnitude, NaN, or infinity all fail.
 /// `-0` converts to `0`. No truncation or clamping; to test range only use
 /// [`Decimal128::fits_u64`].
 impl TryFrom<Decimal128> for u64 {
     type Error = TryFromDecimalError;
 
+    /// Converts the value to `u64` only when it is an *exact integer* in range, returning an `Err`
+    /// otherwise. A fractional part, negative nonzero value, NaN, infinity, or out-of-range
+    /// magnitude all yield an `Err` -- no truncation or clamping. `-0` converts to `0`. To test
+    /// range only, use `fits_u64`.
     fn try_from(d: Decimal128) -> Result<u64, TryFromDecimalError> {
         if !d128_isEqual(d.core, d128_roundToIntegralTowardZero(d.core)) {
             return Err(TryFromDecimalError(()));
@@ -452,28 +488,36 @@ impl TryFrom<Decimal128> for u64 {
 // forms — the two families differ only in quiet-NaN handling.
 
 impl Decimal128 {
+    /// The lesser of `x` and `y`; NaN if either is NaN.
     pub fn minimum(x: Decimal128, y: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_minimum(x.core, y.core))
     }
+    /// The greater of `x` and `y`; NaN if either is NaN.
     pub fn maximum(x: Decimal128, y: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_maximum(x.core, y.core))
     }
+    /// The operand with the lesser magnitude (NaN if either is NaN).
     pub fn minimum_magnitude(x: Decimal128, y: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_minimumMagnitude(x.core, y.core))
     }
+    /// The operand with the greater magnitude (NaN if either is NaN).
     pub fn maximum_magnitude(x: Decimal128, y: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_maximumMagnitude(x.core, y.core))
     }
 
+    /// The lesser of `x` and `y`, ignoring a single NaN operand.
     pub fn minimum_number(x: Decimal128, y: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_minimumNumber(x.core, y.core))
     }
+    /// The greater of `x` and `y`, ignoring a single NaN operand.
     pub fn maximum_number(x: Decimal128, y: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_maximumNumber(x.core, y.core))
     }
+    /// The lesser-magnitude operand, ignoring a single NaN operand.
     pub fn minimum_magnitude_number(x: Decimal128, y: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_minimumMagnitudeNumber(x.core, y.core))
     }
+    /// The greater-magnitude operand, ignoring a single NaN operand.
     pub fn maximum_magnitude_number(x: Decimal128, y: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_maximumMagnitudeNumber(x.core, y.core))
     }

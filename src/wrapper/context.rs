@@ -27,9 +27,16 @@ use crate::core_::{
     d128_toUInt64TowardZero_ctxnull, d128_toUInt64TowardZeroSignalInexact_ctxnull,
 };
 
-/// A rounding direction and a flag sink that `*_context` operations accumulate
-/// into. Construct one, drive context-flavored operations with it, then read
-/// `raised_flags()`.
+/// An IEEE 754 arithmetic context: a rounding direction plus an accumulating sink of raised
+/// exception flags.
+///
+/// An operation called on a context (a) rounds by the context's `rounding` and (b) records any IEEE
+/// exceptions into `raised_flags`. Flags accumulate across operations until `clear_flags`.
+///
+/// A `DecimalContext` is a mutable reference type and is not thread-safe: it is for use within a
+/// single task, matching the core's contract. `Decimal128` values themselves are immutable and safe
+/// to share; only the flag-tracking context is not. Use one context per task and read
+/// `raised_flags` (a value snapshot) when done.
 pub struct DecimalContext {
     inner: Context,
 }
@@ -48,15 +55,17 @@ impl DecimalContext {
         }
     }
 
-    /// Returns a new context with the given rounding direction.
-    /// The returned context shares the same `flags` reference as `self`.
+    /// Creates a context with the given rounding and an empty flag sink.
     pub fn with_rounding(rounding: Rounding) -> DecimalContext {
         DecimalContext {
             inner: Context::with_rounding(rounding.to_core()),
         }
     }
 
-    /// The current rounding direction.
+    /// The rounding direction applied to inexact results.
+    ///
+    /// Setting it preserves any flags already accumulated (the underlying sink is shared across the
+    /// rounding change).
     pub fn rounding(&self) -> Rounding {
         Rounding::from_core(self.inner.round)
     }
@@ -66,21 +75,23 @@ impl DecimalContext {
         self.inner.round = rounding.to_core();
     }
 
-    /// A snapshot of the flags raised so far.
+    /// A snapshot of the exception flags raised so far through this context.
     pub fn raised_flags(&self) -> DecimalFlags {
         DecimalFlags::from_raw(self.inner.raw())
     }
 
-    /// Reset the flag sink to empty.
+    /// Resets the accumulated flags to empty, keeping the rounding direction.
     pub fn clear_flags(&self) {
         self.inner.clear();
     }
 
-    /// IEEE/GDAS parse (§4.5): rounds an over-precision literal by this context's
-    /// rounding (raising `inexact`), and yields a quiet NaN with
-    /// `invalidOperation` for malformed input — never a failure. Flags accumulate
-    /// into this context. (Contrast [`Decimal128::parse`], which is context-free
-    /// and returns `None` on malformed input.)
+    /// Parses a decimal string the IEEE 754 / GDAS way: an over-precision literal is rounded to 34
+    /// digits by this context's `rounding` (raising `INEXACT`), and a malformed string yields a
+    /// quiet NaN with `INVALID_OPERATION` raised -- never a trap or `None`. Flags accumulate into
+    /// this context.
+    ///
+    /// Contrast `parse`, which is context-free and reports unparseable input as a failure rather
+    /// than a NaN. Use `parse_or_nan` when you want IEEE conversion semantics and flag visibility.
     pub fn parse_or_nan(&self, text: &str) -> Decimal128 {
         match d128_parse_ctx(text, &self.inner) {
             Some(d) => Decimal128::from_core(d),
@@ -125,9 +136,8 @@ impl DecimalContext {
         Decimal128::from_core(d128_divide_ctx(a.core(), b.core(), self.core()))
     }
 
-    /// `a × b + c` (fused multiply-add) with a single rounding, flag-tracked
-    /// through this context. Matches Python `decimal.Context.fma` / GDAS
-    /// `fusedMultiplyAdd`.
+    /// `a * b + c` (fused multiply-add) with a single rounding, flag-tracked through this context.
+    /// Matches Python `decimal.Context.fma` / GDAS `fusedMultiplyAdd`.
     pub fn fma(&self, a: Decimal128, b: Decimal128, c: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_fma_ctx(a.core(), b.core(), c.core(), self.core()))
     }
@@ -157,7 +167,7 @@ impl DecimalContext {
         Decimal128::from_core(d128_logB_ctxnull(x.core(), Some(self.core())))
     }
 
-    /// `x × 10^n` (IEEE `scaleB`), flag-tracked through this context.
+    /// `x` multiplied by `10^n` (IEEE `scaleB`), flag-tracked through this context.
     pub fn scale_b(&self, x: Decimal128, n: i64) -> Decimal128 {
         Decimal128::from_core(d128_scaleB_ctxnull(x.core(), n, Some(self.core())))
     }
@@ -168,8 +178,8 @@ impl DecimalContext {
         Decimal128::from_core(d128_quantize_ctx(x.core(), other.core(), self.core()))
     }
 
-    /// `x`'s quantum exponent `q` (its quantum is `1×10^q`). NaN/∞ raise
-    /// `invalidOperation` into this context and return an unspecified sentinel.
+    /// `x`'s quantum exponent `q` (its quantum is `1 * 10^q`). NaN/infinite operands raise
+    /// `INVALID_OPERATION` into this context and return an unspecified sentinel.
     pub fn quantum_exponent(&self, x: Decimal128) -> i64 {
         d128_quantumInt_ctxnull(x.core(), Some(self.core()))
     }
@@ -186,30 +196,20 @@ impl DecimalContext {
         Decimal128::from_core(d128_stripTrailingZeros_ctx(x.core(), 99, self.core()))
     }
 
-    /// The lesser of `x` and `y`, propagating a NaN operand (IEEE `minimum`);
-    /// flag-tracked. Raises `invalidOperation` on a signaling-NaN operand,
-    /// identically to [`minimum_number`](DecimalContext::minimum_number) — the
-    /// families differ only in quiet-NaN handling.
+    /// The lesser of `x` and `y`; NaN if either is NaN. Flag-tracked (a signaling NaN raises
+    /// `INVALID_OPERATION`).
     pub fn minimum(&self, x: Decimal128, y: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_minimum_ctx(x.core(), y.core(), self.core()))
     }
-    /// The greater of `x` and `y`, propagating a NaN operand (IEEE `maximum`);
-    /// flag-tracked. Raises `invalidOperation` on a signaling-NaN operand,
-    /// identically to [`maximum_number`](DecimalContext::maximum_number).
+    /// The greater of `x` and `y`; NaN if either is NaN. Flag-tracked.
     pub fn maximum(&self, x: Decimal128, y: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_maximum_ctx(x.core(), y.core(), self.core()))
     }
-    /// The lesser-magnitude operand, propagating a NaN operand (IEEE
-    /// `minimumMagnitude`); flag-tracked. Raises `invalidOperation` on a
-    /// signaling-NaN operand, identically to
-    /// [`minimum_magnitude_number`](DecimalContext::minimum_magnitude_number).
+    /// The lesser-magnitude operand; NaN if either is NaN. Flag-tracked.
     pub fn minimum_magnitude(&self, x: Decimal128, y: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_minimumMagnitude_ctx(x.core(), y.core(), self.core()))
     }
-    /// The greater-magnitude operand, propagating a NaN operand (IEEE
-    /// `maximumMagnitude`); flag-tracked. Raises `invalidOperation` on a
-    /// signaling-NaN operand, identically to
-    /// [`maximum_magnitude_number`](DecimalContext::maximum_magnitude_number).
+    /// The greater-magnitude operand; NaN if either is NaN. Flag-tracked.
     pub fn maximum_magnitude(&self, x: Decimal128, y: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_maximumMagnitude_ctx(x.core(), y.core(), self.core()))
     }
@@ -239,12 +239,9 @@ impl DecimalContext {
         ))
     }
 
-    /// Converts `x` to `i64`, discarding any fraction by this context's
-    /// `rounding()`. Raises `invalidOperation` into the context for a
-    /// NaN/infinite/out-of-range operand; does **not** raise `inexact` for a
-    /// discarded fraction — use
-    /// [`to_int64_signaling_inexact`](DecimalContext::to_int64_signaling_inexact)
-    /// for that.
+    /// Converts `x` to `i64`, discarding any fraction by this context's `rounding`. Raises
+    /// `INVALID_OPERATION` into the context for a NaN/infinite/out-of-range operand; does not raise
+    /// `INEXACT` for a discarded fraction -- use `to_int64_signaling_inexact` for that.
     pub fn to_int64(&self, x: Decimal128) -> i64 {
         let c = Some(self.core());
         match self.rounding() {
@@ -274,12 +271,9 @@ impl DecimalContext {
         }
     }
 
-    /// Converts `x` to `u64`, discarding any fraction by this context's
-    /// `rounding()`. Raises `invalidOperation` into the context for a
-    /// NaN/infinite/negative/out-of-range operand; does **not** raise `inexact`
-    /// for a discarded fraction — use
-    /// [`to_uint64_signaling_inexact`](DecimalContext::to_uint64_signaling_inexact)
-    /// for that.
+    /// Converts `x` to `u64`, discarding any fraction by this context's `rounding`. Raises
+    /// `INVALID_OPERATION` into the context for a NaN/infinite/negative/out-of-range operand; does
+    /// not raise `INEXACT` for a discarded fraction -- use `to_uint64_signaling_inexact` for that.
     pub fn to_uint64(&self, x: Decimal128) -> u64 {
         let c = Some(self.core());
         match self.rounding() {

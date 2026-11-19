@@ -29,61 +29,81 @@ fn signum_to_comparison(signum: i64) -> DecimalComparison {
 }
 
 impl Decimal128 {
-    /// Quiet three-way compare (a signaling NaN signals to a process sink).
+    /// The quiet IEEE 754 partial comparison of `self` to `other`. NaN operands yield `Unordered`;
+    /// a signaling-NaN operand additionally raises `INVALID_OPERATION` -- use
+    /// `DecimalContext::compare_partial` to capture that flag.
     pub fn compare_partial(self, other: Decimal128) -> DecimalComparison {
         DecimalComparison::from_code(d128_comparePartial(self.core(), other.core()))
     }
 
-    /// IEEE §5.10 total ordering (never `Unordered`).
+    /// The IEEE 754 total-ordering comparison: a reflexive ordering over *all* values -- NaNs,
+    /// signed zeros, and distinct cohorts included -- so it never returns `Unordered`.
     pub fn total_cmp(self, other: Decimal128) -> DecimalComparison {
         signum_to_comparison(d128_compareTotal(self.core(), other.core()))
     }
-    /// Total ordering by magnitude.
+    /// Total ordering of magnitudes (signs ignored). Never `Unordered`.
     pub fn total_magnitude_ordering(self, other: Decimal128) -> DecimalComparison {
         signum_to_comparison(d128_compareTotalMag(self.core(), other.core()))
     }
+    /// The IEEE 754 total-ordering predicate: a single, reflexive ordering over *all* values
+    /// including NaNs, signed zeros, and cohort members. Unlike `<`, this never returns
+    /// "unordered".
     pub fn is_totally_ordered_below_or_equal_to(self, other: Decimal128) -> bool {
         d128_isTotallyOrdered(self.core(), other.core())
     }
+    /// The magnitude form of `is_totally_ordered_below_or_equal_to` (signs ignored).
     pub fn is_totally_ordered_by_magnitude_below_or_equal_to(self, other: Decimal128) -> bool {
         d128_isTotallyOrderedMag(self.core(), other.core())
     }
 
     // Quiet boolean predicates (the named IEEE forms; the remaining
     // unordered-composite forms reduce to `compare_partial`).
+
+    /// `true` if `self == other` under IEEE rules (`+0 == -0`, NaN compares unequal).
     pub fn is_equal(self, other: Decimal128) -> bool {
         d128_isEqual(self.core(), other.core())
     }
+    /// `true` if `self != other` under IEEE rules (`true` if either operand is NaN).
     pub fn is_not_equal(self, other: Decimal128) -> bool {
         d128_isNotEqual(self.core(), other.core())
     }
+    /// `true` if `self < other` under IEEE rules (false if either is NaN).
     pub fn is_less(self, other: Decimal128) -> bool {
         d128_isLess(self.core(), other.core())
     }
+    /// `true` if `self <= other` under IEEE rules (false if either is NaN).
     pub fn is_less_than_or_equal_to(self, other: Decimal128) -> bool {
         d128_isLessEqual(self.core(), other.core())
     }
+    /// `true` if `self > other` under IEEE rules (false if either is NaN).
     pub fn is_greater(self, other: Decimal128) -> bool {
         d128_isGreater(self.core(), other.core())
     }
+    /// `true` if `self >= other` under IEEE rules (false if either is NaN).
     pub fn is_greater_than_or_equal_to(self, other: Decimal128) -> bool {
         d128_isGreaterEqual(self.core(), other.core())
     }
+    /// `true` if either operand is NaN (so the two are not ordered).
     pub fn is_unordered(self, other: Decimal128) -> bool {
         d128_isUnordered(self.core(), other.core())
     }
+    /// `true` if `NOT(self > other)`: `self <= other` or the two are unordered.
     pub fn is_not_greater(self, other: Decimal128) -> bool {
         d128_isNotGreater(self.core(), other.core())
     }
+    /// `true` if `NOT(self < other)`: `self >= other` or the two are unordered.
     pub fn is_not_less(self, other: Decimal128) -> bool {
         d128_isNotLess(self.core(), other.core())
     }
+    /// `true` if neither operand is NaN (the two are ordered).
     pub fn is_ordered(self, other: Decimal128) -> bool {
         d128_isOrdered(self.core(), other.core())
     }
+    /// `true` if `self > other` or the two are unordered.
     pub fn is_greater_unordered(self, other: Decimal128) -> bool {
         d128_isGreaterUnordered(self.core(), other.core())
     }
+    /// `true` if `self < other` or the two are unordered.
     pub fn is_less_unordered(self, other: Decimal128) -> bool {
         d128_isLessUnordered(self.core(), other.core())
     }
@@ -116,39 +136,55 @@ impl DecimalContext {
         ))
     }
 
+    /// `true` if `a == b`; any NaN operand raises `INVALID_OPERATION` into this context.
     pub fn is_equal_signaling(&self, a: Decimal128, b: Decimal128) -> bool {
         d128_isEqualSignaling_ctx(a.core(), b.core(), self.core())
     }
+    /// `true` if `a != b`; any NaN operand raises `INVALID_OPERATION` into this context.
     pub fn is_not_equal_signaling(&self, a: Decimal128, b: Decimal128) -> bool {
         d128_isNotEqualSignaling_ctx(a.core(), b.core(), self.core())
     }
+    /// `true` if `a < b`; any NaN operand raises `INVALID_OPERATION` into this context.
     pub fn is_less_signaling(&self, a: Decimal128, b: Decimal128) -> bool {
         d128_isLessSignaling_ctx(a.core(), b.core(), self.core())
     }
+    /// `true` if `a <= b`; any NaN operand raises `INVALID_OPERATION` into this context.
     pub fn is_less_than_or_equal_to_signaling(&self, a: Decimal128, b: Decimal128) -> bool {
         d128_isLessEqualSignaling_ctx(a.core(), b.core(), self.core())
     }
+    /// `true` if `a > b`; any NaN operand raises `INVALID_OPERATION` into this context.
     pub fn is_greater_signaling(&self, a: Decimal128, b: Decimal128) -> bool {
         d128_isGreaterSignaling_ctx(a.core(), b.core(), self.core())
     }
+    /// `true` if `a >= b`; any NaN operand raises `INVALID_OPERATION` into this context.
     pub fn is_greater_than_or_equal_to_signaling(&self, a: Decimal128, b: Decimal128) -> bool {
         d128_isGreaterEqualSignaling_ctx(a.core(), b.core(), self.core())
     }
+    /// `true` if either operand is NaN; any NaN operand raises `INVALID_OPERATION` into this
+    /// context.
     pub fn is_unordered_signaling(&self, a: Decimal128, b: Decimal128) -> bool {
         d128_isUnorderedSignaling_ctx(a.core(), b.core(), self.core())
     }
+    /// `true` if NOT(`a > b`); any NaN operand raises `INVALID_OPERATION` into this context.
     pub fn is_not_greater_signaling(&self, a: Decimal128, b: Decimal128) -> bool {
         d128_isNotGreaterSignaling_ctx(a.core(), b.core(), self.core())
     }
+    /// `true` if NOT(`a < b`); any NaN operand raises `INVALID_OPERATION` into this context.
     pub fn is_not_less_signaling(&self, a: Decimal128, b: Decimal128) -> bool {
         d128_isNotLessSignaling_ctx(a.core(), b.core(), self.core())
     }
+    /// `true` if neither operand is NaN; any NaN operand raises `INVALID_OPERATION` into this
+    /// context.
     pub fn is_ordered_signaling(&self, a: Decimal128, b: Decimal128) -> bool {
         d128_isOrderedSignaling_ctx(a.core(), b.core(), self.core())
     }
+    /// `true` if `a > b` or unordered; any NaN operand raises `INVALID_OPERATION` into this
+    /// context.
     pub fn is_greater_unordered_signaling(&self, a: Decimal128, b: Decimal128) -> bool {
         d128_isGreaterUnorderedSignaling_ctx(a.core(), b.core(), self.core())
     }
+    /// `true` if `a < b` or unordered; any NaN operand raises `INVALID_OPERATION` into this
+    /// context.
     pub fn is_less_unordered_signaling(&self, a: Decimal128, b: Decimal128) -> bool {
         d128_isLessUnorderedSignaling_ctx(a.core(), b.core(), self.core())
     }
