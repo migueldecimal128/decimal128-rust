@@ -25,6 +25,7 @@ impl fmt::Display for Decimal128 {
 }
 
 impl fmt::Debug for Decimal128 {
+    /// The same rendering as `Display`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&d128_format(self.core(), FORMAT_AUTO))
     }
