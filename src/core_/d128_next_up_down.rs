@@ -75,7 +75,10 @@ fn nextUpOrDown_ctxnull(x: D128, isUp: bool, ctxnull: Option<&Context>) -> D128 
     if d128_isQNAN(x) {
         return x;
     }
-    ctxSignalSNanOperandFound_ctxnull(ctxnull, x)
+    if let Some(c) = ctxnull {
+        return ctxSignalSNanOperandFound_ctxnull(Some(c), x);
+    }
+    signalSNanOperandFound_quiet(x)
 }
 
 /// Walk one ulp away from zero (increase magnitude).
