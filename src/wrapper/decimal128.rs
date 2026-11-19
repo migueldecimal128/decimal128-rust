@@ -350,7 +350,7 @@ impl Decimal128 {
         d128_isCanonical(self.core)
     }
 
-    /// The sign of this value. NaN and zero carry a sign like any other value.
+    /// `true` if the sign of this value is negative. NaN and zero carry a sign like any other value.
     pub fn is_sign_negative(self) -> bool {
         // Matches `f64::is_sign_negative`.
         d128_signFlag(self.core)
