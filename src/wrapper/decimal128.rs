@@ -112,6 +112,7 @@ impl Decimal128 {
 }
 
 impl Default for Decimal128 {
+    /// Positive zero with a quantum exponent of 0 (`Decimal128::ZERO`).
     fn default() -> Decimal128 {
         Decimal128::ZERO
     }
@@ -356,6 +357,7 @@ impl Decimal128 {
         // Matches `f64::is_sign_negative`.
         d128_signFlag(self.core)
     }
+    /// `true` if the sign of this value is positive. NaN and zero carry a sign like any other value.
     pub fn is_sign_positive(self) -> bool {
         !d128_signFlag(self.core)
     }
