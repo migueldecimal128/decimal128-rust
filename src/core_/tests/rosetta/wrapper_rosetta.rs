@@ -24,10 +24,8 @@ fn rosetta_wrapper_intel() {
     run::source(run::WRAPPER, "intel");
 }
 
-/// The Cairo vectors (8.9M cases): opt-in (CairoVectorsWorkOrder.md D-3); see
-/// rosetta_core_cairo.
+/// The Cairo University vectors (CairoVectorsWorkOrder.md).
 #[test]
-#[ignore = "Cairo vectors: opt-in, ROSETTA_CAIRO=1 cargo test -- --ignored"]
 fn rosetta_wrapper_cairo() {
     run::source(run::WRAPPER, "cairo");
 }
