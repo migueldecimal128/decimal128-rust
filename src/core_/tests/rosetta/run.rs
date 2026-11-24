@@ -6,7 +6,7 @@
 
 use std::collections::{BTreeSet, HashSet};
 
-use super::case::Case;
+use super::case::{Case, Source};
 use super::report::Report;
 use super::{dectest, dispatch, fptest, intel, native, native_corpus, shared, wrapper};
 
@@ -31,6 +31,57 @@ fn cases(source: &str, file: &str, excluded: &HashSet<String>) -> Vec<Case> {
         .collect()
 }
 
+/// Cairo lines are parsed and run in batches of this many, so a large file (the
+/// biggest has 402,130 cases) never sits in memory as cases whole.
+const CAIRO_BATCH: usize = 8192;
+
+/// One cairo file, parsed and run a batch at a time; its counts are the file's.
+fn run_cairo_file(
+    runner: &'static str,
+    file: &str,
+    excluded: &HashSet<String>,
+    report: &mut Report,
+) {
+    let path = shared::rosetta_root().join("cairo").join(file);
+    let text = std::fs::read_to_string(&path)
+        .unwrap_or_else(|e| panic!("cannot read corpus file {}: {e}", path.display()));
+    let lines: Vec<&str> = text.lines().collect();
+    let mut core_out = dispatch::Outcome::default();
+    let mut wrapper_out = wrapper::Outcome::default();
+    for chunk in lines.chunks(CAIRO_BATCH) {
+        let cases: Vec<Case> = fptest::parse_lines(chunk.iter().copied(), Source::Cairo)
+            .into_iter()
+            .filter(|c| !excluded.contains(&c.token))
+            .collect();
+        for case in &cases {
+            if runner == CORE {
+                dispatch::run_case(case, &mut core_out);
+            } else {
+                wrapper::evaluate(case, &mut wrapper_out);
+            }
+        }
+    }
+    if runner == CORE {
+        report.file(
+            file,
+            core_out.passed,
+            core_out.skipped,
+            core_out.failed,
+            &core_out.skip_reasons,
+            &core_out.failures,
+        );
+    } else {
+        report.file(
+            file,
+            wrapper_out.passed,
+            wrapper_out.skipped,
+            wrapper_out.failed,
+            &wrapper_out.skip_reasons,
+            &wrapper_out.failures,
+        );
+    }
+}
+
 fn run_file(
     runner: &'static str,
     source: &'static str,
@@ -38,6 +89,10 @@ fn run_file(
     excluded: &HashSet<String>,
     report: &mut Report,
 ) {
+    if source == "cairo" {
+        run_cairo_file(runner, file, excluded, report);
+        return;
+    }
     let cases = cases(source, file, excluded);
     if runner == CORE {
         let mut out = dispatch::Outcome::default();
@@ -68,7 +123,7 @@ fn run_file(
     }
 }
 
-/// dectest, fptest or Intel: every file in files.index, then the source total.
+/// dectest, fptest, Intel or cairo: every file in files.index, then the source total.
 pub(super) fn source(runner: &'static str, source: &'static str) {
     let excluded = shared::excluded_tokens(runner, source);
     let mut report = Report::new(runner, source);

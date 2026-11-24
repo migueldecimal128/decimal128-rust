@@ -24,7 +24,7 @@ use super::case::{Case, Source};
 
 pub(super) const PORT: &str = "rust";
 
-pub(super) const MAPPED_SOURCES: &[&str] = &["dectest", "fptest", "intel"];
+pub(super) const MAPPED_SOURCES: &[&str] = &["dectest", "fptest", "intel", "cairo"];
 
 /// Canonical op name -> this harness's dispatch token.
 pub(super) const CANONICAL: &[(&str, &str)] = &[
@@ -43,6 +43,9 @@ pub(super) const CANONICAL: &[(&str, &str)] = &[
     ("d128_exp_ctx", "exp"),
     ("d128_expm1_ctx", "expm1"),
     ("d128_fma_ctx", "fma"),
+    // Cairo `*-`, the fused a*b - c. Test-only: not a core or wrapper entry
+    // point; the arms compose it from fma (CairoVectorsWorkOrder.md C-4, D-1).
+    ("d128_fms_ctx", "fms"),
     ("d128_fromInt64", "from_int64"),
     ("d128_fromUInt64", "from_uint64"),
     ("d128_ieeeClass", "ieeeclass"),
@@ -270,6 +273,7 @@ fn source_name(s: Source) -> &'static str {
         Source::Fptest => "fptest",
         Source::Intel => "intel",
         Source::Native => "native",
+        Source::Cairo => "cairo",
     }
 }
 

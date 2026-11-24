@@ -35,3 +35,19 @@ jobs:
 
       - name: Test (verify feature on)
         run: cargo test --features verify --verbose
+
+  # The Cairo University vectors (8.9M cases, ~365x fptest), opt-in and run here
+  # in their own job (CairoVectorsWorkOrder.md D-3). The two cairo tests are
+  # #[ignore]d, so the test job reports them ignored; this job runs exactly them.
+  cairo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive   # decimal128-resources (rosetta + telco) mounted at resources/
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Cairo vectors (core + wrapper)
+        env:
+          ROSETTA_CAIRO: "1"
+        run: cargo test --lib rosetta_ -- --ignored

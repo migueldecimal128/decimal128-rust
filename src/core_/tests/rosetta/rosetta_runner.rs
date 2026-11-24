@@ -21,6 +21,16 @@ fn rosetta_core_intel() {
     run::source(run::CORE, "intel");
 }
 
+/// The Cairo vectors (8.9M cases): opt-in (CairoVectorsWorkOrder.md D-3). Rust
+/// has no run-time conditional ignore, so the test is `#[ignore]`d (reported
+/// ignored, never passed); run it with `ROSETTA_CAIRO=1 cargo test -- --ignored
+/// rosetta_core_cairo`, as the CI cairo job does.
+#[test]
+#[ignore = "Cairo vectors: opt-in, ROSETTA_CAIRO=1 cargo test -- --ignored"]
+fn rosetta_core_cairo() {
+    run::source(run::CORE, "cairo");
+}
+
 /// The native files run are exactly expected.tsv's native rows.
 #[test]
 fn rosetta_core_native_selection() {

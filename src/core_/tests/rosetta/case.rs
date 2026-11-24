@@ -14,6 +14,11 @@ pub(super) enum Source {
     Fptest,
     Intel,
     Native,
+    /// The Cairo University decimal128 vectors: fptest syntax with `h>`
+    /// (ties-to-away) and the `*+`/`*-`/`V` operators, cohort-exact, no trap
+    /// column and no `#` result; reconciled strictly (bitwise value, every flag
+    /// including `u`). CairoVectorsWorkOrder.md C-3, C-6, D-2.
+    Cairo,
 }
 
 /// One in-scope, parsed case. `operation` is the canonical lower-case op token

@@ -97,7 +97,7 @@ fn decode_operand(s: &str, source: Source, ctx: &Context) -> D128 {
             }
             d128_parse_ctx(s, ctx).unwrap_or(D128_QNAN0)
         }
-        Source::Fptest => decode_fptest(s),
+        Source::Fptest | Source::Cairo => decode_fptest(s),
         Source::Intel => decode_intel(s),
         Source::Native => decode_native(s),
     }
@@ -113,7 +113,7 @@ fn decode_expected_dec(s: &str, source: Source) -> D128 {
             }
             d128_parse_ctx(s, &Context::new()).unwrap_or(D128_QNAN0)
         }
-        Source::Fptest => decode_fptest(s),
+        Source::Fptest | Source::Cairo => decode_fptest(s),
         Source::Intel => decode_intel(s),
         Source::Native => decode_native(s),
     }
@@ -436,6 +436,16 @@ fn dispatch(case: &Case, ctx: &Context) -> Option<(Val, Val, bool)> {
             let x = decode_operand(&case.operands[0], case.source, ctx);
             let y = decode_operand(&case.operands[1], case.source, ctx);
             let z = decode_operand(&case.operands[2], case.source, ctx);
+            Some((
+                Val::Dec(d128_fma_ctx(x, y, z, ctx)),
+                dec_ternary_expected(case, x, y, z),
+                false,
+            ))
+        }
+        "fms" => {
+            let x = decode_operand(&case.operands[0], case.source, ctx);
+            let y = decode_operand(&case.operands[1], case.source, ctx);
+            let z = fms_addend(decode_operand(&case.operands[2], case.source, ctx));
             Some((
                 Val::Dec(d128_fma_ctx(x, y, z, ctx)),
                 dec_ternary_expected(case, x, y, z),
@@ -992,7 +1002,7 @@ fn dectest_class_name(cls: i64) -> &'static str {
 /// ports verbatim.
 pub(super) fn arity(op: &str) -> Option<usize> {
     match op {
-        "fma" => Some(3),
+        "fma" | "fms" => Some(3),
         "add"
         | "subtract"
         | "multiply"
@@ -1194,6 +1204,10 @@ pub(super) fn run_case(case: &Case, out: &mut Outcome) {
             reconcile_plain(case, &observed, &expected, value_only, &observed_flags)
         }
         Source::Fptest => reconcile_fptest(case, &observed, &expected, &observed_flags, &ctx),
+        Source::Cairo => match cairo_quirk(case) {
+            Some(quirk) => (false, quirk),
+            None => reconcile_plain(case, &observed, &expected, value_only, &observed_flags),
+        },
     };
 
     if pass {
@@ -1216,7 +1230,36 @@ fn source_tag(source: Source) -> &'static str {
         Source::Fptest => "fptest",
         Source::Intel => "intel",
         Source::Native => "native",
+        Source::Cairo => "cairo",
     }
+}
+
+/// The addend that makes fma compute the cairo `*-` (a*b - c): -c, except that
+/// a NaN c propagates unchanged (CairoVectorsWorkOrder.md D-1 (a); 754-2019
+/// §6.3 leaves a NaN result's sign unspecified, and the corpus expects the
+/// operand's).
+fn fms_addend(c: D128) -> D128 {
+    if d128_isNAN(c) { c } else { d128_negate(c) }
+}
+
+/// Cairo has no trap column and no `#` result (CairoVectorsWorkOrder.md C-3). A
+/// case that shows either is a failure, never an fptest-style un-wrap or
+/// any-value pass. None = clean. Past this guard a cairo case reconciles on the
+/// plain path: bitwise value, flags exact including `u` (C-6, D-2 (a)).
+pub(super) fn cairo_quirk(case: &Case) -> Option<String> {
+    if !case.traps.is_empty() {
+        return Some(format!("cairo: unexpected trap column '{}'", case.traps));
+    }
+    if case.result == "#" {
+        return Some("cairo: unexpected '#' result".to_string());
+    }
+    None
+}
+
+/// A cairo expected result as its BID128 pattern, so the public-API (wrapper)
+/// runner compares bitwise against the core runner's decode (C-6).
+pub(super) fn cairo_expected_bid128(s: &str) -> u128 {
+    d128_to_bid128(decode_fptest(s)).0
 }
 
 // MARK: - Reconcile. The plain path serves dectest + Intel (value by kind, flags

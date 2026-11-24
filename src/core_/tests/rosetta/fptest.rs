@@ -13,8 +13,10 @@ use super::case::{Case, Source, flag_letters_canonical};
 use super::shared;
 use crate::core_::Round;
 
-fn rounding_for(round: &str) -> Round {
+fn rounding_for(round: &str, source: Source) -> Round {
     match round {
+        // Cairo spells ties-to-away `h>`; fptest has no such token.
+        "h>" if source == Source::Cairo => Round::ROUND_TIES_TO_AWAY,
         "=0" => Round::ROUND_TIES_TO_EVEN,
         "=^" => Round::ROUND_TIES_TO_AWAY,
         ">" => Round::ROUND_TOWARD_POSITIVE,
@@ -31,23 +33,34 @@ fn is_trapped_exception(s: &str) -> bool {
 
 /// Parse a whole fptest file's text into in-scope cases.
 pub(super) fn parse(input: &str) -> Vec<Case> {
+    parse_lines(input.lines(), Source::Fptest)
+}
+
+/// The in-scope cases of `lines` for `source` (fptest or cairo: the two share
+/// this line syntax; the source picks the map and the rounding-token dialect).
+pub(super) fn parse_lines<'a>(lines: impl Iterator<Item = &'a str>, source: Source) -> Vec<Case> {
     let mut out: Vec<Case> = Vec::new();
-    for line in input.lines() {
-        if let Some(case) = parse_line(line) {
+    for line in lines {
+        if let Some(case) = parse_line(line, source) {
             out.push(case);
         }
     }
     out
 }
 
-fn parse_line(line: &str) -> Option<Case> {
+fn parse_line(line: &str, source: Source) -> Option<Case> {
+    let map = if source == Source::Cairo {
+        "cairo"
+    } else {
+        "fptest"
+    };
     let tokens: Vec<&str> = line.split_whitespace().collect();
     if tokens.is_empty() {
         return None;
     }
     // Coarse width pre-filter: only lines of fptest.map's `format` (d128).
-    let symbol = tokens[0].strip_prefix(shared::scope("fptest", "format")?)?;
-    let operation = shared::op_for("fptest", symbol)?;
+    let symbol = tokens[0].strip_prefix(shared::scope(map, "format")?)?;
+    let operation = shared::op_for(map, symbol)?;
     let round = tokens[1];
 
     let mut i = 2;
@@ -71,14 +84,14 @@ fn parse_line(line: &str) -> Option<Case> {
     let exceptions = if i < tokens.len() { tokens[i] } else { "" };
 
     Some(Case {
-        source: Source::Fptest,
+        source,
         text: line.to_string(),
         token: symbol.to_string(),
         operation: operation.to_string(),
         operands,
         result,
         expected_flags: flag_letters_canonical(exceptions),
-        rounding: rounding_for(round),
+        rounding: rounding_for(round, source),
         traps: traps.to_string(),
     })
 }

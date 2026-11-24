@@ -24,6 +24,14 @@ fn rosetta_wrapper_intel() {
     run::source(run::WRAPPER, "intel");
 }
 
+/// The Cairo vectors (8.9M cases): opt-in (CairoVectorsWorkOrder.md D-3); see
+/// rosetta_core_cairo.
+#[test]
+#[ignore = "Cairo vectors: opt-in, ROSETTA_CAIRO=1 cargo test -- --ignored"]
+fn rosetta_wrapper_cairo() {
+    run::source(run::WRAPPER, "cairo");
+}
+
 /// The native files run are exactly expected.tsv's native rows.
 #[test]
 fn rosetta_wrapper_native_selection() {

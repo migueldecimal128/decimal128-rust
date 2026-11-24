@@ -175,6 +175,20 @@ fn plan(case: &Case, ctx: &DecimalContext, rnd: Rounding) -> Plan {
             };
             Plan::DecRnd(ctx.fma(a, b, c), rnd.fma(a, b, c), true)
         }
+        // Cairo `*-` (a*b - c), test-only: composed from the public fma with -c,
+        // except that a NaN c propagates unchanged (CairoVectorsWorkOrder.md
+        // C-4, D-1 (a)). Cross-checked through `_rnd` as the fma arm is.
+        "fms" => {
+            let (Some(a), Some(b), Some(c)) = (
+                decode(op_at(case, 0), pc),
+                decode(op_at(case, 1), pc),
+                decode(op_at(case, 2), pc),
+            ) else {
+                return Plan::Skip("operand-form".into());
+            };
+            let nc = if c.is_nan() { c } else { -c };
+            Plan::DecRnd(ctx.fma(a, b, nc), rnd.fma(a, b, nc), true)
+        }
 
         // Unary math (flag-tracked `_ctx`, cross-checked against `_rnd`).
         "sqrt" => un_rnd(case, pc, |x| ctx.sqrt(x), |x| rnd.sqrt(x)),
@@ -778,6 +792,10 @@ fn compare_dec(
         compare_fptest(case, actual, ctx, check_flags, out);
         return;
     }
+    if case.source == Source::Cairo {
+        compare_cairo(case, actual, ctx, out);
+        return;
+    }
 
     let expected = strip_quotes(&case.result);
     let value_ok = if expected.starts_with('#') || expected.starts_with('[') {
@@ -819,6 +837,21 @@ fn compare_dec(
     };
 
     finish(case, value_ok, check_flags, ctx, &actual.string(style), out);
+}
+
+/// Cairo results are cohort-exact: compare the BID128 pattern against the core
+/// runner's decode of the expected, and every flag including `u`
+/// (CairoVectorsWorkOrder.md C-6, D-2 (a)). A trap column or `#` result is a
+/// failure (C-3), as in the core runner.
+fn compare_cairo(case: &Case, actual: Decimal128, ctx: &DecimalContext, out: &mut Outcome) {
+    let quirk = dispatch::cairo_quirk(case);
+    let value_ok =
+        quirk.is_none() && actual.to_bid128() == dispatch::cairo_expected_bid128(&case.result);
+    let mut repr = actual.string(DecimalStyle::CoefficientExponent);
+    if let Some(q) = quirk {
+        repr.push_str(&format!(" [{q}]"));
+    }
+    finish(case, value_ok, true, ctx, &repr, out);
 }
 
 fn compare_fptest(
@@ -1108,6 +1141,7 @@ fn source_tag(source: Source) -> &'static str {
         Source::Fptest => "fptest",
         Source::Intel => "intel",
         Source::Native => "native",
+        Source::Cairo => "cairo",
     }
 }
 
