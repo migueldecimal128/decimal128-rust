@@ -18,10 +18,16 @@ pub(crate) fn d128_fma_rnd_ctxnull(
     let prod = mul_256_128x128(x.ubdLo64, d128_hi49(x), y.ubdLo64, d128_hi49(y));
     let prod_q_exp = d128_qExp(x).wrapping_add(d128_qExp(y));
     let prod_sign_flag = d128_signFlag(x) != d128_signFlag(y);
+    // Fast path: product fits in 128 bits, exponent in range, x, y and a finite.
+    // x and y must be checked too: a special's qExp is an encoding code, and a
+    // zero coefficient makes the product "fit", so the range test alone lets
+    // Inf/NaN times a low-exponent zero through (CairoVectorsWorkOrder.md §3.2).
     if (prod.dw3 | prod.dw2) == 0
         && ushr_64_64(prod.dw1, 48) == 0
         && prod_q_exp >= -6176
         && prod_q_exp <= 6111
+        && d128_isFIN(x)
+        && d128_isFIN(y)
         && d128_isFIN(a)
     {
         let product = D128::from_sign_qexp_coeff(prod_sign_flag, prod_q_exp, U128(prod.lo()));
