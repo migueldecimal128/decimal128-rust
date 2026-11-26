@@ -1,6 +1,5 @@
-// D48 round-to-integral (ties-to-away and toward-negative) and the exact
-// D48 -> i64 conversion used by the integer-exponent math kernels (Swift
-// D48RoundToIntegral.swift, C D48RoundToIntegral.c).
+// D48 round-to-integral (ties-to-away and toward-negative) and the exact D48 -> i64
+// conversion used by the integer-exponent math kernels.
 
 use super::d48::*;
 use crate::primitive::{

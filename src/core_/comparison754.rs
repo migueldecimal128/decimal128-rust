@@ -1,6 +1,9 @@
-// The internal Comparison754 enum — the Core's compare currency. Its raw values
-// ARE the tri-state boundary codes (LT/EQ/GT/UNORDERED), so cores cross the
-// wrapper/core boundary via the raw value with no mapping table.
+// Comparison754 is the Core's compare currency (used by the compare cores and the IEEE
+// 754 predicate family). Its values ARE the tri-state boundary codes (LT = 0, EQ = 1,
+// GT = 2, UNORDERED = 3), so the cores cross the wrapper/core boundary with the raw
+// value -- no mapping table, no conversion. The CMP754_* constants are the single point
+// that names those codes for callers of the `d128_comparePartial*` Int API, so the two
+// can never drift.
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 #[repr(i64)]

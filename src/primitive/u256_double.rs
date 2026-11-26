@@ -1,7 +1,7 @@
-// Double bridges for the square-root seed (Core MagnitudeSqrt). Decimal-agnostic
-// bit math: render a 256-bit unsigned integer down to a Double (floor of its top
-// 53 bits) so hardware `sqrt` produces a ~15-digit seed, then widen that seed
-// back into a 128-bit unsigned integer.
+// f64 bridges for the square-root seed (Core U256Sqrt). Both are decimal-agnostic
+// bit math: render a 256-bit unsigned integer down to a f64 (floor of its top 53
+// bits) so the hardware sqrt can produce a ~15-digit seed, then widen that seed back
+// into a 128-bit unsigned integer.
 
 use super::calc_bit_len_digit_len::bitLen_int_256;
 use super::u128::U128;

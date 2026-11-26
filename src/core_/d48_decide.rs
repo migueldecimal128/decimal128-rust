@@ -1,8 +1,9 @@
-// D48 decision helpers (D48RustWorkOrder.md Phase 4; Swift D48Decide.swift, C
-// D48Decide.c): the rounding-boundary test that gates the exact rules, the
-// exact-result emitter, the tiny-argument rule, and the Inexact signal. There is
-// no slow path: an ambiguous D48 result that no exact rule decides is rounded as
-// is -- the documented 1-ulp gap (CrossPlatformArchitecture.md §12).
+// D48 decision helpers: the rounding-boundary test that gates the exact rules, the
+// exact-result emitter, the tiny-argument rule, the Inexact signal, and the one
+// rounding of a D48 result into decimal128 (finalizeD48_ctxnull). There is no slow
+// path: an ambiguous D48 result that no exact rule decides is rounded as is -- the
+// documented 1-ulp gap (CrossPlatformArchitecture.md Section 12, "Transcendental
+// Accuracy").
 
 use super::context::{Context, ctxSignalInexact_ctxnull};
 use super::d48::{D48, D48_DIGITS, d48_isZero, d48_qExp, d48_signFlag, d48_u320};

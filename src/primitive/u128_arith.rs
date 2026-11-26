@@ -1,12 +1,11 @@
-// The U128 core vocabulary (PrimitiveLayer.md §5, D5): the uniformly named
-// operations through which core code expresses all 128-bit arithmetic.
+// The U128 core vocabulary (PrimitiveLayer.md Section 5, D5): the uniformly named
+// operations through which core code expresses all 128-bit arithmetic. The limb forms
+// (xDw0, xDw1, ... -- operand-major, ascending per D23) are the uniform-API
+// implementations. Arithmetic is wrapping (bit-bucket semantics), matching the native
+// &+ / &- / &* expressions these calls replace in core.
 //
-// The limb forms (xDw0, xDw1, … — operand-major, ascending per D23) are the
-// uniform-API implementations; the bodies reconstruct the native `u128`
-// immediately (free in registers) and operate on it. Arithmetic is wrapping
-// (bit-bucket semantics), matching the native &+ / &- / &* expressions these
-// calls replace in core — in Rust that is the `wrapping_*` family (bare +/<<
-// panic on overflow in debug builds, D-R5).
+// In Rust: the bodies reconstruct the native u128 immediately (free in registers) and
+// use the wrapping_* family (bare +/<< panic on overflow in debug builds, D-R5).
 
 use super::u128::U128;
 

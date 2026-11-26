@@ -1,5 +1,6 @@
-// 256 / 128 division: dispatch by divisor and dividend width to the 64-bit
-// divisor path, a single 128/128 divide, or Möller–Granlund reciprocal division.
+// 256-bit division dispatch: fast paths for narrow divisors and narrow dividends,
+// otherwise Moller-Granlund reciprocal division (U256DivMG). The divider behind the
+// D128 divide (u256DivResidue_128) and the sqrt wide-quotient consumer.
 
 use super::u256_div_mg::{div_256_128_q128r128_mg, div_256_128_q256r128_mg};
 use crate::primitive::{

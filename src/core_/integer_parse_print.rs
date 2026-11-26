@@ -1,6 +1,11 @@
-// Integer -> ASCII rendering into a fixed 64-byte buffer, via reciprocal-
-// multiply digit extraction (8 digits / 4 digits / tail at a time). No String
-// allocation here; the print layer turns the buffer into a String.
+// Integer-to-ASCII rendering for the print routines: 64- and 128-bit magnitudes via
+// reciprocal-multiply digit extraction, 8 digits at a time, then the tail. Print-only,
+// despite the name. The magic constants divide by powers of 10; dwords are signed
+// i64, and sign-bit-set constants are written from the unsigned value they
+// represent.
+//
+// In Rust: renders into a fixed 64-byte buffer with no String allocation here; the
+// print layer turns the buffer into a String.
 
 use crate::primitive::{U128, hi32_64, umulHi_64_64x64, ushr_64_64};
 

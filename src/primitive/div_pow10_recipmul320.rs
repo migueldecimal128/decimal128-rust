@@ -1,15 +1,13 @@
-// 320-bit-dividend recipmul divPow10 kernel for the D48 domain
-// (D48RustWorkOrder.md Phase 1; Swift DivPow10RecipMul320.swift, C
-// DivPow10RecipMul320.c). The 256-bit kernel (D47) one tier up: strip k-1 low
-// bits (the 2^(k-1) factor of 10^k), multiply by the 5^k reciprocal
-// M = ceil(2^S / 5^k) (<= 320 bits, five dwords) with the 5x5 comba, take
-// P >> S = 2q + roundBit, and classify the residue from the product bits.
-// Contract: 1 <= k <= 96, x < 10^96 (every D48 intermediate). Tables in
-// div_pow10_recipmul320_tables.rs (generated).
+// 320-bit-dividend recipmul divPow10 kernel for the D48 domain: the 256-bit kernel
+// (D47) one tier up. Strip k-1 low bits (the 2^(k-1) factor of 10^k), multiply by the
+// 5^k reciprocal M = ceil(2^S / 5^k) (<= 320 bits, five dwords) with the 5x5 comba,
+// take P >> S = 2q + roundBit, and classify the residue from the product bits.
+// Contract: 1 <= k <= 96, x < 10^96 (every D48 intermediate). The tables are in
+// DivPow10RecipMul320Tables (generated).
 //
-// The fixed-k entries (_48, _47, _1) call the #[inline(always)] body with a
-// literal k, so the table reads, the shift amounts and the limb selection fold
-// at compile time (R-7; checked in the release disassembly).
+// In Rust: the fixed-k entries (_48, _47, _1) call the #[inline(always)] body with a
+// literal k, so the table reads, the shift amounts and the limb selection fold at
+// compile time (R-7; checked in the release disassembly).
 
 use super::div_pow10_recipmul320_tables::{RMP10_320_BCE, RMP10_320_M, RMP10_320_S};
 use super::quot320::Quot320Residue;

@@ -1,6 +1,7 @@
-// D128 divide (IEEE 754 §5.4.1). `_rnd_ctxnull` is the general body; `_tte`/
-// `_rnd`/`_ctx` are thin specializations. divideInteger and the remainder ops
-// (which build on round-to-integral + fma) follow the divide bodies below.
+// IEEE 754 divide, divideInteger, and remainderTrunc / remainderNear.
+// `d128_divide_rnd_ctxnull` is the general divide body; the `_tte`, `_rnd` and `_ctx`
+// forms fold in rounding/context. divideInteger and the remainders never round: the
+// result is exact or NaN.
 
 use super::*;
 use crate::primitive::*;

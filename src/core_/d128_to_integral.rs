@@ -1,14 +1,20 @@
-// IEEE 754-2019 §5.3.1 roundToIntegral{*} and §5.4.1 convertToInteger{*} (Int64).
-// Transliterated from Swift D128ToIntegral. Quiet (ctxnull == None) raises no
-// flags; the _ctx forms thread a flag sink; the SignalInexact forms raise
-// `inexact` when the result differs from the operand. The invalid sentinel for
-// the Int64 conversions is i64::MIN (matching Intel's bid128_to_int64_*).
+// IEEE 754-2019 Section 5.3.1 roundToIntegral{*} and Section 5.4.1 convertToInteger{*}
+// for i64 and u64, plus the range predicates fitsInt64 / fitsUInt64.
+// roundToIntegral comes in all five directions, each as a quiet form (no flags), a
+// _ctx form, and a SignalInexact form that raises inexact when the result differs from
+// the operand; in the shared body, suppressInexact tells them apart. The i64
+// out-of-range / non-finite sentinel is i64::MIN (the Intel bid128_to_int64_*
+// convention).
 
 use super::*;
 use crate::primitive::*;
 
 // MARK: - roundToIntegral{*} — quiet path
 
+/// Returns the integral value with the same sign as `x`, rounded
+/// using `tiesToEven`. Equivalent to `roundToIntegral_rnd(.ROUND_TIES_TO_EVEN)`.
+///
+/// IEEE 754-2019 Section 5.3.1 `roundToIntegralTiesToEven`.
 pub(crate) fn d128_roundToIntegral(x: D128) -> D128 {
     roundToIntegral128_ctxnull(x, Round::ROUND_TIES_TO_EVEN, None, true)
 }

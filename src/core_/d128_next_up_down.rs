@@ -1,7 +1,12 @@
-// IEEE 754-2019 §5.3.1 nextUp / nextDown. Transliterated from Swift
-// D128NextUpDown. For finite values the coefficient is promoted to full
-// precision before the ±1 ulp step, so decade boundaries (0.99999… -> 1.00000…)
-// land in the natural cohort. nextDown(x) == -nextUp(-x).
+// IEEE 754-2019 Section 5.3.1 nextUp / nextDown, plus the extreme finite-magnitude
+// factories (maxFiniteMagnitude, minFiniteMagnitude). nextUp / nextDown return the
+// immediately-larger / immediately-smaller representable value. The two are duals:
+// nextDown(x) == -nextUp(-x). For finite values, the operation walks one ulp in the
+// chosen direction. To handle decade boundaries cleanly (so that nextUp(0.99999...) ->
+// 1.00000... in the natural cohort), the coefficient is first promoted to full
+// precision (34 digits) by absorbing headroom from the representation, then the +-1
+// step is applied. Carry across a decade boundary increments the exponent; underflow
+// below the smallest subnormal collapses to zero or saturates depending on direction.
 
 use super::*;
 use crate::primitive::*;

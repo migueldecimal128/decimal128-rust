@@ -1,6 +1,9 @@
-// The five IEEE 754-2019 exceptions a decimal operation may signal. Each
-// discriminant is a fixed bit position in the `Flags` word; do not reorder
-// (CrossPlatformArchitecture.md §6.4). Core-internal (not wrapper-facing).
+// The five IEEE 754-2019 exceptions that may be signaled by decimal floating-point
+// operations. Each one's value is a fixed bit position in the Flags word. The values
+// are part of the on-the-wire flag encoding (CrossPlatformArchitecture.md Section 6.4);
+// do not reorder.
+//
+// In Rust: core-internal (not wrapper-facing).
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 #[repr(i64)]

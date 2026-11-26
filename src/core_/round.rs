@@ -1,6 +1,10 @@
-// The rounding-direction value (a wrapped Int code) and the branchless packed-
-// table rounding decisions: needsRoundUp (round/sticky -> up?), the magnitude-
-// space direction remap, and the overflow/underflow collapse predicates.
+// The five IEEE 754 rounding directions, and the rounding decisions as branchless
+// packed-table lookups: needsRoundUp (round/sticky -> up?), the magnitude-space
+// direction remap (forMagnitude), and the overflow/underflow collapse predicates. The
+// direction codes are load-bearing: they index the packed bit-tables
+// (CrossPlatformArchitecture.md Section 6.4), so do not reorder.
+//
+// In Rust: a value struct wrapping an Int code.
 
 use crate::primitive::Residue;
 

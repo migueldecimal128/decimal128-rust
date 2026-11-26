@@ -1,13 +1,14 @@
-// Single reciprocal-multiply kernel for x / 10^pow10 (256-bit dividend,
-// coefficient > 128 bits), pow10 1..77: one 256x256->512 multiply plus a shift,
-// uniform across the whole range — D45's 128-bit recipmul one tier up
-// (PrimitiveLayer.md D47). Backs the Core div_256_pow10_q128res dispatch for the
-// hi != 0 case. Native u128 is permitted inside primitive bodies (§4.6).
+// 256-bit-dividend recipmul divPow10 kernel (PrimitiveLayer.md D47), pow10 1..77,
+// returning the 128-bit quotient and a classified residue: divPow10_q128res_128_recipmul
+// (D45) one tier up. Strip k-1 low bits (the 2^(k-1) factor of 10^k), multiply the U256
+// dividend by the 5^k reciprocal M (<= 256 bits) into a 512-bit product, shift right by
+// S = s256 + 256, classify the residue. M = ceil(2^S / 5^k); stripping one bit short of
+// 2^k keeps the half-ulp bit as the product LSB. Backs the Core div_256_pow10_q128res
+// dispatch for coefficients wider than 128 bits; the tables are in
+// DivPow10RecipMul256Tables.
 //
-// M = ceil(2^S / 5^k) with S = s256 + 256: multiplying the 2^(k-1)-stripped
-// dividend by M and shifting right by S yields 2*(x / 10^k); stripping one bit
-// short of 2^k keeps the half-ulp bit as the LSB. M is up to 256 bits (two u128
-// limbs mHi:mLo); tables are 1-based (index 0 unused).
+// In Rust: native u128 is permitted inside primitive bodies (CrossPlatformArchitecture.md
+// Section 4.6); M is two u128 limbs mHi:mLo.
 
 use super::div_pow10_recipmul256_tables::{RMP10_256_M, RMP10_256_S256};
 use super::quot128_residue::Quot128Residue;

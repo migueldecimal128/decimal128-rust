@@ -1,9 +1,13 @@
-// The length family (PrimitiveLayer.md D6, D22): bitLen/digitLen over 128- and
-// 256-bit magnitudes. Limb forms only (D23/D24): ascending dword limbs, trailing
-// precomputed bitLen last. `digitLen_int_32` is the scalar member (D32). The Int
-// helpers calcBitLenInt / calcDigitLen64 are platform-local decomposition (D6).
+// The length family (PrimitiveLayer.md D6, D22): bitLen/digitLen over 128- and 256-bit
+// magnitudes. Limb forms only (D23/D24): operands are ascending dword limbs; trailing
+// scalars (the precomputed bitLen) last. digitLen is the two-step (bitLen * 1233) >> 12
+// floor estimate plus one unsigned POW10 compare; bitLen composes from leading-zero
+// counts. Lengths are always recomputed, never cached (D7). digitLen_int_32 is the
+// scalar (32-bit-operand) member of the contract length family (D32, narrowing D22);
+// helpers such as calcBitLenInt and calcDigitLen64 are platform-local decomposition per
+// D6, not contract.
 //
-// `Int` is i64 on this port (D-R10); Swift `Int.bitWidth` is therefore 64.
+// In Rust: Int is i64 on this port (D-R10), so Swift's Int.bitWidth is 64.
 
 use super::primitive_tables::{POW10, POW10_BCE, POW10_QUAD_BASE, pow10U128};
 use super::u128_arith::fromLoHi_128_64x64;

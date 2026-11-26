@@ -1,10 +1,12 @@
-// 3x3 recipmul kernel for x / 10^pow10 when the stripped dividend
-// A = x>>(pow10-1) fits 3 limbs (A < 2^191), pow10 1..77. The 256 kernel one
-// tier DOWN (DivPow10RecipMul192WorkOrder.md): the reciprocal M also fits 3
-// limbs, so the recip multiply is a 192x192->384 comba -- 9 64x64 macs vs the
-// 4x4's 16. Only the multiply narrows; strip / shift / residue is the 256 tail,
-// expressed over the shared U256 shift & compare primitives. Backs the Core
-// div_256_pow10_q128res dispatch when bitLen(x) <= 190 + pow10.
+// 192-bit-dividend (3x3) recipmul divPow10 kernel (DivPow10RecipMul192WorkOrder.md),
+// pow10 1..77: divPow10_q128res_256_recipmul (D47) one tier down. When the stripped
+// dividend A = x >> (pow10-1) fits 3 limbs (A < 2^191), the reciprocal M also fits 3
+// limbs (m3 == 0, by the N=191 gate), so the recip multiply is a 192x192->384 comba --
+// 9 64x64 macs instead of the 4x4's 16. Everything else (strip, shift, residue
+// classification) is the 256 kernel's tail. Backs the Core div_256_pow10_q128res
+// dispatch when bitLen(x) <= 190 + pow10; the tables are in DivPow10RecipMul192Tables.
+//
+// In Rust: the tail is expressed over the shared U256 shift and compare primitives.
 
 use super::div_pow10_recipmul192_tables::{RMP10_192_M, RMP10_192_S192};
 use super::quot128_residue::Quot128Residue;

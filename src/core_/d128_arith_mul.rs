@@ -1,11 +1,11 @@
-// D128 multiply / square. `d128_multiply_rnd_ctxnull` is the general body; the
-// `_tte` (bare), `_rnd`, and `_ctx` forms are thin specializations of it
-// (rounding/ctx folded in).
-//
-// Fast/slow split (mirrors d128_arith_add): the fast entry carries the cheap
-// 64x64 compact-product guard inline and tail-calls the slow entry for every
-// other case. The slow entry does the full 128x128->256 product (with its own
-// fits-in-112 early-out before finalize), plus the FNZ and non-finite cases.
+// IEEE 754 multiply and square. `d128_multiply_rnd_ctxnull` is the general body; the
+// `_tte` (bare), `_rnd`, and `_ctx` forms are thin specializations of it (rounding/ctx
+// folded in). Fast/slow split (as in add): the fast entry carries the cheap 64x64
+// compact-product guard inline and tail-calls the slow entry
+// `d128_multiply_slow_rnd_ctxnull` for every other case. The slow entry does the full
+// 128x128->256 product (with its own fits-in-112 early-out before finalize), plus the
+// FNZ and non-finite cases. Square's fast entry carries an x^2-specialized guard and
+// tail-calls the same slow entry.
 
 use super::*;
 use crate::primitive::*;

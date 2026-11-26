@@ -1,6 +1,6 @@
-// Divides by 10 via a fixed-reciprocal multiply (the barrettStep pattern with a
-// hardcoded constant), returning quotient and the residue of the single
-// discarded digit.
+// The magic divide-by-10 (D19): a fixed-reciprocal high-word multiply (the barrettStep
+// pattern with a hardcoded constant), returning the quotient and the residue of the
+// single discarded digit.
 
 use super::quot128_residue::Quot128Residue;
 use super::residue::residueFromDecimalDigit;

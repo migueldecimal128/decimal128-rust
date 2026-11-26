@@ -1,15 +1,3 @@
-// A residue classifies the remainder discarded by a truncating operation,
-// relative to half an ulp of the kept result (D17):
-//
-//   RESIDUE_EXACT   (0) — remainder == 0
-//   RESIDUE_LT_HALF (1) — 0 < 2·remainder < divisor
-//   RESIDUE_HALF    (2) — 2·remainder == divisor
-//   RESIDUE_GT_HALF (3) — 2·remainder > divisor
-//
-// Encoding: bit 1 is the round bit (≥ half), bit 0 is the sticky bit —
-// `residue = (round << 1) | sticky` — the universal IEEE round/sticky pair. A
-// residue is a 2-bit value carried in an Int, a bit bucket like the dwords.
-
 use super::primitive_tables::{pow10_128_dw0, pow10_128_dw1};
 use super::tier0::{ucmp_int_64x64, ushr_64_64};
 use super::u128_arith::{cmp_int_128x128, isZero_bool_128, shl_128_128};

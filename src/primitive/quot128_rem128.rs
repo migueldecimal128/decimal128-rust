@@ -1,9 +1,15 @@
-// Division result aggregate: quotient magnitude paired with remainder.
-//
-// Stored as dword limbs (PrimitiveLayer.md D23); Swift/C/Rust return by value.
-
 use super::u128::U128;
 
+/// Division result aggregate: quotient magnitude paired with remainder.
+///
+/// Stored as dword limbs (PrimitiveLayer.md D23): the field list -- names,
+/// types, declaration order (role-major, ascending) -- is the uniform
+/// cross-platform surface; constructors and typed accessors are
+/// platform-local spellings.
+///
+/// Cross-platform shape (CrossPlatformArchitecture.md Section 5): Swift and C
+/// return this struct by value; Java and Kotlin value-return an immutable
+/// instance.
 #[derive(Clone, Copy)]
 pub(crate) struct Quot128Rem128 {
     pub(crate) quotDw0: i64,

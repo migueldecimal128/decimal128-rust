@@ -1,9 +1,12 @@
-// The U256 mul family (PrimitiveLayer.md §4.2), in the D9 full segment grammar.
-// Limb forms are the uniform API; typed forms are primitive-interior (§3.4).
+// The U256 mul family (PrimitiveLayer.md Section 4.2), in the D9 full segment grammar.
+// The limb forms (operand-major, ascending per D23) are the uniform-API
+// implementations; ops trap where the result must fit. mul_256_128x64 has no core
+// consumer (the D21 test), so it is Primitive-interior only (PrimitiveLayer.md Section
+// 3.4), consumed by mulPow10_256_256.
 //
-// Rust has no widening multiply for u128, so `full_mul_128x128` implements the
-// 128×128→256 product from u64 limbs (overflow-safe: every partial column sum
-// stays below 2^66). u64×u64→u128 is just `(a as u128) * (b as u128)`.
+// In Rust: there is no widening multiply for u128, so full_mul_128x128 builds the
+// 128x128->256 product from u64 limbs (overflow-safe: every partial column sum stays
+// below 2^66); u64 x u64 -> u128 is just (a as u128) * (b as u128).
 
 use super::u128_arith::fromLoHi_128_64x64;
 use super::u256::U256;

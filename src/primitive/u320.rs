@@ -1,14 +1,12 @@
-// U192 and U320: the D48 domain's integer types (D48RustWorkOrder.md R-1; Swift
-// U320.swift, C U320.h). U192 holds a D48 coefficient as a value (< 10^48 <
-// 2^160, three limbs); U320 holds every D48 intermediate (< 10^96 < 2^320, five
-// limbs). Both mirror U256: signed i64 limb fields in ascending order (D23),
-// arithmetic on u64 limbs. Names follow Swift (R-3).
+// U192 and U320, the D48 domain's integer types: U192 holds a D48 coefficient as a
+// value (< 10^48 < 2^160, three limbs); U320 holds every D48 intermediate (< 10^96 <
+// 2^320, five limbs). Both mirror U256: signed i64 limb fields in ascending order
+// (D23), with the arithmetic on unsigned 64-bit limbs.
 //
-// Shifts are straight-line (Swift Phase 5 fix 1): pick the limbs by whole-limb
-// shift q (a match, no loop or stack array), then shift by s = n & 63 with the
-// double-shift trick (v >> s | (w << 1) << (63 - s)), which needs no s == 0
-// special case and never shifts by 64 or more (R-6: in Rust that would panic in
-// debug).
+// In Rust: the names follow Swift (R-3). Shifts are straight-line: pick the limbs by
+// whole-limb shift q (a match, no loop or stack array), then shift by s = n & 63 with
+// the double-shift trick (v >> s | (w << 1) << (63 - s)), which needs no s == 0 special
+// case and never shifts by 64 or more (R-6: in Rust that would panic in debug).
 
 use core::cmp::Ordering;
 

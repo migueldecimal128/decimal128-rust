@@ -1,7 +1,8 @@
-// Strips up to `maxToStrip` trailing zero decimal digits from `c` (D18, D20).
-// Bulk removal goes through the exact-remainder Barrett pow10 unit in chunks of
-// BARRETT_POW10_MAX; a nonzero remainder ends the bulk phase and the dword tail
-// helper finishes the job.
+// Trailing-zero decimal-digit stripping (D18, relocated by D20): strips up to
+// maxToStrip trailing zero digits from a nonzero c. Bulk removal goes through the
+// exact-remainder Barrett pow10 unit in chunks of BARRETT_POW10_MAX; a nonzero
+// remainder ends the bulk phase and the dword tail helper finishes the job. The
+// trailing-zero count is platform-local (D21).
 
 use super::div_pow10_barrett::{BARRETT_POW10_MAX, divPow10_q128r64_128_barrett};
 use super::mul_pow10::mulPow10_128_128_typed;

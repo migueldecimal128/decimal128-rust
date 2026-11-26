@@ -1,7 +1,11 @@
-// Accumulating set of IEEE 754 exception flags (a packed i64 bit word, bit
-// positions per Exception754). In the Swift reference this is a shared reference
-// type so derived contexts accumulate into one sink; the Rust sharing model is
-// settled when Context lands (D-R11). For now it is a plain value.
+// Accumulating set of IEEE 754 exception flags: a packed i64 bit word, bit positions
+// per Exception754. Contexts derived from a common parent share a single flag sink, so
+// mutations through any of them are visible through all, which is the intended
+// behavior for chained calculations under varying rounding modes. Flags performs no
+// internal synchronization: a Context (and therefore its Flags) is for use within a
+// single task, so with concurrency, construct one context per task.
+//
+// In Rust: the sink is shared through the Context's Cell<Flags> (D-R11).
 
 use super::exception754::Exception754;
 

@@ -1,8 +1,7 @@
-// IEEE 754-2019 §9.2 compound(x, n) = (1+x)^n for x ≥ -1 and integer n.
-// Transliterated from Swift D128Compound: form t = 1+x, reject x < -1, then raise
-// t to the n -- never from a t rounded to 34 digits, whose error the power
-// multiplies by |n| (CompoundD48OnePlusXWorkOrder.md). Three cases by the digit
-// span of 1 + x:
+// IEEE 754-2019 Section 9.2 compound(x, n) = (1+x)^n for x >= -1 and integer n.
+// Form t = 1+x, reject x < -1, then raise t to the n -- never from a t rounded to 34
+// digits, whose error the power multiplies by |n| (CompoundD48OnePlusXWorkOrder.md).
+// Three cases by the digit span of 1 + x:
 //   - at most 34 digits: t is an exact D128, so the D128 add and pown are already
 //     correctly rounded (the fast path, and the common case for rates);
 //   - 35..48 digits: t is exact in D48;
@@ -11,7 +10,9 @@
 // Past the fast path, t^n runs on pown's D48 bodies (n = 2 and n = -1 included,
 // CX-3) and is rounded once; n = 1 is the single D128 add. x = -1 (t = 0) and the
 // special classes are handled directly; a zero result carries the preferred
-// exponent ⌊|n|·min(0, Q(x))⌋, formed in i128 (n may be i64::MIN).
+// exponent |n| * min(0, Q(x)), clamped to the exponent range.
+//
+// In Rust: the zero result's exponent is formed in i128 (n may be i64::MIN).
 
 use super::*;
 use crate::primitive::*;

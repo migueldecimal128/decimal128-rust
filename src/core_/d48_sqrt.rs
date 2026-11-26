@@ -1,5 +1,4 @@
-// D48 square root (round-half-even) via the exact scaled integer floor root
-// (Swift D48Sqrt.swift, C D48Sqrt.c).
+// D48 square root (round-half-even) via the exact scaled integer floor root.
 
 use super::d48::*;
 use super::d48_finalize::d48_finalize_320;

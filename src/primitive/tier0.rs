@@ -1,9 +1,10 @@
-// Tier 0 (PrimitiveLayer.md §3.2): the irreducible scalar operations.
-// Dword operands cross the uniform API as signed i64 (the JVM `long`
-// contract); the `u` op prefix marks the unsigned semantics the bodies
-// apply via bit-pattern reinterpretation (D11). On Rust, `i64 as u64` is the
-// zero-cost reinterpretation; widening to u128 always goes *through* u64 so
-// the sign bit is never extended.
+// Tier 0 (PrimitiveLayer.md Section 3.2): the irreducible scalar operations. Dword
+// operands cross the uniform API as signed i64 (the JVM's 64-bit contract); the u op
+// prefix marks the unsigned semantics the bodies apply via bit-pattern
+// reinterpretation (D11).
+//
+// In Rust: i64 as u64 is the zero-cost reinterpretation; widening to u128 always goes
+// through u64, so the sign bit is never extended.
 
 /// High 64 bits of the unsigned 64*64 product.
 #[inline(always)]

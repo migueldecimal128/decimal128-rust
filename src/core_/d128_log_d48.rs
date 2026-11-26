@@ -1,8 +1,6 @@
-// ln / log10 over the 48-digit D48 domain (D48RustWorkOrder.md Phase 3; Swift
-// D128LogD48.swift, C D128LogD48.c). Line-for-line the former D38 kernel
-// (removed at the switch): argument reduction x = k*10^e, square-root reduction until
-// |c' - 1| < 0.02, then the [11/12] Padé kernel (d48_log_constants.rs). Phase 4
-// wires the callers.
+// ln / log10 over the 48-digit D48 domain: argument reduction x = k * 10^e,
+// square-root reduction until |c' - 1| < 0.02, then the [11/12] Pade kernel
+// (D48LogConstants).
 
 use super::d48::*;
 use super::d48_addsub::{d48_add, d48_subtract};

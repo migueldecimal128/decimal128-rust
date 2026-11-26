@@ -1,12 +1,15 @@
-// Division result aggregate: quotient magnitude paired with remainder.
-//
-// Stored as dword limbs (PrimitiveLayer.md D23): the field list — names, types,
-// declaration order (role-major, ascending) — is the uniform cross-platform
-// surface. Swift and C return this struct by value; Rust mirrors the Swift arm
-// (a `Copy` value struct), not the Java/Kotlin fill-in arm.
-
 use super::u128::U128;
 
+/// Division result aggregate: quotient magnitude paired with remainder.
+///
+/// Stored as dword limbs (PrimitiveLayer.md D23): the field list -- names,
+/// types, declaration order (role-major, ascending) -- is the uniform
+/// cross-platform surface; constructors and typed accessors are
+/// platform-local spellings.
+///
+/// Cross-platform shape (CrossPlatformArchitecture.md Section 5): Swift and C
+/// return this struct by value; Java and Kotlin fill a caller-supplied mutable
+/// instance (fill-in, PrimitiveLayer.md Section 6.4).
 #[derive(Clone, Copy)]
 pub(crate) struct Quot128Rem64 {
     pub(crate) quotDw0: i64,

@@ -1,9 +1,10 @@
-// U320 multiplies for the D48 domain (D48RustWorkOrder.md R-2; Swift
-// U320Mul.swift, C U320Mul.h). Every product is written out as 64x64 -> 128
-// limb products in comba (column) order with an (acc_lo: u128, acc_hi: u64)
-// accumulator, so a column sum never loses a carry -- the shape of
-// mul512_256x256 (div_pow10_recipmul256.rs). Native u128 is a language type on
-// every Rust target, so there is one body (no C-style synth twin).
+// U320 multiplies for the D48 domain. In every port but Zig, each product is written
+// out as 64x64 -> 128 limb products in comba (column) order into an accumulator wide
+// enough that a column sum never loses a carry -- the shape of mul512_256x256
+// (DivPow10RecipMul256).
+//
+// In Rust: an (acc_lo: u128, acc_hi: u64) accumulator. Native u128 is a language type
+// on every Rust target, so there is one body (no C-style synth twin).
 
 use super::primitive_tables::{
     pow10_128_dw0, pow10_128_dw1, pow10_256_dw0, pow10_256_dw1, pow10_256_dw2, pow10_256_dw3,

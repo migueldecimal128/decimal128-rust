@@ -1,7 +1,9 @@
-// D128 add. `d128_add_rnd_ctxnull` is the general body; `_tte`/`_rnd`/`_ctx`
-// are thin specializations. The aligned fast path avoids rounding entirely;
-// the general path aligns coefficients, accumulates residue, and finalizes.
-// Split from the former d128_arith_addsub.rs (subtract -> d128_arith_sub.rs).
+// IEEE 754 add. `d128_add_rnd_ctxnull` is the general body; the `_tte` (bare), `_rnd`,
+// and `_ctx` forms are thin specializations of it (rounding/ctx folded in). Its fast
+// entry returns directly, with no rounding and no flags, for the same sign, the same
+// exponent and a coefficient sum that fits in 112 bits; every other case tail-calls
+// the out-of-line `d128_add_slow_rnd_ctxnull`. Subtract reaches the shared
+// `addFnzFnz_rnd_ctxnull` for its aligned magnitude-add subcase.
 
 use super::*;
 use crate::primitive::*;

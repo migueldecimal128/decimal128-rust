@@ -1,6 +1,9 @@
-// Fused multiply-add: x*y + a with a single rounding (IEEE 754 §5.4.1). A fast
-// path handles a 128-bit product; the slow path dispatches the special classes
-// and finalizes the wide sum at 256-bit precision.
+// Fused multiply-add: x * y + a with a single rounding (IEEE 754-2019).
+// `d128_fma_rnd_ctxnull` is the general body; the `_tte`, `_rnd` and `_ctx` forms are
+// thin specializations. The fast path (product fits in 128 bits, exponent in range, a
+// finite) makes the product an exact D128 and reuses add. The slow path keeps the
+// product as a wide U256, widens a to U256, aligns, adds and finalizes once, so the
+// whole fma rounds exactly once.
 
 use super::*;
 use crate::primitive::*;

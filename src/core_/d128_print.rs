@@ -1,6 +1,11 @@
-// D128 -> String formatting (GDAS to-scientific/engineering/plain forms, plus a
-// raw coefficient×10^qExp debug form). String-producing, so the module is gated
-// on `std`. Renders into a fixed AsciiBuffer via the integer-print helpers.
+// decimal128 to-string formatting. `d128_format` is the boundary entry. Its style codes
+// are the canonical package-boundary values, consistent with the Int-only Core
+// boundary: FORMAT_AUTO, the GDAS to-scientific form (plain when the exponent is <= 0
+// and the adjusted exponent is >= -6, scientific otherwise); FORMAT_EXPONENTIAL;
+// FORMAT_ENGINEERING; and FORMAT_COEFFICIENT_QEXP, the raw coefficient and qExp.
+//
+// In Rust: string-producing, so the module is gated on std. Renders into a fixed
+// AsciiBuffer via the integer-print helpers.
 
 use super::d128::{
     D128, d128_isFIN, d128_isINF, d128_isNotSNAN, d128_nanPayload, d128_qExp, d128_signBit,

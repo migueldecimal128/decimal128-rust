@@ -1,6 +1,13 @@
-// Division result aggregate: 64-bit quotient paired with 64-bit remainder
-// (PrimitiveLayer.md D23). Swift/C/Rust return by value.
-
+/// Division result aggregate: 64-bit quotient paired with 64-bit remainder.
+///
+/// Stored as dword limbs (PrimitiveLayer.md D23): the field list -- names,
+/// types, declaration order (role-major, ascending) -- is the uniform
+/// cross-platform surface; constructors and typed accessors are
+/// platform-local spellings.
+///
+/// Cross-platform shape (CrossPlatformArchitecture.md Section 5): Swift and C
+/// return this struct by value. The JVM ports have no Quot64Rem64: they use
+/// Quot128Rem64 for the 64-bit-quotient step.
 #[derive(Clone, Copy)]
 pub(crate) struct Quot64Rem64 {
     pub(crate) quotDw0: i64,

@@ -1,8 +1,8 @@
-// The core divPow10 dispatch: divide a 128- or 256-bit coefficient by 10^pow10,
-// returning the quotient and a classified residue. Routes by dividend width and
-// pow10 to the divide-by-10 magic (10^1), the recipmul kernels for the 128- and
-// 256-bit q128res reductions (D45/D47), and the Barrett q256res chunk loop for
-// the wide-quotient path.
+// The Core divPow10 dispatch: divide a 128- or 256-bit coefficient by 10^pow10,
+// returning the quotient and a classified residue. pow10 == 1 uses the divide-by-10
+// magic; otherwise a single reciprocal-multiply kernel serves the q128res reductions of
+// 128-, 192- and 256-bit dividends (D45/D47/D52). The Barrett q256res chunk loop runs
+// only when the quotient is wider than 128 bits (more than 34 digits).
 
 use super::residue::{
     residueFromDecadeWithDigitLen_128, residueFromDecadeWithDigitLen_256, residueMerge,

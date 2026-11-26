@@ -1,6 +1,5 @@
-// Non-computational sign manipulations (IEEE 754 §5.5.1): negate / abs / copy /
-// copySign. Each transplants or flips the sign bit (dfd bit 113 = ubdHi64 bit
-// 49) with no rounding or flag effect.
+// IEEE 754-2019 Section 5.5.1 non-computational sign operations: negate, abs, copy and
+// copySign. Pure bit manipulation of the sign bit; no rounding, no flags.
 
 use super::d128::D128;
 

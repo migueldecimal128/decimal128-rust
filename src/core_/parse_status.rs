@@ -1,4 +1,5 @@
-// Outcome status of the decimal string parser. Core-internal.
+// Internal status returned by the numeric parser, mapped to an InvalidCause / result
+// by the caller. A diagnostic tag only; the integer values are not load-bearing.
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ParseStatus {

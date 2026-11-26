@@ -1,13 +1,13 @@
-// IEEE 754-2019 §9.2 rootn(x, n) = x^(1/n) for integer n != 0. When |n| is a
-// power of two, take sqrt repeatedly (then the reciprocal for n < 0): in D48
-// with one final round when that is two or more steps, as single D128
-// operations for n = 2 and n = +-1. Otherwise 10^(log10|x| / n) in D48, rounded
-// once with the result's sign (rootnGeneral_d48). Correctly rounded except in the documented 1-ulp gap near 1 in
-// directed modes (CrossPlatformArchitecture.md §12).
+// IEEE 754-2019 Section 9.2 rootn(x, n) = x^(1/n) for integer n != 0. When |n| is a
+// power of two, take sqrt repeatedly (then the reciprocal for n < 0): in D48 with one
+// final round when that is two or more steps, as single D128 operations for n = 2 and
+// n = +-1. Otherwise 10^(log10|x| / n) in D48, rounded once with the result's sign
+// (rootnGeneral_d48). Correctly rounded except in the documented 1-ulp gap near 1 in
+// directed modes (CrossPlatformArchitecture.md Section 12, "Transcendental Accuracy").
 //
-// n is i64 and every value of it is valid (D48RustWorkOrder.md R-9): |n| is u64,
-// so n = i64::MIN gives shifts = 63, and rootnExact's exponent arithmetic
-// (q*2^shifts, a*2^shifts) is i128. Swift's `<<` there drops bits silently.
+// In Rust: n is i64 and every value of it is valid (D48RustWorkOrder.md R-9): |n| is
+// u64, so n = i64::MIN gives shifts = 63, and rootnExact's exponent arithmetic
+// (q * 2^shifts, a * 2^shifts) is i128, where Swift's << drops bits silently.
 
 use super::*;
 use crate::primitive::*;

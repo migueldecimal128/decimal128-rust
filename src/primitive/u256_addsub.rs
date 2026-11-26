@@ -1,8 +1,10 @@
-// The add/sub/subAbs family (PrimitiveLayer.md §4.2), in the D9 full segment
-// grammar `op_result_operands`. Limb forms (operand-major, ascending per D23)
-// are the uniform API; bodies reconstruct native u128 halves. Swift's
-// addingReportingOverflow / subtractingReportingOverflow map to Rust's
-// overflowing_add / overflowing_sub; `carry ? 1 : 0` to `carry as u128`.
+// The U256 add/sub/subAbs family (PrimitiveLayer.md Section 4.2), in the D9 full
+// segment grammar op_result_operands. The limb forms (operand-major, ascending per D23)
+// are the uniform-API implementations. Unlike the wrapping U128 vocabulary, the add/sub
+// forms trap where the result must fit: overflow on add, underflow on sub.
+//
+// In Rust: the bodies reconstruct native u128 halves; Swift's addingReportingOverflow /
+// subtractingReportingOverflow map to overflowing_add / overflowing_sub.
 
 use super::diff128_swap::Diff128Swap;
 use super::diff256_swap::Diff256Swap;

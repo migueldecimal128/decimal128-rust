@@ -1,6 +1,8 @@
-// IEEE 754-2019 §5.3.3 logB / scaleB and §5.3.2 quantize, plus the §5.7.3
-// sameQuantum predicate and the quantum-exponent query. Transliterated from
-// Swift D128LogBScaleB.
+// IEEE 754-2019 Section 5.3.3 logB and scaleB, Section 5.7.3 sameQuantum, the
+// quantum-exponent query, and Section 5.3.2 quantize. logB(x) returns the adjusted
+// (scientific) exponent of x as a D128 and signals divisionByZero on a zero; scaleB(x,
+// n) returns x * 10^n. quantize is the one operation here with the _tte / _rnd / _ctx
+// / _rnd_ctxnull ladder.
 
 use super::*;
 use crate::primitive::*;

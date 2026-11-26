@@ -1,6 +1,10 @@
-// IEEE 754 compare: the quiet/signaling tri-state cores, the FNZ magnitude
-// compare (with a binary-exponent bracket pre-check), and the 22 + 22 quiet/ctx
-// comparison predicates (§5.6.1).
+// IEEE 754-2019 Section 5.6.1 comparison: the quiet and signaling tri-state cores over
+// Comparison754, the Int boundary shims (`d128_comparePartial`,
+// `d128_comparePartialSignaling`), the FNZ magnitude compare `cmpMagFnzFnz` (shared
+// with the other operations) with its binary-exponent bracket pre-check, and the
+// Boolean comparison predicates, each in a quiet and a `_ctx` form. NaN operands yield
+// UNORDERED; the quiet cores signal invalid only on sNaN, the signaling cores on any
+// NaN.
 
 use super::*;
 use crate::primitive::*;

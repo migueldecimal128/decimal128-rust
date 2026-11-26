@@ -1,6 +1,12 @@
-// String -> D128 / D48 parser. Recognizes signed finite decimals (with optional
-// fraction, exponent, and `_` digit separators), Infinity, and (s/q)NaN with an
-// optional payload. Returns None on syntactic failure (D128) / aborts (D48).
+// Parse a decimal128 (and the exact 48-digit D48, d48_parse) from text. Accepts an
+// optional sign, a coefficient with an optional '.', an optional 'E'/'e' exponent, '_'
+// digit separators, Inf / Infinity, and NaN / qNaN / sNaN with an optional decimal
+// payload (words case-insensitive). `d128_parse_ctxnull` is the general body: on
+// syntactic failure it returns None and signals invalidOperation on a non-None context.
+// `d128_parseOrNaN` is best effort: a quiet NaN on failure, never None.
+//
+// Holder structs replace multiple return values: each packet fully describes its
+// layer's output, so callers never carry loose locals alongside the status.
 
 use super::*;
 use crate::primitive::*;

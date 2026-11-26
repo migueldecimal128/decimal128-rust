@@ -1,6 +1,5 @@
-// D48 add/subtract (round-half-even, no flags; Swift D48AddSub.swift, C
-// D48AddSub.c). Mirrors d38_addsub: aligns operands by exponent, folding the
-// smaller operand's shifted-out digits into a residue, then routes through
+// D48 add/subtract (round-half-even, no flags): aligns the operands by exponent,
+// folding the smaller operand's shifted-out digits into a residue, then routes through
 // d48_finalize_320. Intermediates are U320.
 
 use super::d48::*;

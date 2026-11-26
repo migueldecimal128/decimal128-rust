@@ -1,8 +1,9 @@
-// D128 subtract. `d128_subtract_rnd_ctxnull` is the general body; `_tte`/`_rnd`/
-// `_ctx` are thin specializations. The aligned same-exponent fast path avoids
-// rounding; the general path negates y and delegates to the add core
-// (addFnzFnz_rnd_ctxnull) or magnitude-subtracts (subMagUnalignedFnzFnz).
-// Split from the former d128_arith_addsub.rs (add -> d128_arith_add.rs).
+// IEEE 754 subtract. Subtraction is add-with-negated-y after its own aligned fast
+// path: `d128_subtract_rnd_ctxnull` is the general body under the `_tte`, `_rnd` and
+// `_ctx` forms. The aligned magnitude-add subcase delegates to add's
+// `addFnzFnz_rnd_ctxnull`; the unaligned magnitude-subtract kernel
+// `subMagUnalignedFnzFnz_rnd_ctxnull` lives here, and add's unlike-sign path reaches it
+// too.
 
 use super::*;
 use crate::primitive::*;

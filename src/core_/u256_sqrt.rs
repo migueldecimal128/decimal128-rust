@@ -1,6 +1,6 @@
-// Exact integer floor square root over U256, for the D128 sqrt (D48 has its own, u320_sqrt.rs).
-// Scales the coefficient into a 75-76 digit integer R whose exact floor root is
-// 38 digits, then rounds from the exact remainder.
+// Exact integer floor square root over U256, for the D128 squareRoot (the D48 sqrt has
+// its own, U320Sqrt). It scales the coefficient into a 75-76 digit integer R whose
+// exact floor root is 38 digits, then rounds from the exact remainder.
 
 use crate::primitive::u256DivRem128;
 use crate::primitive::{

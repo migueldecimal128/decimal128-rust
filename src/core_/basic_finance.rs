@@ -1,10 +1,10 @@
-// Financial functions built on the decimal128 Core ops (Finance.md). Ported from
-// Swift BasicFinance. They live in Core — not the wrapper — so every platform
-// shares one byte-identical implementation; they are compositions of the IEEE
-// primitives, not IEEE operations, so each exposes a single ties-to-even (`_tte`)
-// form (Finance.md §3). `compound(x, n) = (1+x)^n`; `rootn` is the integer root.
+// Financial functions built on the decimal128 Core ops. They live in Core (not the
+// wrapper) so every platform shares one byte-identical implementation. These are
+// compositions of the IEEE primitives, not IEEE operations themselves, so they expose
+// no rounding/flag ladder -- a single ties-to-even (_tte) form each. compound(x, n) is
+// (1+x)^n (d128_compound); rootn is the integer root.
 //
-// std-gated: the schedule / cash-flow APIs use `Vec` (Finance.md §5.3).
+// In Rust: std-gated; the schedule and cash-flow APIs use Vec.
 
 use super::*;
 use crate::verify::demand;

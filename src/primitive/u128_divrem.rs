@@ -1,4 +1,4 @@
-// The 128-bit divRem family (PrimitiveLayer.md §4.2).
+// The 128-bit divRem family (PrimitiveLayer.md Section 4.2, D15).
 
 use super::quot128_rem64::Quot128Rem64;
 use super::quot128_rem128::Quot128Rem128;

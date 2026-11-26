@@ -1,19 +1,20 @@
-//! Internal assertion contracts — CrossPlatformArchitecture.md §9.
+//! The three internal assertion contracts (CrossPlatformArchitecture.md Section 9),
+//! identical in behavior across every port and spelled in each language's idiom:
+//!   - verify -- compile-gated state assertion (Section 9.1): checked only in a verify
+//!     build, compiled to nothing otherwise.
+//!   - demand -- production runtime guard (Section 9.2): always evaluated; routes
+//!     through impossible on failure.
+//!   - impossible -- unconditional abort for unreachable code (Section 9.3); it does
+//!     not return.
+//! The empty string "" is the legal way to omit a message (the regime prohibits
+//! defaulting it).
 //!
-//! Three contracts, identical in behavior across every port, spelled in each
-//! language's idiom:
-//!
-//! - [`verify!`] — compile-gated state assertion (§9.1). Emitted only under
-//!   the `verify` cargo feature, like Swift's `#if VERIFY_ENABLED`. When the
-//!   feature is off the condition is not even compiled, so it costs nothing —
-//!   the Rust macro form is the sanctioned analogue of C's `verify` macro and
-//!   the HLLs' closure form (§9.1 names this a deliberate per-port divergence).
-//! - [`demand`] — production runtime guard (§9.2): always evaluated, routes to
-//!   `impossible` on failure.
-//! - [`impossible`] — unconditional abort returning `!`, the Rust spelling of
-//!   Swift's `Never` (§9.3).
-//!
-//! Messages are `&str` literals so the contracts stay `no_std`/alloc-free.
+//! In Rust: verify! is emitted only under the verify cargo feature, like Swift's
+//! #if VERIFY_ENABLED; when the feature is off the condition is not even compiled. The
+//! macro form is the sanctioned analogue of C's verify macro and the HLLs' closure form
+//! (Section 9.1 names this a deliberate per-port divergence). impossible returns !, the
+//! Rust spelling of Swift's Never. Messages are &str literals, so the contracts stay
+//! no_std / alloc-free.
 
 /// Production runtime guard (CrossPlatformArchitecture.md Section 9.2): always
 /// evaluated; aborts through impossible when cond is false. Message first,

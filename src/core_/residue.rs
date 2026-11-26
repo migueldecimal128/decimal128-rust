@@ -1,7 +1,15 @@
-// Core-side Residue helpers (D17): merge two residues, the subtraction inverse
-// map, and the remainder/decade classifiers over 256-bit magnitudes. The 2-bit
-// Residue type and the basic classifiers live in the primitive layer; direction
-// semantics (what a residue means under a rounding mode) live in round.rs.
+// A residue classifies the remainder discarded by a truncating operation, relative to
+// half an ulp of the kept result (D17):
+//   RESIDUE_EXACT   (0) -- remainder == 0
+//   RESIDUE_LT_HALF (1) -- 0 < 2*remainder < divisor
+//   RESIDUE_HALF    (2) -- 2*remainder == divisor
+//   RESIDUE_GT_HALF (3) -- 2*remainder > divisor
+// Encoding: bit 1 is the round bit (>= half), bit 0 is the sticky bit -- residue =
+// (round << 1) | sticky. A residue is a plain 2-bit Int defined at the primitive layer
+// (no wrapper type). The primitive layer holds the constants and the classifiers over
+// 64- and 128-bit remainders; the Core helpers merge residues, map them through
+// subtraction, and classify 256-bit remainders and decades. Direction semantics -- what
+// a residue means under a rounding mode -- live in Round.
 
 use crate::primitive::{
     RESIDUE_EXACT, RESIDUE_GT_HALF, RESIDUE_LT_HALF, Residue, U256, cmp_int_128x128,

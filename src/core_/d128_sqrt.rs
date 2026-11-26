@@ -1,7 +1,8 @@
-// IEEE 754-2019 §5.4.1 squareRoot. The dispatch handles the special classes;
-// the finite magnitude is an exact integer floor root (u256_sqrt.rs),
-// finalized at 34 digits, then reduced toward the GDAS ideal exponent for exact
-// (perfect-square) results.
+// IEEE 754-2019 Section 5.4.1 squareRoot. The dispatch handles the special classes;
+// the finite non-zero magnitude is computed by sqrtMagnitudeFnz_ctxnull as an exact
+// integer square root in the unsigned-integer domain, which yields a correctly-rounded
+// result for every input. An exact (perfect-square) result is then reduced toward the
+// GDAS ideal exponent floor(Q/2).
 
 use super::context::{Context, ctxNanOperand1_ctxnull, ctxSignalInvalidOperation_ctxnull};
 use super::d128::{

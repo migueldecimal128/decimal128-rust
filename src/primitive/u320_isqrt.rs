@@ -1,15 +1,14 @@
-// Floor square root of a U320 for the D48 sqrt (D48RustWorkOrder.md R-8; Swift
-// U320Isqrt.swift, C U320Isqrt.c). The core is no_std, where f64::sqrt does not
-// exist, so the Swift/C Double seed is replaced by core's exact u128::isqrt:
-//   * radicands of at most 128 bits: u128::isqrt directly (exact; no Newton,
-//     no seed, and no 2^64 - 1 edge);
-//   * larger radicands: s0 = isqrt(t) of the top <= 126 bits t = r >> shift
-//     (shift even), and the start (s0 + 1) * 2^(shift/2) is above the root, since
-//     sqrt(r) < sqrt(t + 1) * 2^(shift/2) <= (s0 + 1) * 2^(shift/2). Then Newton
-//     from above, s <- (s + r/s) / 2 with the 320/160 MG divide, until s stops
-//     decreasing.
-// The floor root is unique, so the result equals Swift's and C's whatever the
-// start.
+// Floor square root of a U320 for the D48 sqrt: Newton from above, s <- (s + r/s) / 2
+// with the 320/160 MG divide, until s stops decreasing (about three divides for D48's
+// 95-96-digit radicands). The floor root is unique, so the result is the same in every
+// port whatever the start.
+//
+// In Rust: the core is no_std, where f64::sqrt does not exist, so the start comes from
+// core's exact u128::isqrt. Radicands of at most 128 bits use u128::isqrt directly
+// (exact; no Newton, no seed, and no 2^64 - 1 edge). Larger radicands start from
+// s0 = isqrt(t) of the top <= 126 bits t = r >> shift (shift even); the start
+// (s0 + 1) * 2^(shift/2) is above the root, since
+// sqrt(r) < sqrt(t + 1) * 2^(shift/2) <= (s0 + 1) * 2^(shift/2) (R-8).
 
 use super::u320::{U192, U320, add_320_320x320, bitLen_int_320, shl_320_320, shr_320_320};
 use super::u320_div_mg::divRem_320_160_mg;

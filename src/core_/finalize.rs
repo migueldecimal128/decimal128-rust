@@ -1,7 +1,10 @@
-// The finalize pipeline: take a (sign, qExp, coefficient, residue) and produce a
-// canonical decimal128, applying precision truncation, rounding, underflow
-// (subnormal) handling, overflow, and clamping. `_ctx` variants accumulate IEEE
-// flags through an optional Context; `_quiet` variants signal nothing.
+// The rounding/packing heart: take a sign, exponent, coefficient and a residue
+// describing already-discarded digits, then round (per the rounding direction), handle
+// the overflow / underflow / subnormal regions, signal the IEEE 754 flags on a
+// (possibly None) context, and pack a canonical D128. finalize_128_ctxnull and
+// finalize_256_ctxnull are the general entries; finalizeAddSubFnz_128_ctxnull and
+// finalizeSwampedFnz_128_ctxnull are the FE fast-path entries with narrowed, provable
+// contracts.
 
 use super::*;
 use crate::primitive::*;

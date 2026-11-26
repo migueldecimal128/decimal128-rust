@@ -1,12 +1,15 @@
-// Möller & Granlund reciprocal-divide wrappers (core), replacing Knuth Algorithm
-// D for x > 2^128, y > 2^64. Two wrappers, deliberately distinct: the divide hot
-// path needs only a <=128-bit quotient (D128 contract) -> the branch-light 2-step
-// div_256_128_q128r128_mg; sqrt consumes the full U256 quotient -> the
-// div_256_128_q256r128_mg schoolbook loop. Do NOT collapse one into the other.
+// Moller & Granlund reciprocal-divide wrappers (core), replacing Knuth Algorithm D for
+// the x > 2^128, y > 2^64 case: instead of one hardware divide per quotient limb, build
+// a reciprocal once and issue DIV3BY2 steps (Alg. 5, in the Primitive layer). Two
+// wrappers, deliberately distinct:
+//   - the divide hot path needs only a <= 128-bit quotient (D128 contract) -> the
+//     branch-light 2-step div_256_128_q128r128_mg;
+//   - sqrt consumes the full U256 quotient -> the div_256_128_q256r128_mg schoolbook
+//     loop.
+// Do NOT collapse the hot path into the loop.
 //
-// The 128-bit intermediates are synthesized from (rem_hi, rem_lo) dword pairs, so
-// no core file uses native u128 — the dword-pair form the Java/Kotlin/Go ports
-// already use. Matches U256DivMG.java. (native 128-bit stays in the primitive layer.)
+// In Rust: the 128-bit intermediates are synthesized from (rem_hi, rem_lo) dword pairs,
+// so no core file uses native u128.
 
 use crate::primitive::{
     Quot128Rem128, Quot256Rem128, U128, U256, cmp_int_128x128, divRem_q64r128_192x128x64_v_mg,

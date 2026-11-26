@@ -1,10 +1,3 @@
-// Configuration + flag-accumulation context for decimal128 arithmetic. Carries
-// a rounding direction and a flag sink. The Swift reference makes Context a
-// shared reference type; Rust models the shared mutable sink with `Cell<Flags>`
-// (no_std-clean) and threads the context by `&Context` / `Option<&Context>` —
-// `&Context` is Copy, so this reproduces the reference-passing without `&mut`
-// reborrow friction (D-R11). Derived-context flag sharing is a wrapper concern.
-
 use core::cell::Cell;
 
 use super::d128::{
@@ -16,6 +9,25 @@ use super::flags::Flags;
 use super::invalid_cause::InvalidCause;
 use super::round::Round;
 
+/// Configuration and flag-accumulation context for decimal128 arithmetic. A Context
+/// carries a rounding direction that governs how inexact results are rounded, and a
+/// shared Flags sink that accumulates the IEEE 754 exception flags raised by operations
+/// performed through it. Operations without a context round ties-to-even and track no
+/// flags.
+///
+/// Reference semantics: passing a context hands over a shared reference; a change to
+/// its rounding or its flags sink is visible to every holder. withRounding returns a new
+/// context that shares the same Flags sink, so a sequence of operations under different
+/// rounding modes accumulates every raised flag into one sink; withRoundingAndNewFlags
+/// starts a fresh sink.
+///
+/// Concurrency: a context and its Flags are for use within a single task. To use
+/// contexts from several tasks, construct one per task and aggregate the flags at the
+/// end.
+///
+/// In Rust: the shared mutable sink is a Cell (no_std-clean), and the context is threaded
+/// as `&Context` / `Option<&Context>`; `&Context` is Copy, so this reproduces the
+/// reference passing without &mut reborrow friction (D-R11).
 pub(crate) struct Context {
     pub(crate) round: Round,
     flags: Cell<Flags>,

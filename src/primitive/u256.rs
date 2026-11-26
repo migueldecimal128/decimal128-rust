@@ -1,10 +1,10 @@
-// The U256 magnitude type (PrimitiveLayer.md §4.2): four i64 limbs, ascending
-// (D23) — the uniform cross-platform surface. No language has a native 256-bit
-// type, so U256 is always a four-dword struct; the `lo`/`hi` u128 halves are
-// primitive-interior reconstructions (§3.4).
+// U256 -- a pure 256-bit arithmetic magnitude (PrimitiveLayer.md Section 4.2): four
+// signed i64 dwords, dw0 least significant (D23/D28). The field list (names, types,
+// order) is the uniform cross-platform surface.
 //
-// Not ported: `toU256` and the `divRem(u64)` method (description divides through
-// divRem256by64_typed).
+// In Rust: no language has a native 256-bit type, so U256 is a four-dword struct; the
+// lo/hi u128 halves are primitive-interior reconstructions (PrimitiveLayer.md Section
+// 3.4). Not ported: toU256 and the divRem(u64) method.
 
 use core::cmp::Ordering;
 

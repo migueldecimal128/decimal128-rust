@@ -1,12 +1,11 @@
-// The 128- and 256-bit exact-remainder Barrett pow10 unit (D20).
+// The 128- and 256-bit exact-remainder Barrett pow10 unit (D20). Divides a U128 or U256
+// by 10^k (k in 1..BARRETT_POW10_MAX), returning the full quotient and the exact 64-bit
+// remainder. 10^k = 2^k * 5^k: the 2^k part is a shift, the 5^k part is Barrett
+// reduction over the tabulated reciprocals. The residue-classifying entries (D42) wrap
+// these for the Core divPow10 dispatch.
 //
-// Divides a U128 or U256 by 10^k (k in 1..=BARRETT_POW10_MAX) returning the full
-// quotient and the exact 64-bit remainder. 10^k = 2^k · 5^k: the 2^k part is a
-// shift, the 5^k part is Barrett reduction over the tabulated reciprocals. The
-// residue-classifying entries (D42) wrap these for the Core divPow10 dispatch.
-//
-// Kernels work in u64 (matching Swift's unsigned interiors); the barrettStep
-// dividend chunks are passed through as bit patterns (`as i64`).
+// In Rust: the kernels work in u64 (matching Swift's unsigned interiors); the
+// barrettStep dividend chunks are passed through as bit patterns (as i64).
 
 use super::barrett_step::divRem_q64r64_64x64x64_mu_barrettStep as bstep;
 use super::calc_bit_len_digit_len::bitLen_int_256;

@@ -1,11 +1,6 @@
-// Magnitude comparison over D48: -1 / 0 / +1 (Swift D48Compare.swift, C
-// D48Compare.c).
-//
-// One deliberate difference from d38_cmpMag (D48ZigPrototypeWorkOrder.md Phase
-// 1): D38 aligns by multiplying the larger-exponent coefficient up, which needs
-// the exponent gap to fit the wide type. D48 first compares scientific
-// exponents (exact for nonzero values), so any gap is safe; alignment then
-// needs at most 47 extra digits.
+// Magnitude comparison over D48: -1 / 0 / +1. The scientific exponents are compared
+// first (exact for nonzero values), so any exponent gap is safe; alignment then needs
+// at most 47 extra digits.
 
 use super::d48::{D48, d48_isZero, d48_qExp, d48_sciExp, d48_u320};
 use crate::primitive::{cmp_int_320x320, mulPow10_320};
