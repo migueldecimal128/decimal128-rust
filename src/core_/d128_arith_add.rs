@@ -1,7 +1,7 @@
 // IEEE 754 add. `d128_add_rnd_ctxnull` is the general body; the `_tte` (bare), `_rnd`,
 // and `_ctx` forms are thin specializations of it (rounding/ctx folded in). Its fast
 // entry returns directly, with no rounding and no flags, for the same sign, the same
-// exponent and a coefficient sum that fits in 112 bits; every other case tail-calls
+// exponent and coefficients that each fit in 64 bits; every other case tail-calls
 // the out-of-line `d128_add_slow_rnd_ctxnull`. Subtract reaches the shared
 // `addFnzFnz_rnd_ctxnull` for its aligned magnitude-add subcase.
 
@@ -21,9 +21,9 @@ pub(crate) fn d128_add_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
     d128_add_rnd_ctxnull(x, y, ctx.round, Some(ctx))
 }
 
-// Fast entry: same sign and exponent, and a coefficient sum that fits in 112
-// bits, returns directly (no rounding, no flags). Every other case tail-calls
-// the out-of-line d128_add_slow_rnd_ctxnull.
+// Fast entry: same sign and exponent, and both coefficients below 2^64,
+// returns directly (no rounding, no flags). Every other case tail-calls the
+// out-of-line d128_add_slow_rnd_ctxnull.
 #[inline(always)]
 pub(crate) fn d128_add_rnd_ctxnull(
     x: D128,
@@ -33,16 +33,13 @@ pub(crate) fn d128_add_rnd_ctxnull(
 ) -> D128 {
     // The slow entry is #[inline(never)]; this body stays tiny and inlines (via
     // _tte/_rnd/_ctx) into the operator.
-    let x_hi49 = d128_hi49(x);
-    let y_hi49 = d128_hi49(y);
-    let hi49_sum = x_hi49.wrapping_add(y_hi49);
-    if ushr_64_64(hi49_sum, 48) == 0 && d128_qExpAndSignBit(x) == d128_qExpAndSignBit(y) {
-        // Same sign and exponent; sum fits in 112 bits (+ carry). No rounding.
-        // Add y's coefficient (its top 15 bits are zero) straight onto x's full
-        // UBD word: qExpAndSign(x) rides along untouched, so there is no
-        // re-extract/rebuild. The guard above (hi49_sum < 2^48) guarantees the
-        // coefficient carry cannot reach the qExp/sign field.
-        let sum = add_128_128x128(x.ubdLo64, x.ubdHi64, y.ubdLo64, y_hi49);
+    // One test: (xHi ^ yHi) | xHi << 15 == 0 holds exactly when the high words
+    // are equal (same qExp and sign) and hold no coefficient bits, which also
+    // excludes the non-finite values (their coefficient bits are set).
+    if ((x.ubdHi64 ^ y.ubdHi64) | (x.ubdHi64 << 15)) == 0 {
+        // The sum is below 2^65, so canonical; its carry goes into x's high
+        // word, whose qExp and sign carry through unchanged.
+        let sum = add_128_128x128(x.ubdLo64, x.ubdHi64, y.ubdLo64, 0);
         return D128::new(sum.dw0(), sum.dw1());
     }
     d128_add_slow_rnd_ctxnull(x, y, rounding, ctxnull)
@@ -57,18 +54,25 @@ pub(crate) fn d128_add_slow_rnd_ctxnull(
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> D128 {
-    // Aligned unlike-sign magnitude subtraction, hoisted ahead of the cold
+    // Aligned operands whose coefficients sum below 2^112, ahead of the cold
     // ladder. hi49_sum fitting in 48 bits proves BOTH operands finite (nonfinite
-    // coefficients are >= 10^34, whose bit 48 is set), and the sole caller is
-    // the inline fast path, which consumed every aligned like-sign pair with
-    // this property — so the signs differ here. Both coefficients are canonical
-    // and unscaled, so the difference is < 10^34 and packs raw; swapped means
-    // |x| < |y|, and the result takes the larger magnitude's sign. Mirror of
-    // the subtract fast path's subAbs arm.
+    // coefficients are >= 10^34, whose bit 48 is set). The same sign adds the
+    // two-word coefficients; otherwise the signs differ and the magnitudes
+    // subtract. Both coefficients are canonical and unscaled, so the
+    // difference is < 10^34 and packs raw; swapped means |x| < |y|, and the
+    // result takes the larger magnitude's sign. Mirror of the subtract slow
+    // entry's first test.
     let x_hi49 = d128_hi49(x);
     let y_hi49 = d128_hi49(y);
     let hi49_sum = x_hi49.wrapping_add(y_hi49);
     if ushr_64_64(hi49_sum, 48) == 0 && d128_qExp(x) == d128_qExp(y) {
+        if d128_qExpAndSignBit(x) == d128_qExpAndSignBit(y) {
+            // Same sign, coefficients of up to 112 bits: the two-word sum.
+            // hi49_sum < 2^48, so the sum never carries into the qExp field and
+            // x's qExp and sign carry through in its high word.
+            let sum = add_128_128x128(x.ubdLo64, x.ubdHi64, y.ubdLo64, y_hi49);
+            return D128::new(sum.dw0(), sum.dw1());
+        }
         verify!("", d128_signFlag(x) != d128_signFlag(y));
         let ds = subAbs_d128swap_128x128(x.ubdLo64, x_hi49, y.ubdLo64, y_hi49);
         if isZero_bool_128(ds.diff128().dw0(), ds.diff128().dw1()) {

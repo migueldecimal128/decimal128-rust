@@ -21,10 +21,10 @@ pub(crate) fn d128_subtract_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
     d128_subtract_rnd_ctxnull(x, y, ctx.round, Some(ctx))
 }
 
-// Fast entry: same exponent and a coefficient sum that fits in 112 bits.
-// Opposite signs add the magnitudes; same signs subtract them, returning
-// directly unless the difference is zero. A zero difference, and every other
-// case, tail-calls the out-of-line d128_subtract_slow_rnd_ctxnull.
+// Fast entry: same sign and exponent, and both coefficients below 2^64 (an
+// effective subtraction), returns directly unless the difference is zero. A
+// zero difference, and every other case, tail-calls the out-of-line
+// d128_subtract_slow_rnd_ctxnull.
 #[inline(always)]
 pub(crate) fn d128_subtract_rnd_ctxnull(
     x: D128,
@@ -33,26 +33,20 @@ pub(crate) fn d128_subtract_rnd_ctxnull(
     ctxnull: Option<&Context>,
 ) -> D128 {
     // The slow entry is #[inline(never)]; this body stays tiny and inlines (via
-    // _tte/_rnd/_ctx) into the operator.
-    let x_hi49 = d128_hi49(x);
-    let y_hi49 = d128_hi49(y);
-    let hi49_sum = x_hi49.wrapping_add(y_hi49);
-    if ushr_64_64(hi49_sum, 48) == 0 && d128_qExp(x) == d128_qExp(y) {
-        if d128_qExpAndSignBit(x) != d128_qExpAndSignBit(y) {
-            // Opposite signs at equal qExp: this is a magnitude ADD. Only the
-            // sign field differs, and x's full UBD word already carries the
-            // correct result qExp+sign. Add y's coefficient (top 15 bits zero)
-            // straight onto x's full word and return via the raw two-word ctor,
-            // exactly as the add fast path does after its "Step 4" (no
-            // re-extract/rebuild). The guard above (hi49_sum < 2^48) guarantees
-            // the coefficient carry cannot reach the qExp/sign field.
-            let sum = add_128_128x128(x.ubdLo64, x.ubdHi64, y.ubdLo64, y_hi49);
-            return D128::new(sum.dw0(), sum.dw1());
-        }
-        let ds = subAbs_d128swap_128x128(x.ubdLo64, x_hi49, y.ubdLo64, y_hi49);
-        if !isZero_bool_128(ds.diff128().dw0(), ds.diff128().dw1()) {
-            let result_qexp_and_sign = d128_qExpAndSignBit(x) ^ (ds.swap as i64);
-            return D128::from_qexpsign_coeff(result_qexp_and_sign, ds.diff128());
+    // _tte/_rnd/_ctx) into the operator. Add's one-test guard: same qExp, same
+    // sign, no coefficient bits in either high word.
+    if ((x.ubdHi64 ^ y.ubdHi64) | (x.ubdHi64 << 15)) == 0 {
+        // The two-word difference's high dword is all ones exactly when the
+        // low words borrow (|y| > |x|): it is the mask that negates the
+        // difference and flips the sign. A zero difference goes to the slow
+        // entry, since its sign depends on the rounding direction.
+        let diff = sub_128_128x128(x.ubdLo64, 0, y.ubdLo64, 0);
+        if diff.dw0() != 0 {
+            let borrow_mask = diff.dw1();
+            return D128::new(
+                (diff.dw0() ^ borrow_mask).wrapping_sub(borrow_mask),
+                x.ubdHi64 ^ (borrow_mask & (1i64 << 49)),
+            );
         }
     }
     d128_subtract_slow_rnd_ctxnull(x, y, rounding, ctxnull)
@@ -68,6 +62,26 @@ pub(crate) fn d128_subtract_slow_rnd_ctxnull(
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> D128 {
+    // Aligned operands whose coefficients sum below 2^112, ahead of the cold
+    // ladder. hi49_sum < 2^48 proves both operands finite (non-finite
+    // coefficients are >= 10^34, whose bit 48 is set). Opposite signs add the
+    // magnitudes; same signs subtract them unless the difference is zero.
+    let x_hi49 = d128_hi49(x);
+    let y_hi49 = d128_hi49(y);
+    let hi49_sum = x_hi49.wrapping_add(y_hi49);
+    if ushr_64_64(hi49_sum, 48) == 0 && d128_qExp(x) == d128_qExp(y) {
+        if d128_qExpAndSignBit(x) != d128_qExpAndSignBit(y) {
+            // Opposite signs: magnitude addition; x's qExp and sign carry through.
+            let sum = add_128_128x128(x.ubdLo64, x.ubdHi64, y.ubdLo64, y_hi49);
+            return D128::new(sum.dw0(), sum.dw1());
+        }
+        let ds = subAbs_d128swap_128x128(x.ubdLo64, x_hi49, y.ubdLo64, y_hi49);
+        if !isZero_bool_128(ds.diff128().dw0(), ds.diff128().dw1()) {
+            let result_qexp_and_sign = d128_qExpAndSignBit(x) ^ (ds.swap as i64);
+            return D128::from_qexpsign_coeff(result_qexp_and_sign, ds.diff128());
+        }
+    }
+    // The NaN, non-finite, zero and general cases.
     if d128_isNAN(x) || d128_isNAN(y) {
         return ctxNanOperand2_ctxnull(ctxnull, x, y);
     }
