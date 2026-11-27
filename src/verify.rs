@@ -6,6 +6,7 @@
 //!     through impossible on failure.
 //!   - impossible -- unconditional abort for unreachable code (Section 9.3); it does
 //!     not return.
+//!
 //! The empty string "" is the legal way to omit a message (the regime prohibits
 //! defaulting it).
 //!
