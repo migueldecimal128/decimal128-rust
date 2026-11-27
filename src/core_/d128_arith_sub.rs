@@ -8,9 +8,24 @@
 use super::*;
 use crate::primitive::*;
 
+/// The ties-to-even subtract without a context: d128_add_tte with y's sign flipped
+/// (x - y = x + (-y)). One exponent, opposite signs, coefficients of one word: the sum
+/// of the magnitudes and its carry into x's high word, inline in the caller.
+/// Everything else goes to d128_subtract_slow_tte (GoUbdKernelGapWorkOrder.md L4, L5).
 #[inline(always)]
 pub(crate) fn d128_subtract_tte(x: D128, y: D128) -> D128 {
-    d128_subtract_rnd_ctxnull(x, y, Round::ROUND_TIES_TO_EVEN, None)
+    if ((x.ubdHi64 ^ y.ubdHi64 ^ (1i64 << 49)) | (x.ubdHi64 << 15)) == 0 {
+        let (lo, c) = add64(x.ubdLo64 as u64, y.ubdLo64 as u64, 0);
+        return D128::new(lo as i64, x.ubdHi64 + c as i64);
+    }
+    d128_subtract_slow_tte(x, y)
+}
+
+/// The ties-to-even subtract past its first path, in one frame: add's shared body
+/// addSub_slow_tte with y's sign flipped.
+#[inline(never)]
+pub(crate) fn d128_subtract_slow_tte(x: D128, y: D128) -> D128 {
+    addSub_slow_tte(x, y, true)
 }
 #[inline(always)]
 pub(crate) fn d128_subtract_rnd(x: D128, y: D128, rnd: Round) -> D128 {

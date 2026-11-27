@@ -8,9 +8,313 @@
 use super::*;
 use crate::primitive::*;
 
+/// The ties-to-even add without a context. One exponent and one sign, coefficients of
+/// one word: the sum and its carry into x's high word, inline in the caller as Rust's
+/// other fast entries are. Everything else goes to d128_add_slow_tte. Go writes both
+/// into one frame (GoUbdKernelGapWorkOrder.md L4, L5).
 #[inline(always)]
 pub(crate) fn d128_add_tte(x: D128, y: D128) -> D128 {
-    d128_add_rnd_ctxnull(x, y, Round::ROUND_TIES_TO_EVEN, None)
+    if ((x.ubdHi64 ^ y.ubdHi64) | (x.ubdHi64 << 15)) == 0 {
+        let (lo, c) = add64(x.ubdLo64 as u64, y.ubdLo64 as u64, 0);
+        return D128::new(lo as i64, x.ubdHi64 + c as i64);
+    }
+    d128_add_slow_tte(x, y)
+}
+
+/// The ties-to-even add past its first path, in one frame: the shared body
+/// addSub_slow_tte.
+#[inline(never)]
+pub(crate) fn d128_add_slow_tte(x: D128, y: D128) -> D128 {
+    addSub_slow_tte(x, y, false)
+}
+
+const ADDSUB_TTE_SIGN: i64 = 1 << 49;
+const ADDSUB_TTE_HI49: u64 = (1 << 49) - 1;
+const ADDSUB_TTE_EXP_MASK: i64 = !((1i64 << 50) - 1); // the qExp field of a high word
+
+/// The ties-to-even add and subtract without a context past their inline first path
+/// (GoUbdKernelGapWorkOrder.md L4, L5): one body, inlined into d128_add_slow_tte and
+/// d128_subtract_slow_tte. Go writes the body twice (its inliner stops at cost 80);
+/// Rust shares it. is_sub flips y's sign (x - y = x + (-y)) and picks the subtract slow
+/// entry; both callers pass a constant.
+///
+/// The word paths take two finite operands with one-word coefficients (their high
+/// words hold no coefficient bits, which also excludes the specials): one exponent (a
+/// sum, or a difference chosen by a select), or exponents at most 19 apart. There the
+/// operand with the larger exponent is scaled by 10^gap, one 64x64 multiply, and the
+/// other added or subtracted: no magnitude comparison and no digit count. The result
+/// is at the smaller exponent, the preferred one, so it is exact; one that needs 35
+/// digits or more (it would round) goes on. An exact cancellation is +0, as rounding
+/// ties to even gives. Then coefficients of up to two words at one exponent: the
+/// two-word sum, or the two-word difference chosen by selects, which cannot reach
+/// 10^34. Then those whose exponents are close enough that the scaled operand still has
+/// at most 34 digits: the same arithmetic in two words, also exact. Then the rounding
+/// case (L5). Everything else goes to the
+/// general slow entry, which gets y itself: a NaN y never reaches the paths here (its
+/// high word holds coefficient bits), so subtract's flip never changes which NaN is
+/// returned.
+#[inline(always)]
+pub(crate) fn addSub_slow_tte(x: D128, y: D128, is_sub: bool) -> D128 {
+    let xh = x.ubdHi64;
+    let yh = if is_sub {
+        y.ubdHi64 ^ ADDSUB_TTE_SIGN
+    } else {
+        y.ubdHi64
+    };
+    // One exponent and one sign with one-word coefficients (the sum and its carry) is
+    // taken by the inline entry (d128_add_tte, d128_subtract_tte) before this.
+    if (((xh | yh) as u64) << 15) == 0 {
+        // Both coefficients one word (which excludes the specials).
+        if ((xh ^ yh) as u64) >> 50 == 0 {
+            // One exponent, opposite signs: the difference that did not borrow, chosen
+            // by a select (either way about half the time). An exact zero is +0.
+            let (mut d, bw) = sub64(x.ubdLo64 as u64, y.ubdLo64 as u64, 0);
+            if bw != 0 {
+                d = (y.ubdLo64 as u64).wrapping_sub(x.ubdLo64 as u64);
+            }
+            let mut sign = (xh ^ ((bw as i64) << 49)) & ADDSUB_TTE_SIGN;
+            if d == 0 {
+                sign = 0;
+            }
+            return D128::new(d as i64, (xh & !ADDSUB_TTE_SIGN) | sign);
+        }
+        // a has the larger exponent (the high words order by it), b the other, whose
+        // exponent is the result's. Which one it is goes with the kind of data, so it
+        // is a branch.
+        let (al, ah, bl, bh) = if xh < yh {
+            (y.ubdLo64 as u64, yh, x.ubdLo64 as u64, xh)
+        } else {
+            (x.ubdLo64 as u64, xh, y.ubdLo64 as u64, yh)
+        };
+        let gap = ((ah >> 50) - (bh >> 50)) as u64;
+        if gap <= 19 {
+            let (mut hi, mut lo) = mul64(al, pow10_128_dw0(gap as i64) as u64);
+            let mut sign = ah & ADDSUB_TTE_SIGN;
+            if (ah ^ bh) & ADDSUB_TTE_SIGN == 0 {
+                let (l, c) = add64(lo, bl, 0);
+                lo = l;
+                hi = hi.wrapping_add(c);
+            } else {
+                // a * 10^gap - b is negative only when a * 10^gap is below 2^64: then
+                // b's magnitude, the larger, less it, by a select.
+                let (d, b) = sub64(lo, bl, 0);
+                let (h, bw) = sub64(hi, 0, b);
+                hi = h;
+                lo = d;
+                if bw != 0 {
+                    lo = d.wrapping_neg();
+                    hi = 0;
+                    sign ^= ADDSUB_TTE_SIGN;
+                }
+                if hi | lo == 0 {
+                    sign = 0; // an exact cancellation: +0
+                }
+            }
+            // Below 10^34: the borrow of the subtraction.
+            let (_, bw) = sub64(lo, pow10_128_dw0(34) as u64, 0);
+            let (_, bw) = sub64(hi, pow10_128_dw1(34) as u64, bw);
+            if bw != 0 {
+                return D128::new(lo as i64, (bh & ADDSUB_TTE_EXP_MASK) | sign | hi as i64);
+            }
+        }
+    }
+    'slow: {
+        if !bothFinite(x, y) {
+            break 'slow;
+        }
+        // Coefficients of up to two words, exponents close enough that the one with
+        // the larger exponent, scaled to the other's, still has at most 34 digits: the
+        // sum or difference is exact at the smaller exponent, the preferred one, unless
+        // it reaches 10^34.
+        if ((xh ^ yh) as u64) >> 49 == 0 {
+            // One exponent and one sign: the two-word sum, exact below 10^34.
+            let (lo, c) = add64(x.ubdLo64 as u64, y.ubdLo64 as u64, 0);
+            let hi = ((xh as u64) & ADDSUB_TTE_HI49) + ((yh as u64) & ADDSUB_TTE_HI49) + c;
+            let (_, bw) = sub64(lo, pow10_128_dw0(34) as u64, 0);
+            let (_, bw) = sub64(hi, pow10_128_dw1(34) as u64, bw);
+            if bw != 0 {
+                return D128::new(lo as i64, (xh & !(ADDSUB_TTE_HI49 as i64)) | hi as i64);
+            }
+        } else if ((xh ^ yh) as u64) >> 50 == 0 {
+            // One exponent, opposite signs: the two-word difference that did not borrow,
+            // chosen by selects. Its magnitude is at most the larger operand's, below
+            // 10^34, so it is exact: no digit count and no 10^34 check. An exact zero is
+            // +0.
+            let (lo, b) = sub64(x.ubdLo64 as u64, y.ubdLo64 as u64, 0);
+            let (hi, bw) = sub64(
+                (xh as u64) & ADDSUB_TTE_HI49,
+                (yh as u64) & ADDSUB_TTE_HI49,
+                b,
+            );
+            let m = 0u64.wrapping_sub(bw); // all ones when y's magnitude was the larger
+            let (nlo, nb) = sub64(0, lo, 0);
+            let (nhi, _) = sub64(0, hi, nb);
+            let lo = (lo & !m) | (nlo & m);
+            let hi = (hi & !m) | (nhi & m);
+            let mut sign = (xh ^ ((bw as i64) << 49)) & ADDSUB_TTE_SIGN;
+            if (hi | lo) == 0 {
+                sign = 0; // an exact cancellation: +0
+            }
+            return D128::new(lo as i64, (xh & ADDSUB_TTE_EXP_MASK) | sign | hi as i64);
+        }
+        let (al, ah, bl, bh) = if xh < yh {
+            (y.ubdLo64 as u64, yh, x.ubdLo64 as u64, xh)
+        } else {
+            (x.ubdLo64 as u64, xh, y.ubdLo64 as u64, yh)
+        };
+        let (a1, b1) = ((ah as u64) & ADDSUB_TTE_HI49, (bh as u64) & ADDSUB_TTE_HI49);
+        let gap = (ah >> 50) - (bh >> 50);
+        let mut da = 0; // a's digits; a gap of 0 always fits, so it is not counted then
+        if gap != 0 {
+            da = digitLen_u128(al, a1);
+        }
+        if gap <= 34 - da {
+            let (t0, t1) = (pow10_128_dw0(gap) as u64, pow10_128_dw1(gap) as u64);
+            let (hi, lo) = mul64(al, t0);
+            let mut hi = hi
+                .wrapping_add(al.wrapping_mul(t1))
+                .wrapping_add(a1.wrapping_mul(t0));
+            let mut lo = lo;
+            let mut sign = ah & ADDSUB_TTE_SIGN;
+            if (ah ^ bh) & ADDSUB_TTE_SIGN == 0 {
+                let (l, c) = add64(lo, bl, 0);
+                let (h, _) = add64(hi, b1, c);
+                lo = l;
+                hi = h;
+            } else {
+                let (l, b) = sub64(lo, bl, 0);
+                let (h, b) = sub64(hi, b1, b);
+                // A borrow means b's magnitude was the larger: the negation and b's
+                // sign, by selects (the borrow goes either way on aligned data).
+                let (nl, nb) = sub64(0, l, 0);
+                let (nh, _) = sub64(0, h, nb);
+                lo = if b != 0 { nl } else { l };
+                hi = if b != 0 { nh } else { h };
+                sign ^= (b as i64) << 49;
+                if hi | lo == 0 {
+                    sign = 0; // an exact cancellation: +0
+                }
+            }
+            let (_, bw) = sub64(lo, pow10_128_dw0(34) as u64, 0);
+            let (_, bw) = sub64(hi, pow10_128_dw1(34) as u64, bw);
+            if bw != 0 {
+                return D128::new(lo as i64, (bh & ADDSUB_TTE_EXP_MASK) | sign | hi as i64);
+            }
+        } else if da != 0 {
+            // The result rounds (GoUbdKernelGapWorkOrder.md L5). a is scaled to 34
+            // digits, p = a * 10^m, and the result is p + or - b / 10^d at the exponent
+            // exp = bExp + d. b / 10^d is rounded half up by adding half of 10^d first:
+            // q, and the remainder rb of b + half, which is 0 exactly at a tie. Past
+            // d = 34, b is below half a unit: q = 0 and it only says the result is
+            // inexact.
+            let m = 34 - da;
+            let d = gap - m;
+            let mut exp = (bh >> 50) + d;
+            let (t0, t1) = (pow10_128_dw0(m) as u64, pow10_128_dw1(m) as u64);
+            let (sh, sl) = mul64(al, t0);
+            let mut sh = sh
+                .wrapping_add(al.wrapping_mul(t1))
+                .wrapping_add(a1.wrapping_mul(t0));
+            let mut sl = sl;
+            let (mut q0, mut q1, mut rb0, mut rb1, mut h0, mut h1) =
+                (0u64, 0u64, 1u64, 0u64, 0u64, 0u64);
+            if d <= 34 {
+                let (d0, d1) = (pow10_128_dw0(d) as u64, pow10_128_dw1(d) as u64);
+                h0 = (d0 >> 1) | (d1 << 63);
+                h1 = d1 >> 1;
+                let (tl, c) = add64(bl, h0, 0);
+                let (th, _) = add64(b1, h1, c);
+                // (th:tl) / 10^d by the reciprocal (finalize_tte.rs).
+                (q0, q1, rb0, rb1) = divRemPow10_recip128(tl, th, d);
+            }
+            let tie = rb0 | rb1 == 0;
+            let sign = ah & ADDSUB_TTE_SIGN; // p is the larger magnitude
+            if (ah ^ bh) & ADDSUB_TTE_SIGN == 0 {
+                let (l, c) = add64(sl, q0, 0);
+                sl = l;
+                sh = sh.wrapping_add(q1).wrapping_add(c);
+                let (_, bw) = sub64(sl, pow10_128_dw0(34) as u64, 0);
+                let (_, bw) = sub64(sh, pow10_128_dw1(34) as u64, bw);
+                if bw == 0 {
+                    // 35 digits: round once more, at exp + 1, from the truncated sum
+                    // (less the unit q's rounding added) and whether anything below it
+                    // is nonzero.
+                    let (_, lt) = sub64(rb0, h0, 0);
+                    let (_, lt) = sub64(rb1, h1, lt);
+                    if d <= 34 && lt != 0 {
+                        let (l, c) = sub64(sl, 1, 0);
+                        sl = l;
+                        sh = sh.wrapping_sub(c);
+                    }
+                    let sticky = d > 34 || rb0 != h0 || rb1 != h1;
+                    let (l, h, u, _) = divRemPow10_recip128(sl, sh, 1);
+                    sl = l;
+                    sh = h;
+                    if u > 5 || (u == 5 && (sticky || sl & 1 != 0)) {
+                        let (l, c) = add64(sl, 1, 0);
+                        sl = l;
+                        sh = sh.wrapping_add(c);
+                    }
+                    exp += 1;
+                } else if tie {
+                    sl &= !1; // a tie: the even neighbour
+                }
+            } else {
+                let (l, c) = sub64(sl, q0, 0);
+                sl = l;
+                sh = sh.wrapping_sub(q1).wrapping_sub(c);
+                if tie {
+                    // p - b / 10^d lies halfway between s and s + 1: the even one.
+                    let (l, c) = add64(sl, sl & 1, 0);
+                    sl = l;
+                    sh = sh.wrapping_add(c);
+                }
+                let (_, bw) = sub64(pow10_128_dw0(33) as u64, sl, 0);
+                let (_, bw) = sub64(pow10_128_dw1(33) as u64, sh, bw);
+                if bw == 0 {
+                    // At most 10^33: a digit was lost to the scale. For d up to 4 the
+                    // exact difference at bExp still fits two words; it is rounded to 34
+                    // digits from there.
+                    if d > 4 {
+                        break 'slow;
+                    }
+                    let (g0, g1) = (pow10_128_dw0(gap) as u64, pow10_128_dw1(gap) as u64);
+                    let (h, l) = mul64(al, g0);
+                    let h = h
+                        .wrapping_add(al.wrapping_mul(g1))
+                        .wrapping_add(a1.wrapping_mul(g0));
+                    let (l, c) = sub64(l, bl, 0);
+                    let (h, _) = sub64(h, b1, c);
+                    sl = l;
+                    sh = h;
+                    exp = bh >> 50;
+                    let j = digitLen_u128(sl, sh) - 34;
+                    if j > 0 {
+                        let (j0, j1) = (pow10_128_dw0(j) as u64, pow10_128_dw1(j) as u64);
+                        let (l, c) = add64(sl, (j0 >> 1) | (j1 << 63), 0);
+                        let h = sh.wrapping_add(j1 >> 1).wrapping_add(c);
+                        let (l, h, r0, r1) = divRemPow10_recip128(l, h, j);
+                        sl = l;
+                        sh = h;
+                        if r0 | r1 == 0 {
+                            sl &= !1; // a tie: the even neighbour
+                        }
+                        exp += j;
+                    }
+                }
+            }
+            let (_, bw) = sub64(sl, pow10_128_dw0(34) as u64, 0);
+            let (_, bw) = sub64(sh, pow10_128_dw1(34) as u64, bw);
+            if bw != 0 && exp <= 6111 {
+                return D128::new(sl as i64, (exp << 50) | sign | sh as i64);
+            }
+        }
+    }
+    if is_sub {
+        d128_subtract_slow_rnd_ctxnull(x, y, Round::ROUND_TIES_TO_EVEN, None)
+    } else {
+        d128_add_slow_rnd_ctxnull(x, y, Round::ROUND_TIES_TO_EVEN, None)
+    }
 }
 #[inline(always)]
 pub(crate) fn d128_add_rnd(x: D128, y: D128, rnd: Round) -> D128 {

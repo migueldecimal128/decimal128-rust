@@ -1,6 +1,7 @@
 // IEEE 754 multiply and square. `d128_multiply_rnd_ctxnull` is the general body; the
-// `_tte` (bare), `_rnd`, and `_ctx` forms are thin specializations of it (rounding/ctx
-// folded in). Fast/slow split (as in add): the fast entry carries the cheap 64x64
+// `_rnd` and `_ctx` forms are thin specializations of it (rounding/ctx folded in). The
+// bare `_tte` multiply has its own compact entry and one-frame wide path
+// (d128_multiply_slow_tte); `d128_square_tte` is the general body at ties to even. Fast/slow split (as in add): the fast entry carries the cheap 64x64
 // compact-product guard inline and tail-calls the slow entry
 // `d128_multiply_slow_rnd_ctxnull` for every other case. The slow entry does the full
 // 128x128->256 product (with its own fits-in-112 early-out before finalize), plus the
@@ -10,9 +11,132 @@
 use super::*;
 use crate::primitive::*;
 
+/// The ties-to-even multiply without a context. The compact product (both
+/// coefficients one word, the 64x64 product below 2^112, the exponent sum in
+/// [-4096, 4095]) is three tests folded into one, without a branch, with the sign
+/// XORed in place; everything else goes to d128_multiply_slow_tte. Go writes both
+/// into one frame; Rust keeps the compact product inline in the caller, as its other
+/// fast entries do (GoUbdKernelGapWorkOrder.md L1, C's measurement).
 #[inline(always)]
 pub(crate) fn d128_multiply_tte(x: D128, y: D128) -> D128 {
-    d128_multiply_rnd_ctxnull(x, y, Round::ROUND_TIES_TO_EVEN, None)
+    let prod = mul_128_64x64(x.ubdLo64, y.ubdLo64);
+    let prod_q_exp = d128_qExp(x) + d128_qExp(y);
+    if ((((x.ubdHi64 | y.ubdHi64) as u64) << 15)
+        | ((prod.dw1() as u64) >> 48)
+        | (((prod_q_exp + 4096) as u64) >> 13))
+        == 0
+    {
+        // The sign is the XOR of the operands' sign bits (bit 49), taken in place.
+        return D128::new(
+            prod.dw0(),
+            (prod_q_exp << 50) | ((x.ubdHi64 ^ y.ubdHi64) & (1 << 49)) | prod.dw1(),
+        );
+    }
+    d128_multiply_slow_tte(x, y)
+}
+
+/// d128_multiply_slow_tte is the ties-to-even multiply without a context past the
+/// compact product (d128_multiply_tte), in one frame: the 128x128 product and its
+/// rounding. The general rounding (finalize_256_ctxnull: a digit count, a reciprocal
+/// division that classifies the discarded digits as a residue, then roundAndPack)
+/// serves every rounding mode and the context flags; ties to even without a context
+/// needs neither. Half of the divisor is added first, so the rounded quotient is the
+/// truncated one, and a tie is exactly a zero remainder, whose quotient is made even.
+/// Anything that is not a plain finite result in range (a special operand, an
+/// exponent that overflows or reaches the subnormal range) goes to
+/// d128_multiply_slow_rnd_ctxnull, which gives the same value there and handles those.
+/// GoUbdKernelGapWorkOrder.md L1.
+#[inline(never)]
+pub(crate) fn d128_multiply_slow_tte(x: D128, y: D128) -> D128 {
+    if !bothFinite(x, y) {
+        return d128_multiply_slow_rnd_ctxnull(x, y, Round::ROUND_TIES_TO_EVEN, None);
+    }
+    let sign_bit = (x.ubdHi64 ^ y.ubdHi64) & (1 << 49); // the product's sign, at bit 49
+    let q_exp = d128_qExp(x) + d128_qExp(y); // the product's exponent
+
+    // The product, four words.
+    let (x0, x1) = (x.ubdLo64 as u64, d128_hi49(x) as u64);
+    let (y0, y1) = (y.ubdLo64 as u64, d128_hi49(y) as u64);
+    let (g00, p0) = mul64(x0, y0);
+    let (g01, f01) = mul64(x0, y1);
+    let (g10, f10) = mul64(x1, y0);
+    let (g11, f11) = mul64(x1, y1);
+    let (p1, k1) = add64(g00, f01, 0);
+    let (p1, k2) = add64(p1, f10, 0);
+    let (p2, k1) = add64(g01, g10, k1);
+    let (p2, k2) = add64(p2, f11, k2);
+    let p3 = g11.wrapping_add(k1).wrapping_add(k2);
+
+    // The digits of p, by the bit length and a borrow compare.
+    let j = digitLen_u256(p0, p1, p2, p3) - 34;
+    if j <= 0 {
+        // Fewer than 35 digits: exact.
+        if q_exp < -6176 || q_exp > 6111 {
+            return d128_multiply_slow_rnd_ctxnull(x, y, Round::ROUND_TIES_TO_EVEN, None);
+        }
+        return D128::new(p0 as i64, (q_exp << 50) | sign_bit | p1 as i64);
+    }
+    if q_exp + j < -6176 {
+        // The subnormal range removes more digits than the precision does.
+        return d128_multiply_slow_rnd_ctxnull(x, y, Round::ROUND_TIES_TO_EVEN, None);
+    }
+
+    // Biased by half of d = 10^j.
+    let (d0, d1) = (pow10_128_dw0(j) as u64, pow10_128_dw1(j) as u64);
+    let (p0, c) = add64(p0, (d0 >> 1) | (d1 << 63), 0);
+    let (p1, c) = add64(p1, d1 >> 1, c);
+    let (p2, c) = add64(p2, 0, c);
+    let p3 = p3.wrapping_add(c);
+
+    // a = floor(p / 2^s), below 2^127.
+    let s = RECIP10_128_S[(j & 63) as usize] as u32;
+    let (u0, u1, u2) = if s >= 64 { (p1, p2, p3) } else { (p0, p1, p2) };
+    let sh = s & 63;
+    let a0 = (u0 >> sh) | shl64(u1, 64 - sh);
+    let a1 = (u1 >> sh) | shl64(u2, 64 - sh);
+
+    // qe = floor(a * m / 2^128).
+    let m0 = RECIP10_128_M[((j << 1) & 127) as usize] as u64;
+    let m1 = RECIP10_128_M[(((j << 1) | 1) & 127) as usize] as u64;
+    let (h00, _) = mul64(a0, m0);
+    let (h01, l01) = mul64(a0, m1);
+    let (h10, l10) = mul64(a1, m0);
+    let (h11, l11) = mul64(a1, m1);
+    let (mid, c1) = add64(h00, l01, 0);
+    let (_, c2) = add64(mid, l10, 0);
+    let (q0, c1) = add64(h01, h10, c1);
+    let (q0, c2) = add64(q0, l11, c2);
+    let q1 = h11.wrapping_add(c1).wrapping_add(c2);
+
+    // r = p - qe * d, exact in 128 bits; one correction when r >= d.
+    let (rh, rl) = mul64(q0, d0);
+    let rh = rh
+        .wrapping_add(q0.wrapping_mul(d1))
+        .wrapping_add(q1.wrapping_mul(d0));
+    let (rl, c) = sub64(p0, rl, 0);
+    let (rh, _) = sub64(p1, rh, c);
+    let (_, lt) = sub64(rl, d0, 0);
+    let (_, lt) = sub64(rh, d1, lt);
+    let ge = lt ^ 1; // 1 when r >= d
+    let (mut q0, c) = add64(q0, ge, 0);
+    let mut q1 = q1.wrapping_add(c);
+    let (rl, c) = sub64(rl, d0 & ge.wrapping_neg(), 0);
+    let (rh, _) = sub64(rh, d1 & ge.wrapping_neg(), c);
+    if (rl | rh) == 0 {
+        q0 &= !1; // a tie: the even neighbour
+    }
+
+    let mut exp = q_exp + j;
+    if q0 == pow10_128_dw0(34) as u64 && q1 == pow10_128_dw1(34) as u64 {
+        // Rounded up to 10^34: one digit too many.
+        q0 = pow10_128_dw0(33) as u64;
+        q1 = pow10_128_dw1(33) as u64;
+        exp += 1;
+    }
+    if exp > 6111 {
+        return d128_multiply_slow_rnd_ctxnull(x, y, Round::ROUND_TIES_TO_EVEN, None);
+    }
+    D128::new(q0 as i64, (exp << 50) | sign_bit | q1 as i64)
 }
 
 #[inline(always)]
