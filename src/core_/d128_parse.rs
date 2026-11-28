@@ -8,6 +8,7 @@
 // Holder structs replace multiple return values: each packet fully describes its
 // layer's output, so callers never carry loose locals alongside the status.
 
+use super::round05_up::round05Up_finish_ctxnull;
 use super::*;
 use crate::primitive::*;
 
@@ -211,7 +212,21 @@ fn parseDec34_ctxnull(txt: &mut Txt, ctxnull: Option<&Context>) -> D128ParseResu
             } else {
                 Round::ROUND_TIES_TO_EVEN
             };
-            let value = finalize_128_ctxnull(r.sign, r.qExp, r.coeff, r.residue, rounding, ctxnull);
+            let value = if rounding == Round::ROUND_05_UP {
+                // Cold route: toward zero, then fix the last digit (round05_up.rs).
+                let tz = Context::with_rounding(Round::ROUND_TOWARD_ZERO);
+                let t = finalize_128_ctxnull(
+                    r.sign,
+                    r.qExp,
+                    r.coeff,
+                    r.residue,
+                    Round::ROUND_TOWARD_ZERO,
+                    Some(&tz),
+                );
+                round05Up_finish_ctxnull(t, &tz, ctxnull)
+            } else {
+                finalize_128_ctxnull(r.sign, r.qExp, r.coeff, r.residue, rounding, ctxnull)
+            };
             return D128ParseResult::success(value);
         }
         return D128ParseResult::failure(r.status);

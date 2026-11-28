@@ -33,6 +33,7 @@ mod result_digest;
 mod rosetta;
 mod round_and_finalize128;
 mod round_and_finalize256;
+mod round05_up;
 mod round_up;
 mod to_uint64;
 mod u256_div_pow10;

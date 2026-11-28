@@ -6,7 +6,7 @@ use super::Decimal128;
 use crate::core_::Round;
 use crate::core_::{
     d128_add_rnd, d128_divide_rnd, d128_multiply_rnd, d128_quantize_rnd,
-    d128_roundToIntegralTiesToAway, d128_roundToIntegralTiesToEven,
+    d128_roundToIntegral_rnd, d128_roundToIntegralTiesToAway, d128_roundToIntegralTiesToEven,
     d128_roundToIntegralTowardNegative, d128_roundToIntegralTowardPositive,
     d128_roundToIntegralTowardZero, d128_subtract_rnd, d128_toInt64TiesToAway_ctxnull,
     d128_toInt64TiesToAwaySignalInexact_ctxnull, d128_toInt64TiesToEven_ctxnull,
@@ -18,10 +18,14 @@ use crate::core_::{
     d128_toUInt64TiesToEvenSignalInexact_ctxnull, d128_toUInt64TowardNegative_ctxnull,
     d128_toUInt64TowardNegativeSignalInexact_ctxnull, d128_toUInt64TowardPositive_ctxnull,
     d128_toUInt64TowardPositiveSignalInexact_ctxnull, d128_toUInt64TowardZero_ctxnull,
-    d128_toUInt64TowardZeroSignalInexact_ctxnull,
+    d128_toUInt64TowardZeroSignalInexact_ctxnull, d128_toInt64_rnd_ctxnull,
+    d128_toInt64SignalInexact_rnd_ctxnull, d128_toUInt64_rnd_ctxnull,
+    d128_toUInt64SignalInexact_rnd_ctxnull,
 };
 
-/// A rounding direction for inexact results, per IEEE 754-2019.
+/// A rounding direction for inexact results: the five IEEE 754-2019 directions
+/// plus two from the General Decimal Arithmetic Specification (GDAS), round-up
+/// (`AwayFromZero`) and round-05up (`Round05Up`).
 ///
 /// The wrapper face of the core's `Round` codes (CrossPlatformArchitecture.md Section 6.4); the raw
 /// values mirror the core ordering exactly.
@@ -39,6 +43,14 @@ pub enum Rounding {
     TowardPositive = 3,
     /// Round toward negative infinity (floor).
     TowardNegative = 4,
+    /// Round away from zero whenever any discarded digit is nonzero
+    /// (GDAS round-up).
+    AwayFromZero = 5,
+    /// Round away from zero only when the kept last digit is 0 or 5, otherwise
+    /// truncate (GDAS round-05up). Rounding at a longer precision this way and
+    /// then rounding again to a shorter one gives the same result as rounding
+    /// once, without double rounding.
+    Round05Up = 6,
 }
 
 impl Rounding {
@@ -53,6 +65,8 @@ impl Rounding {
             2 => Rounding::TowardZero,
             3 => Rounding::TowardPositive,
             4 => Rounding::TowardNegative,
+            5 => Rounding::AwayFromZero,
+            6 => Rounding::Round05Up,
             _ => Rounding::TiesToEven,
         }
     }
@@ -103,6 +117,9 @@ impl Rounding {
             Rounding::TowardZero => d128_roundToIntegralTowardZero(x.core()),
             Rounding::TowardPositive => d128_roundToIntegralTowardPositive(x.core()),
             Rounding::TowardNegative => d128_roundToIntegralTowardNegative(x.core()),
+            Rounding::AwayFromZero | Rounding::Round05Up => {
+                d128_roundToIntegral_rnd(x.core(), self.to_core())
+            }
         };
         Decimal128::from_core(r)
     }
@@ -117,6 +134,9 @@ impl Rounding {
             Rounding::TowardZero => d128_toInt64TowardZero_ctxnull(x.core(), None),
             Rounding::TowardPositive => d128_toInt64TowardPositive_ctxnull(x.core(), None),
             Rounding::TowardNegative => d128_toInt64TowardNegative_ctxnull(x.core(), None),
+            Rounding::AwayFromZero | Rounding::Round05Up => {
+                d128_toInt64_rnd_ctxnull(x.core(), self.to_core(), None)
+            }
         }
     }
 
@@ -134,6 +154,9 @@ impl Rounding {
             Rounding::TowardNegative => {
                 d128_toInt64TowardNegativeSignalInexact_ctxnull(x.core(), None)
             }
+            Rounding::AwayFromZero | Rounding::Round05Up => {
+                d128_toInt64SignalInexact_rnd_ctxnull(x.core(), self.to_core(), None)
+            }
         }
     }
 
@@ -147,6 +170,9 @@ impl Rounding {
             Rounding::TowardZero => d128_toUInt64TowardZero_ctxnull(x.core(), None),
             Rounding::TowardPositive => d128_toUInt64TowardPositive_ctxnull(x.core(), None),
             Rounding::TowardNegative => d128_toUInt64TowardNegative_ctxnull(x.core(), None),
+            Rounding::AwayFromZero | Rounding::Round05Up => {
+                d128_toUInt64_rnd_ctxnull(x.core(), self.to_core(), None)
+            }
         }
     }
 
@@ -163,6 +189,9 @@ impl Rounding {
             }
             Rounding::TowardNegative => {
                 d128_toUInt64TowardNegativeSignalInexact_ctxnull(x.core(), None)
+            }
+            Rounding::AwayFromZero | Rounding::Round05Up => {
+                d128_toUInt64SignalInexact_rnd_ctxnull(x.core(), self.to_core(), None)
             }
         }
     }

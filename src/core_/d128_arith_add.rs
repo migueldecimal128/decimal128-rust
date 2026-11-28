@@ -5,6 +5,7 @@
 // the out-of-line `d128_add_slow_rnd_ctxnull`. Subtract reaches the shared
 // `addFnzFnz_rnd_ctxnull` for its aligned magnitude-add subcase.
 
+use super::round05_up::round05Up_finish_ctxnull;
 use super::*;
 use crate::primitive::*;
 
@@ -346,6 +347,10 @@ pub(crate) fn d128_add_rnd_ctxnull(
         let sum = add_128_128x128(x.ubdLo64, x.ubdHi64, y.ubdLo64, 0);
         return D128::new(sum.dw0(), sum.dw1());
     }
+    if rounding == Round::ROUND_05_UP {
+        // Checked here, not in the slow entry, so that entry stays as it was.
+        return d128_add05Up_ctxnull(x, y, ctxnull);
+    }
     d128_add_slow_rnd_ctxnull(x, y, rounding, ctxnull)
 }
 
@@ -636,4 +641,13 @@ pub(crate) fn preferMinimumQExp_exact(x: D128, otherExp: i64) -> D128 {
     let z_q = x_q - shift_left;
     verify!("", isCanonical34_128(z_q, z_coeff));
     D128::from_sign_qexp_coeff(x_sign, z_q, z_coeff)
+}
+
+/// The round-05up route for add (round05_up.rs): toward zero, then fix the last
+/// digit.
+#[inline(never)]
+pub(crate) fn d128_add05Up_ctxnull(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
+    let tz = Context::with_rounding(Round::ROUND_TOWARD_ZERO);
+    let t = d128_add_slow_rnd_ctxnull(x, y, Round::ROUND_TOWARD_ZERO, Some(&tz));
+    round05Up_finish_ctxnull(t, &tz, ctxnull)
 }

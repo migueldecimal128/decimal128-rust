@@ -8,6 +8,7 @@
 // FNZ and non-finite cases. Square's fast entry carries an x^2-specialized guard and
 // tail-calls the same slow entry.
 
+use super::round05_up::round05Up_finish_ctxnull;
 use super::*;
 use crate::primitive::*;
 
@@ -176,6 +177,10 @@ pub(crate) fn d128_multiply_rnd_ctxnull(
             return D128::from_sign_qexp_coeff(prod_sign_flag, prod_q_exp, prod);
         }
     }
+    if rounding == Round::ROUND_05_UP {
+        // Checked here, not in the slow entry, so that entry stays as it was.
+        return d128_multiply05Up_ctxnull(x, y, ctxnull);
+    }
     d128_multiply_slow_rnd_ctxnull(x, y, rounding, ctxnull)
 }
 
@@ -268,5 +273,18 @@ pub(crate) fn d128_square_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<
             return D128::from_sign_qexp_coeff(false, prod_q_exp, prod); // a square is non-negative
         }
     }
+    if rounding == Round::ROUND_05_UP {
+        // Checked here, not in the slow entry, so that entry stays as it was.
+        return d128_multiply05Up_ctxnull(x, x, ctxnull);
+    }
     d128_multiply_slow_rnd_ctxnull(x, x, rounding, ctxnull)
+}
+
+/// The round-05up route for multiply (round05_up.rs): toward zero, then fix the last
+/// digit.
+#[inline(never)]
+pub(crate) fn d128_multiply05Up_ctxnull(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
+    let tz = Context::with_rounding(Round::ROUND_TOWARD_ZERO);
+    let t = d128_multiply_slow_rnd_ctxnull(x, y, Round::ROUND_TOWARD_ZERO, Some(&tz));
+    round05Up_finish_ctxnull(t, &tz, ctxnull)
 }

@@ -4,6 +4,7 @@
 // n) returns x * 10^n. quantize is the one operation here with the _tte / _rnd / _ctx
 // / _rnd_ctxnull ladder.
 
+use super::round05_up::round05Up_finish_ctxnull;
 use super::*;
 use crate::primitive::*;
 
@@ -44,6 +45,19 @@ pub(crate) fn d128_scaleB_ctxnull(x: D128, pow10Delta: i64, ctxnull: Option<&Con
         } else {
             Round::ROUND_TIES_TO_EVEN
         };
+        if rounding == Round::ROUND_05_UP {
+            // Cold route: toward zero, then fix the last digit (round05_up.rs).
+            let tz = Context::with_rounding(Round::ROUND_TOWARD_ZERO);
+            let t = finalize_128_ctxnull(
+                d128_signFlag(x),
+                q_new,
+                d128_u128(x),
+                RESIDUE_EXACT,
+                Round::ROUND_TOWARD_ZERO,
+                Some(&tz),
+            );
+            return round05Up_finish_ctxnull(t, &tz, ctxnull);
+        }
         return finalize_128_ctxnull(
             d128_signFlag(x),
             q_new,
@@ -128,6 +142,12 @@ pub(crate) fn d128_quantize_rnd_ctxnull(
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> D128 {
+    if rounding == Round::ROUND_05_UP {
+        // Cold route: toward zero, then fix the last digit (round05_up.rs).
+        let tz = Context::with_rounding(Round::ROUND_TOWARD_ZERO);
+        let t = d128_quantize_rnd_ctxnull(x, y, Round::ROUND_TOWARD_ZERO, Some(&tz));
+        return round05Up_finish_ctxnull(t, &tz, ctxnull);
+    }
     if d128_isNAN(x) || d128_isNAN(y) {
         return ctxNanOperand2_ctxnull(ctxnull, x, y);
     }

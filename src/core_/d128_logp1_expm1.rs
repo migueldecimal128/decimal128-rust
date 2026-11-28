@@ -16,6 +16,7 @@
 // rules, then R2 / RN / RP (LogP1ExpM1WorkOrder.md Section 3); one none of them
 // decides is rounded as is.
 
+use super::round05_up::round05Up_finish_ctxnull;
 use super::*;
 use crate::primitive::*;
 
@@ -60,6 +61,12 @@ pub(crate) fn d128_lnp1_ctx(x: D128, ctx: &Context) -> D128 {
 /// decimal128 loses digits. Correctly rounded, except within the documented
 /// 1-ulp gap (CrossPlatformArchitecture.md, "Transcendental accuracy").
 pub(crate) fn d128_lnp1_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
+    if rounding == Round::ROUND_05_UP {
+        // Cold route: toward zero, then fix the last digit (round05_up.rs).
+        let tz = Context::with_rounding(Round::ROUND_TOWARD_ZERO);
+        let t = d128_lnp1_rnd_ctxnull(x, Round::ROUND_TOWARD_ZERO, Some(&tz));
+        return round05Up_finish_ctxnull(t, &tz, ctxnull);
+    }
     logP1Dispatch(x, LOGP1_BASE_E, rounding, ctxnull)
 }
 
@@ -73,6 +80,12 @@ pub(crate) fn d128_log2p1_ctx(x: D128, ctx: &Context) -> D128 {
     d128_log2p1_rnd_ctxnull(x, ctx.round, Some(ctx))
 }
 pub(crate) fn d128_log2p1_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
+    if rounding == Round::ROUND_05_UP {
+        // Cold route: toward zero, then fix the last digit (round05_up.rs).
+        let tz = Context::with_rounding(Round::ROUND_TOWARD_ZERO);
+        let t = d128_log2p1_rnd_ctxnull(x, Round::ROUND_TOWARD_ZERO, Some(&tz));
+        return round05Up_finish_ctxnull(t, &tz, ctxnull);
+    }
     logP1Dispatch(x, LOGP1_BASE_2, rounding, ctxnull)
 }
 
@@ -90,6 +103,12 @@ pub(crate) fn d128_log10p1_rnd_ctxnull(
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> D128 {
+    if rounding == Round::ROUND_05_UP {
+        // Cold route: toward zero, then fix the last digit (round05_up.rs).
+        let tz = Context::with_rounding(Round::ROUND_TOWARD_ZERO);
+        let t = d128_log10p1_rnd_ctxnull(x, Round::ROUND_TOWARD_ZERO, Some(&tz));
+        return round05Up_finish_ctxnull(t, &tz, ctxnull);
+    }
     logP1Dispatch(x, LOGP1_BASE_10, rounding, ctxnull)
 }
 
@@ -105,6 +124,12 @@ pub(crate) fn d128_expm1_ctx(x: D128, ctx: &Context) -> D128 {
     d128_expm1_rnd_ctxnull(x, ctx.round, Some(ctx))
 }
 pub(crate) fn d128_expm1_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
+    if rounding == Round::ROUND_05_UP {
+        // Cold route: toward zero, then fix the last digit (round05_up.rs).
+        let tz = Context::with_rounding(Round::ROUND_TOWARD_ZERO);
+        let t = d128_expm1_rnd_ctxnull(x, Round::ROUND_TOWARD_ZERO, Some(&tz));
+        return round05Up_finish_ctxnull(t, &tz, ctxnull);
+    }
     if d128_isFIN(x) {
         if d128_isZER(x) {
             return x; // expm1(+-0) = +-0
@@ -128,6 +153,12 @@ pub(crate) fn d128_exp10m1_rnd_ctxnull(
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> D128 {
+    if rounding == Round::ROUND_05_UP {
+        // Cold route: toward zero, then fix the last digit (round05_up.rs).
+        let tz = Context::with_rounding(Round::ROUND_TOWARD_ZERO);
+        let t = d128_exp10m1_rnd_ctxnull(x, Round::ROUND_TOWARD_ZERO, Some(&tz));
+        return round05Up_finish_ctxnull(t, &tz, ctxnull);
+    }
     if d128_isFIN(x) {
         if d128_isZER(x) {
             return x; // exp10m1(+-0) = +-0

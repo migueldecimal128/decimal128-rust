@@ -4,6 +4,7 @@
 // result for every input. An exact (perfect-square) result is then reduced toward the
 // GDAS ideal exponent floor(Q/2).
 
+use super::round05_up::round05Up_finish_ctxnull;
 use super::context::{Context, ctxNanOperand1_ctxnull, ctxSignalInvalidOperation_ctxnull};
 use super::d128::{
     D128, D128_POS_INFINITY, D128_QNAN0, d128_digitLen, d128_isFIN, d128_isINF, d128_isNAN,
@@ -28,6 +29,12 @@ pub(crate) fn d128_sqrt_ctx(x: D128, ctx: &Context) -> D128 {
 }
 
 pub(crate) fn d128_sqrt_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
+    if rounding == Round::ROUND_05_UP {
+        // Cold route: toward zero, then fix the last digit (round05_up.rs).
+        let tz = Context::with_rounding(Round::ROUND_TOWARD_ZERO);
+        let t = d128_sqrt_rnd_ctxnull(x, Round::ROUND_TOWARD_ZERO, Some(&tz));
+        return round05Up_finish_ctxnull(t, &tz, ctxnull);
+    }
     if d128_isFIN(x) {
         if d128_isZER(x) {
             // sqrt(±0) = ±0; exponent is floor(Q/2).

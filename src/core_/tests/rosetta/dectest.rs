@@ -28,8 +28,8 @@ impl Env {
 }
 
 /// Map a dectest rounding-mode name to a library `Round`. `None` marks the
-/// modes this library does not implement (`up`, `05up`, `half_down`); cases
-/// under such a directive are dropped.
+/// mode this library does not implement (`half_down`); cases under such a
+/// directive are dropped.
 pub(super) fn rounding_from_name(name: &str) -> Option<Round> {
     match name {
         "half_even" => Some(Round::ROUND_TIES_TO_EVEN),
@@ -37,7 +37,9 @@ pub(super) fn rounding_from_name(name: &str) -> Option<Round> {
         "ceiling" => Some(Round::ROUND_TOWARD_POSITIVE),
         "floor" => Some(Round::ROUND_TOWARD_NEGATIVE),
         "down" => Some(Round::ROUND_TOWARD_ZERO),
-        _ => None, // up / 05up / half_down (and any unknown): skip
+        "up" => Some(Round::ROUND_AWAY_FROM_ZERO),
+        "05up" => Some(Round::ROUND_05_UP),
+        _ => None, // half_down (and any unknown): skip
     }
 }
 

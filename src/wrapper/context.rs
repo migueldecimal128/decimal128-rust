@@ -25,6 +25,8 @@ use crate::core_::{
     d128_toUInt64TowardNegative_ctxnull, d128_toUInt64TowardNegativeSignalInexact_ctxnull,
     d128_toUInt64TowardPositive_ctxnull, d128_toUInt64TowardPositiveSignalInexact_ctxnull,
     d128_toUInt64TowardZero_ctxnull, d128_toUInt64TowardZeroSignalInexact_ctxnull,
+    d128_toInt64_rnd_ctxnull, d128_toInt64SignalInexact_rnd_ctxnull, d128_toUInt64_rnd_ctxnull,
+    d128_toUInt64SignalInexact_rnd_ctxnull,
 };
 
 /// An IEEE 754 arithmetic context: a rounding direction plus an accumulating sink of raised
@@ -250,6 +252,9 @@ impl DecimalContext {
             Rounding::TowardZero => d128_toInt64TowardZero_ctxnull(x.core(), c),
             Rounding::TowardPositive => d128_toInt64TowardPositive_ctxnull(x.core(), c),
             Rounding::TowardNegative => d128_toInt64TowardNegative_ctxnull(x.core(), c),
+            Rounding::AwayFromZero | Rounding::Round05Up => {
+                d128_toInt64_rnd_ctxnull(x.core(), self.inner.round, c)
+            }
         }
     }
 
@@ -268,6 +273,9 @@ impl DecimalContext {
             Rounding::TowardNegative => {
                 d128_toInt64TowardNegativeSignalInexact_ctxnull(x.core(), c)
             }
+            Rounding::AwayFromZero | Rounding::Round05Up => {
+                d128_toInt64SignalInexact_rnd_ctxnull(x.core(), self.inner.round, c)
+            }
         }
     }
 
@@ -282,6 +290,9 @@ impl DecimalContext {
             Rounding::TowardZero => d128_toUInt64TowardZero_ctxnull(x.core(), c),
             Rounding::TowardPositive => d128_toUInt64TowardPositive_ctxnull(x.core(), c),
             Rounding::TowardNegative => d128_toUInt64TowardNegative_ctxnull(x.core(), c),
+            Rounding::AwayFromZero | Rounding::Round05Up => {
+                d128_toUInt64_rnd_ctxnull(x.core(), self.inner.round, c)
+            }
         }
     }
 
@@ -299,6 +310,9 @@ impl DecimalContext {
             }
             Rounding::TowardNegative => {
                 d128_toUInt64TowardNegativeSignalInexact_ctxnull(x.core(), c)
+            }
+            Rounding::AwayFromZero | Rounding::Round05Up => {
+                d128_toUInt64SignalInexact_rnd_ctxnull(x.core(), self.inner.round, c)
             }
         }
     }

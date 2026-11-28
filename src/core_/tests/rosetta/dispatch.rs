@@ -959,12 +959,19 @@ fn dispatch(case: &Case, ctx: &Context) -> Option<(Val, Val, bool)> {
                 Round::ROUND_TOWARD_POSITIVE => d128_roundToIntegralTowardPositive_ctx(x, ctx),
                 Round::ROUND_TOWARD_ZERO => d128_roundToIntegralTowardZero_ctx(x, ctx),
                 Round::ROUND_TIES_TO_AWAY => d128_roundToIntegralTiesToAway_ctx(x, ctx),
-                _ => d128_roundToIntegralTiesToEven_ctx(x, ctx),
+                Round::ROUND_TIES_TO_EVEN => d128_roundToIntegralTiesToEven_ctx(x, ctx),
+                _ => d128_roundToIntegralSignalInexact(x, ctx),
             };
             Some((Val::Dec(r), exp_dec(), false))
         }
         // Convert to Int64, signaling inexact, in the case's rounding direction.
         "to_int64_xmode" => {
+            if case.rounding.code > Round::ROUND_TOWARD_NEGATIVE.code {
+                // The GDAS modes have no named per-mode entry.
+                let x = decode_operand(&case.operands[0], case.source, ctx);
+                let r = d128_toInt64SignalInexact_rnd_ctxnull(x, case.rounding, Some(ctx));
+                return Some((Val::Int(r), int_expected(case), false));
+            }
             let f: fn(D128, Option<&Context>) -> i64 = match case.rounding {
                 Round::ROUND_TOWARD_NEGATIVE => d128_toInt64TowardNegativeSignalInexact_ctxnull,
                 Round::ROUND_TOWARD_POSITIVE => d128_toInt64TowardPositiveSignalInexact_ctxnull,

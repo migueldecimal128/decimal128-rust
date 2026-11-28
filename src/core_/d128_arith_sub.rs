@@ -5,6 +5,7 @@
 // `subMagUnalignedFnzFnz_rnd_ctxnull` lives here, and add's unlike-sign path reaches it
 // too.
 
+use super::round05_up::round05Up_finish_ctxnull;
 use super::*;
 use crate::primitive::*;
 
@@ -63,6 +64,10 @@ pub(crate) fn d128_subtract_rnd_ctxnull(
                 x.ubdHi64 ^ (borrow_mask & (1i64 << 49)),
             );
         }
+    }
+    if rounding == Round::ROUND_05_UP {
+        // Checked here, not in the slow entry, so that entry stays as it was.
+        return d128_subtract05Up_ctxnull(x, y, ctxnull);
     }
     d128_subtract_slow_rnd_ctxnull(x, y, rounding, ctxnull)
 }
@@ -232,4 +237,13 @@ pub(crate) fn subMagUnalignedFnzFnz_rnd_ctxnull(
         z_coeff = sub_128_128x128(z_coeff.dw0(), z_coeff.dw1(), 1, 0);
     }
     finalizeAddSubFnz_128_ctxnull(zSign, q_align, z_coeff, residue, rounding, ctxnull)
+}
+
+/// The round-05up route for subtract (round05_up.rs): toward zero, then fix the last
+/// digit.
+#[inline(never)]
+pub(crate) fn d128_subtract05Up_ctxnull(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
+    let tz = Context::with_rounding(Round::ROUND_TOWARD_ZERO);
+    let t = d128_subtract_slow_rnd_ctxnull(x, y, Round::ROUND_TOWARD_ZERO, Some(&tz));
+    round05Up_finish_ctxnull(t, &tz, ctxnull)
 }

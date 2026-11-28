@@ -8,6 +8,7 @@
 // gap for results very close to 1 in directed modes (CrossPlatformArchitecture.md
 // Section 12, "Transcendental Accuracy").
 
+use super::round05_up::round05Up_finish_ctxnull;
 use super::*;
 use crate::primitive::*;
 
@@ -40,6 +41,12 @@ pub(crate) fn d128_pow_rnd_ctxnull(
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> D128 {
+    if rounding == Round::ROUND_05_UP {
+        // Cold route: toward zero, then fix the last digit (round05_up.rs).
+        let tz = Context::with_rounding(Round::ROUND_TOWARD_ZERO);
+        let t = d128_pow_rnd_ctxnull(x, y, Round::ROUND_TOWARD_ZERO, Some(&tz));
+        return round05Up_finish_ctxnull(t, &tz, ctxnull);
+    }
     // Integer exponent → pown. Covers y = 0 (→ 1 for any x), every integer power,
     // and zero/inf/nan bases with integer y (pown owns those classes).
     if d128_isExactIntegral(y) {

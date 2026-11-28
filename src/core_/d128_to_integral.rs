@@ -145,6 +145,18 @@ fn roundToIntegral128_ctxnull(
     ctxnull: Option<&Context>,
     suppressInexact: bool,
 ) -> D128 {
+    if rounding == Round::ROUND_05_UP {
+        // Cold route: toward zero, then fix the last digit (round05_up.rs). The
+        // fix needs the inexact flag even when the caller suppresses it.
+        let tz = Context::with_rounding(Round::ROUND_TOWARD_ZERO);
+        let t = roundToIntegral128_ctxnull(x, Round::ROUND_TOWARD_ZERO, Some(&tz), false);
+        let r = round05Up_fromTowardZero(t, tz.isSet(Exception754::INEXACT));
+        if suppressInexact {
+            tz.clear_exception(Exception754::INEXACT);
+        }
+        round05Up_mergeFlags_ctxnull(&tz, ctxnull);
+        return r;
+    }
     // NaN: propagate (signaling NaN raises invalid through the channel).
     if d128_isNAN(x) {
         return ctxNanOperand1_ctxnull(ctxnull, x);
@@ -258,6 +270,21 @@ pub(crate) fn d128_toInt64TowardNegativeSignalInexact_ctxnull(
     d128ConvertToInt64_ctxnull(x, Round::ROUND_TOWARD_NEGATIVE, false, ctxnull)
 }
 
+/// `convertToInteger` (signed) in any rounding direction, including the GDAS
+/// extensions that have no IEEE 754 named operation (round-up, round-05up).
+pub(crate) fn d128_toInt64_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> i64 {
+    d128ConvertToInt64_ctxnull(x, rounding, true, ctxnull)
+}
+
+/// `convertToIntegerExact` (signed) in any rounding direction.
+pub(crate) fn d128_toInt64SignalInexact_rnd_ctxnull(
+    x: D128,
+    rounding: Round,
+    ctxnull: Option<&Context>,
+) -> i64 {
+    d128ConvertToInt64_ctxnull(x, rounding, false, ctxnull)
+}
+
 // MARK: - convertToInteger64 core
 
 /// Core implementation for all decimal-to-i64 conversions.
@@ -283,6 +310,24 @@ fn d128ConvertToInt64_ctxnull(
     suppressInexact: bool,
     ctxnull: Option<&Context>,
 ) -> i64 {
+    if rounding == Round::ROUND_05_UP {
+        // Cold route: round to an integral value in round-05up, then convert
+        // that value, which is exact. A value that rounds out of range is
+        // invalid only, so the rounding step's inexact is dropped then.
+        let c05 = Context::with_rounding(Round::ROUND_05_UP);
+        let t = roundToIntegral128_ctxnull(x, Round::ROUND_05_UP, Some(&c05), false);
+        let tz = Context::with_rounding(Round::ROUND_TOWARD_ZERO);
+        let r = d128ConvertToInt64_ctxnull(t, Round::ROUND_TOWARD_ZERO, true, Some(&tz));
+        if tz.isSet(Exception754::INVALID_OPERATION) {
+            round05Up_mergeFlags_ctxnull(&tz, ctxnull);
+            return r;
+        }
+        if suppressInexact {
+            c05.clear_exception(Exception754::INEXACT);
+        }
+        round05Up_mergeFlags_ctxnull(&c05, ctxnull);
+        return r;
+    }
     if d128_isFIN(x) {
         // signMask is 0 (positive) or -1 (negative): (u ^ signMask) - signMask
         // negates u iff the sign was set.
@@ -453,6 +498,8 @@ fn d128ConvertToUInt64_ctxnull(
     // non-finite and are rejected by `fitsUInt64`, so the out-of-range branch is
     // the single INVALID signal (an sNaN is quieted here without a separate
     // signal — the invalid it deserves is raised below).
+    // Round-05up needs no route of its own here: d128_roundToIntegral_rnd routes
+    // it, and every later step is exact.
     let t = d128_roundToIntegral_rnd(x, rounding);
     if !d128_fitsUInt64(t) {
         let _ = ctxSignalInvalidOperation_ctxnull(
@@ -557,6 +604,21 @@ pub(crate) fn d128_toUInt64TowardNegativeSignalInexact_ctxnull(
     ctxnull: Option<&Context>,
 ) -> u64 {
     d128ConvertToUInt64_ctxnull(x, Round::ROUND_TOWARD_NEGATIVE, false, ctxnull)
+}
+
+/// `convertToInteger` (unsigned) in any rounding direction, including the GDAS
+/// extensions that have no IEEE 754 named operation (round-up, round-05up).
+pub(crate) fn d128_toUInt64_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> u64 {
+    d128ConvertToUInt64_ctxnull(x, rounding, true, ctxnull)
+}
+
+/// `convertToIntegerExact` (unsigned) in any rounding direction.
+pub(crate) fn d128_toUInt64SignalInexact_rnd_ctxnull(
+    x: D128,
+    rounding: Round,
+    ctxnull: Option<&Context>,
+) -> u64 {
+    d128ConvertToUInt64_ctxnull(x, rounding, false, ctxnull)
 }
 
 // MARK: - fits{Int64,UInt64} — range predicates

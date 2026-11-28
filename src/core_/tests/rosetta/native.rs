@@ -89,6 +89,8 @@ fn rounding_for(name: &str) -> Round {
         "TOWARD_ZERO" => Round::ROUND_TOWARD_ZERO,
         "TOWARD_POSITIVE" => Round::ROUND_TOWARD_POSITIVE,
         "TOWARD_NEGATIVE" => Round::ROUND_TOWARD_NEGATIVE,
+        "AWAY_FROM_ZERO" => Round::ROUND_AWAY_FROM_ZERO,
+        "05_UP" => Round::ROUND_05_UP,
         _ => panic!("native: unknown rounding name '{name}'"),
     }
 }

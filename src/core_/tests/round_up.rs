@@ -91,6 +91,23 @@ const ROUNDING_CASES: &[TC] = &[
     TC { rounding: Round::ROUND_TOWARD_NEGATIVE, residue: RESIDUE_EXACT, lsdw: 0, sign: true, expected_round_up: false },
     TC { rounding: Round::ROUND_TOWARD_NEGATIVE, residue: RESIDUE_EXACT, lsdw: 9, sign: false, expected_round_up: false },
     TC { rounding: Round::ROUND_TOWARD_NEGATIVE, residue: RESIDUE_EXACT, lsdw: 1, sign: true, expected_round_up: false },
+    // roundAwayFromZero (GDAS round-up): up on any nonzero residue, either sign
+    TC { rounding: Round::ROUND_AWAY_FROM_ZERO, residue: RESIDUE_LT_HALF, lsdw: 0, sign: false, expected_round_up: true },
+    TC { rounding: Round::ROUND_AWAY_FROM_ZERO, residue: RESIDUE_LT_HALF, lsdw: 3, sign: true, expected_round_up: true },
+    TC { rounding: Round::ROUND_AWAY_FROM_ZERO, residue: RESIDUE_LT_HALF, lsdw: 5, sign: false, expected_round_up: true },
+    TC { rounding: Round::ROUND_AWAY_FROM_ZERO, residue: RESIDUE_LT_HALF, lsdw: 8, sign: true, expected_round_up: true },
+    TC { rounding: Round::ROUND_AWAY_FROM_ZERO, residue: RESIDUE_HALF, lsdw: 0, sign: false, expected_round_up: true },
+    TC { rounding: Round::ROUND_AWAY_FROM_ZERO, residue: RESIDUE_HALF, lsdw: 3, sign: true, expected_round_up: true },
+    TC { rounding: Round::ROUND_AWAY_FROM_ZERO, residue: RESIDUE_HALF, lsdw: 5, sign: false, expected_round_up: true },
+    TC { rounding: Round::ROUND_AWAY_FROM_ZERO, residue: RESIDUE_HALF, lsdw: 8, sign: true, expected_round_up: true },
+    TC { rounding: Round::ROUND_AWAY_FROM_ZERO, residue: RESIDUE_GT_HALF, lsdw: 0, sign: false, expected_round_up: true },
+    TC { rounding: Round::ROUND_AWAY_FROM_ZERO, residue: RESIDUE_GT_HALF, lsdw: 3, sign: true, expected_round_up: true },
+    TC { rounding: Round::ROUND_AWAY_FROM_ZERO, residue: RESIDUE_GT_HALF, lsdw: 5, sign: false, expected_round_up: true },
+    TC { rounding: Round::ROUND_AWAY_FROM_ZERO, residue: RESIDUE_GT_HALF, lsdw: 8, sign: true, expected_round_up: true },
+    TC { rounding: Round::ROUND_AWAY_FROM_ZERO, residue: RESIDUE_EXACT, lsdw: 0, sign: false, expected_round_up: false },
+    TC { rounding: Round::ROUND_AWAY_FROM_ZERO, residue: RESIDUE_EXACT, lsdw: 3, sign: true, expected_round_up: false },
+    TC { rounding: Round::ROUND_AWAY_FROM_ZERO, residue: RESIDUE_EXACT, lsdw: 5, sign: false, expected_round_up: false },
+    TC { rounding: Round::ROUND_AWAY_FROM_ZERO, residue: RESIDUE_EXACT, lsdw: 8, sign: true, expected_round_up: false },
 ];
 
 #[test]

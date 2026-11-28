@@ -12,6 +12,7 @@
 // n = i64::MIN follows the rules (overflow / full underflow / +-1) instead of
 // overflowing.
 
+use super::round05_up::round05Up_finish_ctxnull;
 use super::*;
 use crate::primitive::*;
 
@@ -40,6 +41,12 @@ pub(crate) fn d128_pown_rnd_ctxnull(
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> D128 {
+    if rounding == Round::ROUND_05_UP {
+        // Cold route: toward zero, then fix the last digit (round05_up.rs).
+        let tz = Context::with_rounding(Round::ROUND_TOWARD_ZERO);
+        let t = d128_pown_rnd_ctxnull(x, n, Round::ROUND_TOWARD_ZERO, Some(&tz));
+        return round05Up_finish_ctxnull(t, &tz, ctxnull);
+    }
     if d128_isFIN(x) {
         if d128_isZER(x) {
             return pownZER(x, n, ctxnull);

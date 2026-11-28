@@ -5,6 +5,7 @@
 // in directed modes (CrossPlatformArchitecture.md Section 12, "Transcendental
 // Accuracy").
 
+use super::round05_up::round05Up_finish_ctxnull;
 use super::*;
 use crate::primitive::*;
 
@@ -25,6 +26,12 @@ pub(crate) fn d128_ln_ctx(x: D128, ctx: &Context) -> D128 {
 /// the caller's rounding. Correctly rounded, except within the documented 1-ulp
 /// gap (CrossPlatformArchitecture.md, "Transcendental accuracy").
 pub(crate) fn d128_ln_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
+    if rounding == Round::ROUND_05_UP {
+        // Cold route: toward zero, then fix the last digit (round05_up.rs).
+        let tz = Context::with_rounding(Round::ROUND_TOWARD_ZERO);
+        let t = d128_ln_rnd_ctxnull(x, Round::ROUND_TOWARD_ZERO, Some(&tz));
+        return round05Up_finish_ctxnull(t, &tz, ctxnull);
+    }
     logDispatch(x, false, rounding, ctxnull)
 }
 
@@ -40,6 +47,12 @@ pub(crate) fn d128_log10_ctx(x: D128, ctx: &Context) -> D128 {
     d128_log10_rnd_ctxnull(x, ctx.round, Some(ctx))
 }
 pub(crate) fn d128_log10_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
+    if rounding == Round::ROUND_05_UP {
+        // Cold route: toward zero, then fix the last digit (round05_up.rs).
+        let tz = Context::with_rounding(Round::ROUND_TOWARD_ZERO);
+        let t = d128_log10_rnd_ctxnull(x, Round::ROUND_TOWARD_ZERO, Some(&tz));
+        return round05Up_finish_ctxnull(t, &tz, ctxnull);
+    }
     logDispatch(x, true, rounding, ctxnull)
 }
 

@@ -9,6 +9,7 @@
 // u64, so n = i64::MIN gives shifts = 63, and rootnExact's exponent arithmetic
 // (q * 2^shifts, a * 2^shifts) is i128, where Swift's << drops bits silently.
 
+use super::round05_up::round05Up_finish_ctxnull;
 use super::*;
 use crate::primitive::*;
 
@@ -33,6 +34,12 @@ pub(crate) fn d128_rootn_rnd_ctxnull(
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> D128 {
+    if rounding == Round::ROUND_05_UP {
+        // Cold route: toward zero, then fix the last digit (round05_up.rs).
+        let tz = Context::with_rounding(Round::ROUND_TOWARD_ZERO);
+        let t = d128_rootn_rnd_ctxnull(x, n, Round::ROUND_TOWARD_ZERO, Some(&tz));
+        return round05Up_finish_ctxnull(t, &tz, ctxnull);
+    }
     if n == 0 {
         return ctxSignalInvalidOperation_ctxnull(
             ctxnull,

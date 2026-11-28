@@ -3,6 +3,7 @@
 // forms fold in rounding/context. divideInteger and the remainders never round: the
 // result is exact or NaN.
 
+use super::round05_up::round05Up_finish_ctxnull;
 use super::*;
 use crate::primitive::*;
 
@@ -545,6 +546,12 @@ pub(crate) fn d128_divide_rnd_ctxnull(
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> D128 {
+    if rounding == Round::ROUND_05_UP {
+        // Cold route: toward zero, then fix the last digit (round05_up.rs).
+        let tz = Context::with_rounding(Round::ROUND_TOWARD_ZERO);
+        let t = d128_divide_rnd_ctxnull(x, y, Round::ROUND_TOWARD_ZERO, Some(&tz));
+        return round05Up_finish_ctxnull(t, &tz, ctxnull);
+    }
     let result_sign = d128_signFlag(x) != d128_signFlag(y);
     if bothFinite(x, y) {
         if d128_isNotZER(x) && d128_isNotZER(y) {

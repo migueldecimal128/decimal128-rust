@@ -5,6 +5,7 @@
 // product as a wide U256, widens a to U256, aligns, adds and finalizes once, so the
 // whole fma rounds exactly once.
 
+use super::round05_up::round05Up_finish_ctxnull;
 use super::*;
 use crate::primitive::*;
 
@@ -18,6 +19,12 @@ pub(crate) fn d128_fma_rnd_ctxnull(
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> D128 {
+    if rounding == Round::ROUND_05_UP {
+        // Cold route: toward zero, then fix the last digit (round05_up.rs).
+        let tz = Context::with_rounding(Round::ROUND_TOWARD_ZERO);
+        let t = d128_fma_rnd_ctxnull(x, y, a, Round::ROUND_TOWARD_ZERO, Some(&tz));
+        return round05Up_finish_ctxnull(t, &tz, ctxnull);
+    }
     let prod = mul_256_128x128(x.ubdLo64, d128_hi49(x), y.ubdLo64, d128_hi49(y));
     let prod_q_exp = d128_qExp(x).wrapping_add(d128_qExp(y));
     let prod_sign_flag = d128_signFlag(x) != d128_signFlag(y);

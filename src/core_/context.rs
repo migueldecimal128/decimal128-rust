@@ -71,6 +71,20 @@ impl Context {
         self.flags.set(f);
     }
 
+    /// Clears one exception flag in this context's sink.
+    pub(crate) fn clear_exception(&self, exception: Exception754) {
+        let mut f = self.flags.get();
+        f.clear(exception);
+        self.flags.set(f);
+    }
+
+    /// Adds every flag in the raw word `bits` to this context's sink.
+    pub(crate) fn merge_raw(&self, bits: i64) {
+        let mut f = self.flags.get();
+        f.bits |= bits;
+        self.flags.set(f);
+    }
+
     /// Whether the given exception flag is currently set.
     pub(crate) fn isSet(&self, exception: Exception754) -> bool {
         self.flags.get().isSet(exception)
