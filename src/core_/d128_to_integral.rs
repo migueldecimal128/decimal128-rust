@@ -608,7 +608,11 @@ pub(crate) fn d128_toUInt64TowardNegativeSignalInexact_ctxnull(
 
 /// `convertToInteger` (unsigned) in any rounding direction, including the GDAS
 /// extensions that have no IEEE 754 named operation (round-up, round-05up).
-pub(crate) fn d128_toUInt64_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> u64 {
+pub(crate) fn d128_toUInt64_rnd_ctxnull(
+    x: D128,
+    rounding: Round,
+    ctxnull: Option<&Context>,
+) -> u64 {
     d128ConvertToUInt64_ctxnull(x, rounding, true, ctxnull)
 }
 

@@ -5,22 +5,22 @@
 use super::Decimal128;
 use crate::core_::Round;
 use crate::core_::{
-    d128_add_rnd, d128_divide_rnd, d128_multiply_rnd, d128_quantize_rnd,
-    d128_roundToIntegral_rnd, d128_roundToIntegralTiesToAway, d128_roundToIntegralTiesToEven,
+    d128_add_rnd, d128_divide_rnd, d128_multiply_rnd, d128_quantize_rnd, d128_roundToIntegral_rnd,
+    d128_roundToIntegralTiesToAway, d128_roundToIntegralTiesToEven,
     d128_roundToIntegralTowardNegative, d128_roundToIntegralTowardPositive,
-    d128_roundToIntegralTowardZero, d128_subtract_rnd, d128_toInt64TiesToAway_ctxnull,
+    d128_roundToIntegralTowardZero, d128_subtract_rnd, d128_toInt64_rnd_ctxnull,
+    d128_toInt64SignalInexact_rnd_ctxnull, d128_toInt64TiesToAway_ctxnull,
     d128_toInt64TiesToAwaySignalInexact_ctxnull, d128_toInt64TiesToEven_ctxnull,
     d128_toInt64TiesToEvenSignalInexact_ctxnull, d128_toInt64TowardNegative_ctxnull,
     d128_toInt64TowardNegativeSignalInexact_ctxnull, d128_toInt64TowardPositive_ctxnull,
     d128_toInt64TowardPositiveSignalInexact_ctxnull, d128_toInt64TowardZero_ctxnull,
-    d128_toInt64TowardZeroSignalInexact_ctxnull, d128_toUInt64TiesToAway_ctxnull,
+    d128_toInt64TowardZeroSignalInexact_ctxnull, d128_toUInt64_rnd_ctxnull,
+    d128_toUInt64SignalInexact_rnd_ctxnull, d128_toUInt64TiesToAway_ctxnull,
     d128_toUInt64TiesToAwaySignalInexact_ctxnull, d128_toUInt64TiesToEven_ctxnull,
     d128_toUInt64TiesToEvenSignalInexact_ctxnull, d128_toUInt64TowardNegative_ctxnull,
     d128_toUInt64TowardNegativeSignalInexact_ctxnull, d128_toUInt64TowardPositive_ctxnull,
     d128_toUInt64TowardPositiveSignalInexact_ctxnull, d128_toUInt64TowardZero_ctxnull,
-    d128_toUInt64TowardZeroSignalInexact_ctxnull, d128_toInt64_rnd_ctxnull,
-    d128_toInt64SignalInexact_rnd_ctxnull, d128_toUInt64_rnd_ctxnull,
-    d128_toUInt64SignalInexact_rnd_ctxnull,
+    d128_toUInt64TowardZeroSignalInexact_ctxnull,
 };
 
 /// A rounding direction for inexact results: the five IEEE 754-2019 directions

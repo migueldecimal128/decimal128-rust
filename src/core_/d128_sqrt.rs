@@ -4,7 +4,6 @@
 // result for every input. An exact (perfect-square) result is then reduced toward the
 // GDAS ideal exponent floor(Q/2).
 
-use super::round05_up::round05Up_finish_ctxnull;
 use super::context::{Context, ctxNanOperand1_ctxnull, ctxSignalInvalidOperation_ctxnull};
 use super::d128::{
     D128, D128_POS_INFINITY, D128_QNAN0, d128_digitLen, d128_isFIN, d128_isINF, d128_isNAN,
@@ -14,6 +13,7 @@ use super::d128_strip_trailing_zeros::d128_stripTrailingZeros;
 use super::finalize::finalize_256_ctxnull;
 use super::invalid_cause::InvalidCause;
 use super::round::Round;
+use super::round05_up::round05Up_finish_ctxnull;
 use super::u256_sqrt::sqrtFloorScaled;
 use crate::primitive::u256DivRem128;
 use crate::primitive::{RESIDUE_EXACT, U128, U256, isZero_bool_128};

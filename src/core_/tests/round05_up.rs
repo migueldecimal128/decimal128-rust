@@ -40,7 +40,13 @@ fn round05_up_last_digit() {
         let r = round05Up_fromTowardZero(t, tc.inexact);
         let expected = tc.coeff + if tc.expected_up { 1 } else { 0 };
         let e = D128::from_sign_qexp_coeff(tc.sign, -3, fromLoHi_128_64x64(expected, 0));
-        assert!(d128_bitwiseEQ(r, e), "coeff:{} sign:{} inexact:{}", tc.coeff, tc.sign, tc.inexact);
+        assert!(
+            d128_bitwiseEQ(r, e),
+            "coeff:{} sign:{} inexact:{}",
+            tc.coeff,
+            tc.sign,
+            tc.inexact
+        );
     }
 }
 
@@ -71,14 +77,29 @@ fn round05_up_wide_coefficient() {
         let c = fromLoHi_128_64x64(tc.dw0, tc.dw1);
         let t = D128::from_sign_qexp_coeff(false, 0, c);
         let r = round05Up_fromTowardZero(t, true);
-        let e = if tc.multiple_of_5 { add_128_128x128(c.dw0(), c.dw1(), 1, 0) } else { c };
-        assert!(d128_bitwiseEQ(r, D128::from_sign_qexp_coeff(false, 0, e)), "dw1:{} dw0:{}", tc.dw1, tc.dw0);
+        let e = if tc.multiple_of_5 {
+            add_128_128x128(c.dw0(), c.dw1(), 1, 0)
+        } else {
+            c
+        };
+        assert!(
+            d128_bitwiseEQ(r, D128::from_sign_qexp_coeff(false, 0, e)),
+            "dw1:{} dw0:{}",
+            tc.dw1,
+            tc.dw0
+        );
     }
 }
 
 // Non-finite results pass through, even when inexact.
 #[test]
 fn round05_up_non_finite() {
-    assert!(d128_bitwiseEQ(round05Up_fromTowardZero(D128_POS_INFINITY, true), D128_POS_INFINITY));
-    assert!(d128_bitwiseEQ(round05Up_fromTowardZero(D128_QNAN0, true), D128_QNAN0));
+    assert!(d128_bitwiseEQ(
+        round05Up_fromTowardZero(D128_POS_INFINITY, true),
+        D128_POS_INFINITY
+    ));
+    assert!(d128_bitwiseEQ(
+        round05Up_fromTowardZero(D128_QNAN0, true),
+        D128_QNAN0
+    ));
 }

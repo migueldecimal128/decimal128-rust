@@ -48,7 +48,10 @@ pub(crate) fn round05Up_fromTowardZero(truncated: D128, inexact: bool) -> D128 {
     // of the high word, leaving the sign and exponent alone.
     let lo = truncated.ubdLo64.wrapping_add(1);
     let hi = truncated.ubdHi64.wrapping_add(if lo == 0 { 1 } else { 0 });
-    let r = D128 { ubdLo64: lo, ubdHi64: hi };
+    let r = D128 {
+        ubdLo64: lo,
+        ubdHi64: hi,
+    };
     verify!("", d128_qExp(r) == d128_qExp(truncated));
     r
 }
@@ -62,7 +65,11 @@ pub(crate) fn round05Up_mergeFlags_ctxnull(local: &Context, ctxnull: Option<&Con
 
 /// Finishes the route: merges the local flags into ctxnull and applies
 /// round05Up_fromTowardZero with the local inexact flag.
-pub(crate) fn round05Up_finish_ctxnull(truncated: D128, local: &Context, ctxnull: Option<&Context>) -> D128 {
+pub(crate) fn round05Up_finish_ctxnull(
+    truncated: D128,
+    local: &Context,
+    ctxnull: Option<&Context>,
+) -> D128 {
     round05Up_mergeFlags_ctxnull(local, ctxnull);
     round05Up_fromTowardZero(truncated, local.isSet(Exception754::INEXACT))
 }
