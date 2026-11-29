@@ -1,12 +1,13 @@
 //! The public `Decimal128` value type (`WrapperLayer.md §2.1`, §4.1–§4.4). A
 //! `Copy` value struct encapsulating the engine `D128` (decision D-R9): wrapping
 //! is zero-cost (two `i64`s). Carries construction, the well-known values, the
-//! operator triad, IEEE `PartialEq`/`PartialOrd` (matching `f64`), the
-//! three-form arithmetic methods, classification/sign/quantum, integer
+//! operator triad, IEEE `PartialEq`/`PartialOrd` (matching `f64`), `Hash`
+//! consistent with `==`, the three-form arithmetic methods, classification/sign/quantum, integer
 //! conversion, and the static min/max. (Comparison lives in `ordering`, math in
 //! `math`, interchange in `interchange`, formatting in `format`.)
 
 use core::cmp::Ordering;
+use core::hash::{Hash, Hasher};
 use core::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Rem, Sub, SubAssign};
 
 use super::{DecimalClass, DecimalContext, Rounding};
@@ -26,7 +27,7 @@ use crate::core_::{
     d128_minimumNumber, d128_quantumInt_ctxnull, d128_roundToIntegralTowardZero, d128_signFlag,
     d128_toInt64TowardZero_ctxnull, d128_toUInt64TowardZero_ctxnull,
 };
-use crate::core_::{d128_parse, d128_parseOrNaN, decimalFNZ_128};
+use crate::core_::{d128_hashKey, d128_parse, d128_parseOrNaN, decimalFNZ_128};
 use crate::primitive::{U128, isLt_pow10_34_bool_128};
 
 /// An IEEE 754-2019 decimal128 floating-point value.
@@ -144,13 +145,26 @@ impl From<u32> for Decimal128 {
     }
 }
 
-// MARK: - IEEE equality / ordering (matches f64; no Eq/Ord/Hash)
+// MARK: - IEEE equality / ordering (matches f64; no Eq/Ord), and Hash consistent with ==
 
 impl PartialEq for Decimal128 {
     /// IEEE 754 equality: `+0 == -0`, and NaN compares unequal to everything, itself included. For
     /// an ordering that includes NaN and distinguishes cohorts, use `total_cmp`.
     fn eq(&self, other: &Decimal128) -> bool {
         d128_isEqual(self.core, other.core)
+    }
+}
+
+impl Hash for Decimal128 {
+    /// Feeds `state` so that values equal under `==` hash equal: every member of a cohort (`1.0`,
+    /// `1.00`, `100E-2`) and both zeros hash alike. Every NaN, whatever its sign, payload or
+    /// signaling bit, hashes alike, so the hash is a pure function of the value; a NaN still never
+    /// compares equal under `==`.
+    ///
+    /// The hash is over the canonical key (WrapperLayer.md Section 4.2), never over the stored
+    /// words.
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        d128_hashKey(self.core).hash(state);
     }
 }
 

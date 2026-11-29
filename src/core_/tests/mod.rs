@@ -24,6 +24,7 @@ mod finance;
 mod fits_int64;
 #[cfg(feature = "std")]
 mod golden_log_exp;
+mod hash;
 mod nan_paren_payload;
 mod non_finite_payload;
 mod parse_residual;
