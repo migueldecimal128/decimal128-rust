@@ -1,7 +1,7 @@
 // hashKey, a non-computational operation: the canonical hash key of a value
 // (WrapperLayer.md Section 4.2). Two values have equal keys exactly when they
-// compare equal under IEEE ==, or are both NaN. The wrapper hashes the key,
-// never the stored words.
+// compare equal under IEEE ==, or are both NaN. A hash is built over the key,
+// never over the stored words.
 
 use super::d128::{D128, d128_hi49, d128_isFinite, d128_isNAN, d128_qExp, d128_signBit};
 use crate::primitive::strip_s128sc_128;
@@ -45,13 +45,15 @@ pub(crate) struct HashKey {
     pub(crate) tag: i64,
 }
 
-#[inline(always)]
-fn hashKeyOf(coeffDw0: i64, coeffDw1: i64, exp: i64, tag: i64) -> HashKey {
-    HashKey {
-        coeffDw0,
-        coeffDw1,
-        exp,
-        tag,
+impl HashKey {
+    #[inline(always)]
+    fn new(coeffDw0: i64, coeffDw1: i64, exp: i64, tag: i64) -> HashKey {
+        HashKey {
+            coeffDw0,
+            coeffDw1,
+            exp,
+            tag,
+        }
     }
 }
 
@@ -69,24 +71,25 @@ fn hashKeyOf(coeffDw0: i64, coeffDw1: i64, exp: i64, tag: i64) -> HashKey {
 pub(crate) fn d128_hashKey(x: D128) -> HashKey {
     if !d128_isFinite(x) {
         if d128_isNAN(x) {
-            return hashKeyOf(0, 0, 0, HASHKEY_NAN);
+            return HashKey::new(0, 0, 0, HASHKEY_NAN);
         }
-        return hashKeyOf(0, 0, 0, HASHKEY_POS_INF + d128_signBit(x));
+        return HashKey::new(0, 0, 0, HASHKEY_POS_INF + d128_signBit(x));
     }
     let cDw0 = x.ubdLo64;
     let cDw1 = d128_hi49(x);
     if (cDw0 | cDw1) == 0 {
-        return hashKeyOf(0, 0, 0, HASHKEY_POS);
+        return HashKey::new(0, 0, 0, HASHKEY_POS);
     }
     let tag = d128_signBit(x);
     let exp = d128_qExp(x);
     if cDw1 == 0 {
         let c = cDw0 as u64;
-        if c.wrapping_mul(INV5_64).rotate_right(1) > MAX_QUOT10_64 {
-            return hashKeyOf(cDw0, 0, exp, tag);
+        let q = c.wrapping_mul(INV5_64);
+        if ((q >> 1) | (q << 63)) > MAX_QUOT10_64 {
+            return HashKey::new(cDw0, 0, exp, tag);
         }
         let (stripped, count) = u64StripAllTrailingZeroDigits(c);
-        return hashKeyOf(stripped as i64, 0, exp + count, tag);
+        return HashKey::new(stripped as i64, 0, exp + count, tag);
     }
     // Both tests are folded into one bit so the common exit takes no branch on
     // the parity of the coefficient.
@@ -97,13 +100,13 @@ pub(crate) fn d128_hashKey(x: D128) -> HashKey {
         0
     };
     if (notMul5 | (cDw0 & 1)) != 0 {
-        return hashKeyOf(cDw0, cDw1, exp, tag);
+        return HashKey::new(cDw0, cDw1, exp, tag);
     }
     let ss = strip_s128sc_128(cDw0, cDw1, 33);
-    hashKeyOf(ss.strippedDw0, ss.strippedDw1, exp + ss.stripCount, tag)
+    HashKey::new(ss.strippedDw0, ss.strippedDw1, exp + ss.stripCount, tag)
 }
 
-/// Removes every trailing zero digit of `c`, a non-zero multiple of 10, and
+/// Removes every trailing zero digit of `c0`, a non-zero multiple of 10, and
 /// returns the stripped value and the count removed. After the first division by
 /// 10 at most 18 zeros remain, and exact tests at 10^16, 10^8, 10^4, 10^2 and 10,
 /// each taken when it divides, remove any such count. Every divisor is a constant,

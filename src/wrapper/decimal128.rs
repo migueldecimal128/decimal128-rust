@@ -156,15 +156,15 @@ impl PartialEq for Decimal128 {
 }
 
 impl Hash for Decimal128 {
-    /// Feeds `state` so that values equal under `==` hash equal: every member of a cohort (`1.0`,
+    /// Feeds `hasher` so that values equal under `==` hash equal: every member of a cohort (`1.0`,
     /// `1.00`, `100E-2`) and both zeros hash alike. Every NaN, whatever its sign, payload or
     /// signaling bit, hashes alike, so the hash is a pure function of the value; a NaN still never
     /// compares equal under `==`.
     ///
     /// The hash is over the canonical key (WrapperLayer.md Section 4.2), never over the stored
     /// words.
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        d128_hashKey(self.core).hash(state);
+    fn hash<H: Hasher>(&self, hasher: &mut H) {
+        d128_hashKey(self.core).hash(hasher);
     }
 }
 
