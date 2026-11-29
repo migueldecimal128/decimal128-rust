@@ -90,15 +90,15 @@ pub(crate) fn d128_multiply_slow_tte(x: D128, y: D128) -> D128 {
     let p3 = p3.wrapping_add(c);
 
     // a = floor(p / 2^s), below 2^127.
-    let s = RECIP10_128_S[(j & 63) as usize] as u32;
+    let s = recip10_128_s(j & 63) as u32;
     let (u0, u1, u2) = if s >= 64 { (p1, p2, p3) } else { (p0, p1, p2) };
     let sh = s & 63;
     let a0 = (u0 >> sh) | shl64(u1, 64 - sh);
     let a1 = (u1 >> sh) | shl64(u2, 64 - sh);
 
     // qe = floor(a * m / 2^128).
-    let m0 = RECIP10_128_M[((j << 1) & 127) as usize] as u64;
-    let m1 = RECIP10_128_M[(((j << 1) | 1) & 127) as usize] as u64;
+    let m0 = recip10_128_m((j << 1) & 127);
+    let m1 = recip10_128_m(((j << 1) | 1) & 127);
     let (h00, _) = mul64(a0, m0);
     let (h01, l01) = mul64(a0, m1);
     let (h10, l10) = mul64(a1, m0);
