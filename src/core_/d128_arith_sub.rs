@@ -22,11 +22,19 @@ pub(crate) fn d128_subtract_tte(x: D128, y: D128) -> D128 {
     d128_subtract_slow_tte(x, y)
 }
 
-/// The ties-to-even subtract past its first path, in one frame: add's shared body
-/// addSub_slow_tte with y's sign flipped.
+/// The ties-to-even subtract past its first path: the word paths of add's shared body
+/// addSub_slow_tte with y's sign flipped, in a frameless leaf. Everything else goes on
+/// to d128_subtract_rest_tte.
 #[inline(never)]
 pub(crate) fn d128_subtract_slow_tte(x: D128, y: D128) -> D128 {
     addSub_slow_tte(x, y, true)
+}
+
+/// The ties-to-even subtract past its word paths, in one frame: add's shared body
+/// addSub_rest_tte with y's sign flipped.
+#[inline(never)]
+pub(crate) fn d128_subtract_rest_tte(x: D128, y: D128) -> D128 {
+    addSub_rest_tte(x, y, true)
 }
 #[inline(always)]
 pub(crate) fn d128_subtract_rnd(x: D128, y: D128, rnd: Round) -> D128 {

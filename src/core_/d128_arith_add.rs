@@ -22,11 +22,18 @@ pub(crate) fn d128_add_tte(x: D128, y: D128) -> D128 {
     d128_add_slow_tte(x, y)
 }
 
-/// The ties-to-even add past its first path, in one frame: the shared body
-/// addSub_slow_tte.
+/// The ties-to-even add past its first path: the word paths of the shared body
+/// addSub_slow_tte, in a frameless leaf. Everything else goes on to d128_add_rest_tte.
 #[inline(never)]
 pub(crate) fn d128_add_slow_tte(x: D128, y: D128) -> D128 {
     addSub_slow_tte(x, y, false)
+}
+
+/// The ties-to-even add past its word paths, in one frame: the shared body
+/// addSub_rest_tte.
+#[inline(never)]
+pub(crate) fn d128_add_rest_tte(x: D128, y: D128) -> D128 {
+    addSub_rest_tte(x, y, false)
 }
 
 const ADDSUB_TTE_SIGN: i64 = 1 << 49;
@@ -34,10 +41,10 @@ const ADDSUB_TTE_HI49: u64 = (1 << 49) - 1;
 const ADDSUB_TTE_EXP_MASK: i64 = !((1i64 << 50) - 1); // the qExp field of a high word
 
 /// The ties-to-even add and subtract without a context past their inline first path
-/// (GoUbdKernelGapWorkOrder.md L4, L5): one body, inlined into d128_add_slow_tte and
-/// d128_subtract_slow_tte. Go writes the body twice (its inliner stops at cost 80);
-/// Rust shares it. is_sub flips y's sign (x - y = x + (-y)) and picks the subtract slow
-/// entry; both callers pass a constant.
+/// (GoUbdKernelGapWorkOrder.md L4, L5): the word paths, inlined into d128_add_slow_tte
+/// and d128_subtract_slow_tte. Go writes the body twice (its inliner stops at cost 80);
+/// Rust shares it. is_sub flips y's sign (x - y = x + (-y)) and picks the subtract
+/// entries; both callers pass a constant.
 ///
 /// The word paths take two finite operands with one-word coefficients (their high
 /// words hold no coefficient bits, which also excludes the specials): one exponent (a
@@ -46,14 +53,13 @@ const ADDSUB_TTE_EXP_MASK: i64 = !((1i64 << 50) - 1); // the qExp field of a hig
 /// other added or subtracted: no magnitude comparison and no digit count. The result
 /// is at the smaller exponent, the preferred one, so it is exact; one that needs 35
 /// digits or more (it would round) goes on. An exact cancellation is +0, as rounding
-/// ties to even gives. Then coefficients of up to two words at one exponent: the
-/// two-word sum, or the two-word difference chosen by selects, which cannot reach
-/// 10^34. Then those whose exponents are close enough that the scaled operand still has
-/// at most 34 digits: the same arithmetic in two words, also exact. Then the rounding
-/// case (L5). Everything else goes to the
-/// general slow entry, which gets y itself: a NaN y never reaches the paths here (its
-/// high word holds coefficient bits), so subtract's flip never changes which NaN is
-/// returned.
+/// ties to even gives.
+///
+/// Everything else is one tail call to d128_add_rest_tte or d128_subtract_rest_tte, a
+/// frame of its own: the word paths need no callee-saved registers, so the slow entries
+/// stay frameless leaves and do not pay the general body's register saves
+/// (DecimalAnnexComparisonWorkOrder.md §3.2). On same-exponent data the word paths are
+/// most of the slow-path traffic.
 #[inline(always)]
 pub(crate) fn addSub_slow_tte(x: D128, y: D128, is_sub: bool) -> D128 {
     let xh = x.ubdHi64;
@@ -119,6 +125,30 @@ pub(crate) fn addSub_slow_tte(x: D128, y: D128, is_sub: bool) -> D128 {
             }
         }
     }
+    if is_sub {
+        d128_subtract_rest_tte(x, y)
+    } else {
+        d128_add_rest_tte(x, y)
+    }
+}
+
+/// The ties-to-even add and subtract past the word paths of addSub_slow_tte: one body,
+/// inlined into d128_add_rest_tte and d128_subtract_rest_tte. is_sub flips y's sign, as
+/// there. First coefficients of up to two words at one exponent: the two-word sum, or
+/// the two-word difference chosen by selects, which cannot reach 10^34. Then those whose
+/// exponents are close enough that the scaled operand still has at most 34 digits: the
+/// same arithmetic in two words, also exact. Then the rounding case (L5). Everything
+/// else goes to the general slow entry, which gets y itself: a NaN y never reaches the
+/// paths here (its high word holds coefficient bits), so subtract's flip never changes
+/// which NaN is returned.
+#[inline(always)]
+pub(crate) fn addSub_rest_tte(x: D128, y: D128, is_sub: bool) -> D128 {
+    let xh = x.ubdHi64;
+    let yh = if is_sub {
+        y.ubdHi64 ^ ADDSUB_TTE_SIGN
+    } else {
+        y.ubdHi64
+    };
     'slow: {
         if !bothFinite(x, y) {
             break 'slow;
