@@ -16,7 +16,11 @@
 // ranges. Scoped to this tier and its submodules.
 #![allow(non_snake_case, non_camel_case_types, non_upper_case_globals)]
 #![allow(clippy::upper_case_acronyms)]
-#![allow(clippy::too_many_arguments, clippy::manual_range_contains)]
+#![allow(
+    clippy::too_many_arguments,
+    clippy::manual_range_contains,
+    clippy::manual_rotate
+)]
 
 #[cfg(feature = "std")]
 mod basic_finance;
