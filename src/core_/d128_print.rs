@@ -17,7 +17,9 @@ use super::d128_constants::{
 use super::integer_parse_print::{
     ASCII_BCE, AsciiBuffer, renderTailDigitsBeforeIndex, u64ToASCII, u128ToASCII, uIntToASCII,
 };
-use crate::primitive::{U128, cmp_int_128x128, digitLen_int_32, digitLen_int_128, isZero_bool_128};
+use crate::primitive::{
+    U128, cmp_int_128x128, digitLen_int_32, digitLen_int_128, isZero_bool_128, umulHi_64_64x64,
+};
 
 pub(crate) const FORMAT_AUTO: i64 = 0;
 pub(crate) const FORMAT_EXPONENTIAL: i64 = 1;
@@ -47,8 +49,172 @@ fn ascii_to_string(ascii: &AsciiBuffer, length: i64) -> String {
         .to_string()
 }
 
+// ---- 64-bit coefficient fast path ----
+//
+// Plain output (an integer, or digits with a decimal point and no exponent) of a finite
+// value whose coefficient fits in 64 bits (at most 20 digits) is written into the
+// scratch buffer with 8-byte word stores. The coefficient becomes up to three 8-digit
+// lanes held in registers: l0 (top, at most 4 digits), l1, l2 (low 8 digits), read as a
+// 24-character, zero-padded digit string. A lane is one 64-bit word whose bytes are
+// ASCII digits, first digit in the low byte. Any 8-character window of the digit
+// string is a funnel shift across two lanes, so nothing is read back from memory. Each
+// store may write up to 7 bytes past the characters it owns; a later store covers
+// them, or they lie past the returned length. The furthest byte written is ascii[31].
+// Everything else goes to d128ToString.
+
+const LANE_DIGIT_ZEROS: u64 = 0x3030303030303030;
+const LANE_ZERO_POINT_ZEROS: u64 = 0x3030303030302E30; // "0.000000"
+const M_U64_DIV_1E4_LANE: u64 = 0x346DC5D63886594B;
+const M_U64_DIV_1E8_LANE: u64 = 0xABCC77118461CEFD;
+const LANE_1E8: u64 = 100000000;
+// Every store offset is at most 31; the mask states it so the 8-byte slice needs no check.
+const LANE_STORE_BCE: i64 = 0x1F;
+
+struct Lanes64 {
+    l0: u64,
+    l1: u64,
+    l2: u64,
+}
+
+// Writes the 8 bytes of `lane` to ascii[off..off + 8], low byte first.
+#[inline(always)]
+fn storeLane(ascii: &mut AsciiBuffer, off: i64, lane: u64) {
+    let o = (off & LANE_STORE_BCE) as usize;
+    ascii[o..o + 8].copy_from_slice(&lane.to_le_bytes());
+}
+
+#[inline(always)]
+fn umulHiLane(a: u64, b: u64) -> u64 {
+    umulHi_64_64x64(a as i64, b as i64) as u64
+}
+
+// v < 1e8 -> its 8 decimal digits as one lane. Splits by 1e4 (multiply-high), then
+// divides every packed group by 100 and by 10 at once (multiply-shift-mask).
+#[inline(always)]
+fn render8Lane(v: u64) -> u64 {
+    let hi = umulHiLane(v, M_U64_DIV_1E4_LANE) >> 11;
+    let mut x = hi | (v.wrapping_sub(hi.wrapping_mul(10000)) << 32);
+    let y = (x.wrapping_mul(10486) >> 20) & 0x0000007F0000007F;
+    x = y | (x.wrapping_sub(y.wrapping_mul(100)) << 16);
+    let z = (x.wrapping_mul(103) >> 10) & 0x000F000F000F000F;
+    (z | (x.wrapping_sub(z.wrapping_mul(10)) << 8)) | LANE_DIGIT_ZEROS
+}
+
+// Builds only the lanes `u` needs: one below 1e8, two below 1e16, else three.
+#[inline(always)]
+fn u64ToLanes(u: u64) -> Lanes64 {
+    let mut r = Lanes64 {
+        l0: 0,
+        l1: 0,
+        l2: 0,
+    };
+    if u < LANE_1E8 {
+        r.l2 = render8Lane(u);
+    } else if u < LANE_1E8 * LANE_1E8 {
+        let q1 = umulHiLane(u, M_U64_DIV_1E8_LANE) >> 26;
+        r.l2 = render8Lane(u - q1 * LANE_1E8);
+        r.l1 = render8Lane(q1);
+    } else {
+        let q1 = umulHiLane(u, M_U64_DIV_1E8_LANE) >> 26;
+        r.l2 = render8Lane(u - q1 * LANE_1E8);
+        let q2 = umulHiLane(q1, M_U64_DIV_1E8_LANE) >> 26;
+        r.l1 = render8Lane(q1 - q2 * LANE_1E8);
+        r.l0 = render8Lane(q2);
+    }
+    r
+}
+
+// The 8 characters starting at position p (0..23) of the 24-character digit string.
+#[inline(always)]
+fn laneWindow(lanes: &Lanes64, p: i64) -> u64 {
+    let k = p >> 3;
+    let r = ((p & 7) << 3) as u32;
+    let a = if k == 0 {
+        lanes.l0
+    } else if k == 1 {
+        lanes.l1
+    } else {
+        lanes.l2
+    };
+    let b = if k == 0 {
+        lanes.l1
+    } else if k == 1 {
+        lanes.l2
+    } else {
+        0
+    };
+    (a >> r) | ((b << (56 - r)) << 8)
+}
+
+// Integer output of coefficient u (sign length s) into ascii; returns the length.
+fn toIntegerString64(s: i64, u: u64, ascii: &mut AsciiBuffer) -> i64 {
+    let mut n = digitLen_int_128(u as i64, 0);
+    if n == 0 {
+        n = 1;
+    }
+    let lanes = u64ToLanes(u);
+    let p = 24 - n;
+    let mut j = 0;
+    while j < n {
+        storeLane(ascii, s + j, laneWindow(&lanes, p + j));
+        j += 8;
+    }
+    s + n
+}
+
+// Decimal-point output of an n-digit coefficient u with f digits after the point
+// (f - n <= 5; f <= 6 when n is 0) into ascii; returns the length.
+fn toDecimalPointString64(s: i64, u: u64, n: i64, f: i64, ascii: &mut AsciiBuffer) -> i64 {
+    let lanes = u64ToLanes(u);
+    let p = 24 - n;
+    if n > f {
+        let ip = n - f;
+        let mut j = 0;
+        while j < ip {
+            storeLane(ascii, s + j, laneWindow(&lanes, p + j));
+            j += 8;
+        }
+        ascii[at(s + ip)] = ascii_dot;
+        let dp = s + ip + 1;
+        j = 0;
+        while j < f {
+            storeLane(ascii, dp + j, laneWindow(&lanes, p + ip + j));
+            j += 8;
+        }
+        return s + n + 1;
+    }
+    // "0." then f - n zeros, then the n digits: one prefix word, digits stored over its tail.
+    storeLane(ascii, s, LANE_ZERO_POINT_ZEROS);
+    let dp = s + 2 + (f - n);
+    let mut j = 0;
+    while j < n {
+        storeLane(ascii, dp + j, laneWindow(&lanes, p + j));
+        j += 8;
+    }
+    s + 2 + f
+}
+
 /// Renders `x` as text in `formatStyle`, one of the `FORMAT_*` styles.
 pub(crate) fn d128_format(x: D128, formatStyle: i64) -> String {
+    if (formatStyle == FORMAT_AUTO || formatStyle == FORMAT_ENGINEERING) && d128_isFIN(x) {
+        let c = d128_u128(x);
+        if c.dw1() == 0 {
+            let mut ascii: AsciiBuffer = [0; 64];
+            let s: i64 = if d128_signFlag(x) { 1 } else { 0 };
+            ascii[0] = ascii_minus;
+            let qExp = d128_qExp(x);
+            if qExp == 0 {
+                let len = toIntegerString64(s, c.dw0() as u64, &mut ascii);
+                return ascii_to_string(&ascii, len);
+            }
+            let n = digitLen_int_128(c.dw0(), 0);
+            let eExp = qExp + if n == 0 { 0 } else { n - 1 };
+            if qExp < 0 && eExp >= MIN_PLAIN_EXPONENT {
+                let len = toDecimalPointString64(s, c.dw0() as u64, n, -qExp, &mut ascii);
+                return ascii_to_string(&ascii, len);
+            }
+        }
+    }
     d128ToString(x, formatStyle)
 }
 
