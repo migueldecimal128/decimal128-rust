@@ -798,6 +798,7 @@ fn compare_dec(
     }
 
     let expected = strip_quotes(&case.result);
+    let text = rendered(actual, style);
     let value_ok = if expected.starts_with('#') || expected.starts_with('[') {
         // Hex result (dectest DPD / Intel BID): compare by canonical *value* via
         // the canonical BID pattern (a UBD library canonicalizes DPD on decode).
@@ -823,7 +824,7 @@ fn compare_dec(
         actual.is_nan() && !actual.is_signaling_nan()
     } else if expected == "S" {
         actual.is_signaling_nan()
-    } else if actual.string(style) == expected {
+    } else if text == expected {
         true
     } else if is_format_op(&case.operation) {
         false // for a format op the rendered text IS the thing under test
@@ -836,7 +837,31 @@ fn compare_dec(
         false
     };
 
-    finish(case, value_ok, check_flags, ctx, &actual.string(style), out);
+    let value_ok = value_ok && !text.starts_with("INTO-MISMATCH:");
+    finish(case, value_ok, check_flags, ctx, &text, out);
+}
+
+/// `x.string(style)`, cross-checked against `format_into` and, for the automatic
+/// style, `Display` (FormatIntoWorkOrder.md §2.3 item 2). `format_into` runs into a
+/// 64-byte buffer (in-place render), an exact-fit buffer (scratch-and-copy) and a
+/// one-byte-short buffer (must report `None`). Any disagreement comes back prefixed
+/// `INTO-MISMATCH:`, which fails the case.
+fn rendered(x: Decimal128, style: DecimalStyle) -> String {
+    let text = x.string(style);
+    let want = text.as_bytes();
+    let mut wide = [0u8; 64];
+    let wide_ok =
+        x.format_into(style, &mut wide) == Some(want.len()) && &wide[..want.len()] == want;
+    let mut exact = [0u8; 64];
+    let exact_ok = x.format_into(style, &mut exact[..want.len()]) == Some(want.len())
+        && &exact[..want.len()] == want;
+    let short_ok = want.is_empty() || x.format_into(style, &mut exact[..want.len() - 1]).is_none();
+    let display_ok = style != DecimalStyle::Automatic || x.to_string() == text;
+    if wide_ok && exact_ok && short_ok && display_ok {
+        text
+    } else {
+        format!("INTO-MISMATCH:{text}")
+    }
 }
 
 /// Cairo results are cohort-exact: compare the BID128 pattern against the core

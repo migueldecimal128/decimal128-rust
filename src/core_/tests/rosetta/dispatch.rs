@@ -16,6 +16,20 @@ use crate::primitive::U128;
 use super::case::{Case, Source};
 use super::{dectest, fptest, intel, native};
 
+/// `d128_format(x, style)`, cross-checked against the caller-buffer entry
+/// `d128_formatInto` (FormatIntoWorkOrder.md §2.3 item 1): on a byte mismatch the
+/// text comes back prefixed `INTO-MISMATCH:`, which fails the case.
+fn format_checked(x: D128, style: i64) -> String {
+    let text = d128_format(x, style);
+    let mut out = [0u8; 64];
+    let len = d128_formatInto(x, style, &mut out) as usize;
+    if &out[..len] == text.as_bytes() {
+        text
+    } else {
+        format!("INTO-MISMATCH:{text}")
+    }
+}
+
 /// A dispatched result, observed or expected, tagged by kind (§7).
 enum Val {
     Dec(D128),
@@ -485,7 +499,7 @@ fn dispatch(case: &Case, ctx: &Context) -> Option<(Val, Val, bool)> {
         "tosci" => {
             let x = decode_operand(&case.operands[0], case.source, ctx);
             Some((
-                Val::Str(d128_format(x, FORMAT_AUTO)),
+                Val::Str(format_checked(x, FORMAT_AUTO)),
                 Val::Str(case.result.clone()),
                 false,
             ))
@@ -493,7 +507,7 @@ fn dispatch(case: &Case, ctx: &Context) -> Option<(Val, Val, bool)> {
         "toeng" => {
             let x = decode_operand(&case.operands[0], case.source, ctx);
             Some((
-                Val::Str(d128_format(x, FORMAT_ENGINEERING)),
+                Val::Str(format_checked(x, FORMAT_ENGINEERING)),
                 Val::Str(case.result.clone()),
                 false,
             ))
@@ -857,7 +871,7 @@ fn dispatch(case: &Case, ctx: &Context) -> Option<(Val, Val, bool)> {
         "toexp" => {
             let x = decode_operand(&case.operands[0], case.source, ctx);
             Some((
-                Val::Str(d128_format(x, FORMAT_EXPONENTIAL)),
+                Val::Str(format_checked(x, FORMAT_EXPONENTIAL)),
                 Val::Str(case.result.clone()),
                 false,
             ))
@@ -865,7 +879,7 @@ fn dispatch(case: &Case, ctx: &Context) -> Option<(Val, Val, bool)> {
         "toraw" => {
             let x = decode_operand(&case.operands[0], case.source, ctx);
             Some((
-                Val::Str(d128_format(x, FORMAT_COEFFICIENT_QEXP)),
+                Val::Str(format_checked(x, FORMAT_COEFFICIENT_QEXP)),
                 Val::Str(case.result.clone()),
                 false,
             ))
