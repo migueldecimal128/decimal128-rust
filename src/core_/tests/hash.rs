@@ -217,3 +217,56 @@ fn hash_distinguishes_sign_and_exponent() {
         assert_ne!(hash_of(w(a)), hash_of(w(b)), "{} and {} hash alike", a, b);
     }
 }
+
+// d128_hash64 is unseeded: a fixed function of the value, the same in every
+// process and build. These pinned values (decimal128-c's test_hash) catch a change
+// to the mixing.
+#[test]
+fn hash64_is_fixed() {
+    let pins: &[(&str, u64)] = &[
+        ("1", 0x5AB6_3AD5_4535_5D6A),
+        ("-1", 0x65C1_4DD9_19AD_0E1F),
+        ("0", 0x0000_0000_0000_0000),
+        ("Inf", 0x3ABF_2A20_6506_83E7),
+        ("NaN", 0x4790_0468_A8F0_1875),
+        (
+            "9999999999999999999999999999999999E-6176",
+            0x6207_159F_CDB5_1949,
+        ),
+    ];
+    for &(t, h) in pins {
+        assert_eq!(d128_hash64(d(t)), h, "hash64({})", t);
+    }
+}
+
+// d128_hash64 agrees with ==: cohort members, both zeros and every NaN hash
+// alike; a few values that differ hash apart.
+#[test]
+fn hash64_equal_values_hash_equal() {
+    let groups: &[&[&str]] = &[
+        &["1", "1.00", "100E-2"],
+        &["0", "-0", "0E+10"],
+        &["NaN", "-NaN", "sNaN", "NaN123"],
+        &[
+            "5E6144",
+            "50E6143",
+            "5000000000000000000000000000000000E6111",
+        ],
+    ];
+    for g in groups {
+        let h0 = d128_hash64(d(g[0]));
+        for s in &g[1..] {
+            assert_eq!(d128_hash64(d(s)), h0, "hash64({}) != hash64({})", s, g[0]);
+        }
+    }
+    let pairs: &[(&str, &str)] = &[("1", "-1"), ("1", "10"), ("Inf", "-Inf"), ("0", "1E-6176")];
+    for &(a, b) in pairs {
+        assert_ne!(
+            d128_hash64(d(a)),
+            d128_hash64(d(b)),
+            "{} and {} hash alike",
+            a,
+            b
+        );
+    }
+}

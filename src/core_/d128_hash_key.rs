@@ -137,3 +137,28 @@ fn u64StripAllTrailingZeroDigits(c0: u64) -> (u64, i64) {
     }
     (c, count)
 }
+
+/// An unseeded 64-bit hash of `x`: equal hashes when `d128_isEqual(x, y)`, and
+/// one hash for every NaN. It is a fixed function of the value (the same in
+/// every process): the four fields of `d128_hashKey(x)` mixed by the murmur3
+/// 64-bit finalizer, the same function as decimal128-c's `d128_hash64`.
+/// Decimal128's `Hash` feeds the key to the caller's `Hasher` instead; this is
+/// for a hash that must not change between runs.
+pub(crate) fn d128_hash64(x: D128) -> u64 {
+    let k = d128_hashKey(x);
+    let expTag = ((k.exp as u32 as u64) << 32) | (k.tag as u32 as u64);
+    let mut h = fmix64(k.coeffDw0 as u64);
+    h = fmix64(h ^ k.coeffDw1 as u64);
+    fmix64(h ^ expTag)
+}
+
+/// The murmur3 64-bit finalizer: every input bit affects every output bit.
+#[inline(always)]
+fn fmix64(mut h: u64) -> u64 {
+    h ^= h >> 33;
+    h = h.wrapping_mul(0xFF51_AFD7_ED55_8CCD);
+    h ^= h >> 33;
+    h = h.wrapping_mul(0xC4CE_B9FE_1A85_EC53);
+    h ^= h >> 33;
+    h
+}
