@@ -26,9 +26,8 @@ verify = []
 # 96-bit mantissa ~28 digits, scale 0-28, no Inf/NaN). See
 # decimal128-www/BenchmarkMatrix.md §5.
 rust_decimal = { version = "1", default-features = false, features = ["std"] }
-# Big-integer oracle for the primitive tests (first added for the U320 tests,
-# D48RustWorkOrder.md R-11), as Swift uses bigint-swift and C uses GMP.
-# Test-only: the library stays dependency-free and no_std.
+# Big-integer oracle for the primitive tests (D48RustWorkOrder.md R-11), as Swift
+# uses bigint-swift and C uses GMP. Test-only: the library stays dependency-free and no_std.
 num-bigint = "0.5.1"
 
 # Self-contained comparison bench (manual std::time timing, no Criterion).

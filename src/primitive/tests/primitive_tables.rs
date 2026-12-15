@@ -28,21 +28,6 @@ fn pow10_256_entries_match() {
 }
 
 #[test]
-fn pow10_320_entries_match() {
-    // Region C: 10^78..10^96, indexed by i = p - 78.
-    for p in 78..=96 {
-        let i = p - 78;
-        let v = big256(
-            pow10_320_dw0(i),
-            pow10_320_dw1(i),
-            pow10_320_dw2(i),
-            pow10_320_dw3(i),
-        ) + (ubig(pow10_320_dw4(i)) << 256);
-        assert_eq!(v, ten(p), "10^{p}");
-    }
-}
-
-#[test]
 fn pow5_64_entries_match() {
     // 5^0..5^13.
     for p in 0..=13 {

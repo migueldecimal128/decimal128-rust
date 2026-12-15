@@ -28,4 +28,3 @@ mod u256_mul;
 #[cfg(feature = "std")]
 mod u256_parse_print;
 mod u256_shift;
-mod u320;

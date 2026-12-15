@@ -73,7 +73,6 @@ mod residue;
 mod round;
 mod round05_up;
 mod u256_sqrt;
-mod u320_sqrt;
 
 #[cfg(test)]
 mod tests;
@@ -127,4 +126,3 @@ pub(crate) use residue::*;
 pub(crate) use round::*;
 pub(crate) use round05_up::*;
 pub(crate) use u256_sqrt::*;
-pub(crate) use u320_sqrt::*;

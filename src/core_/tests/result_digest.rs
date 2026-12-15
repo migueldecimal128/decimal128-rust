@@ -10,7 +10,7 @@
 
 use crate::core_::*;
 
-/// SplitMix64, as in the u320 test and digests.md.
+/// SplitMix64, as in digests.md.
 struct DigestRng {
     state: u64,
 }
