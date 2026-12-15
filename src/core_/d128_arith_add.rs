@@ -93,6 +93,14 @@ pub(crate) fn addSub_slow_tte(x: D128, y: D128, is_sub: bool) -> D128 {
         } else {
             (x.ubdLo64 as u64, xh, y.ubdLo64 as u64, yh)
         };
+        // A zero a with b not zero: the exact sum is b as it is, whose exponent is the
+        // smaller, the preferred one (a zero line plus an amount, as in the tax
+        // application). Tested here, where only the gap path pays for it. Two zeros go
+        // on below: the difference gives +0 for opposite signs, and the sum keeps a
+        // shared sign.
+        if al == 0 && bl != 0 {
+            return D128::new(bl as i64, bh);
+        }
         let gap = ((ah >> 50) - (bh >> 50)) as u64;
         if gap <= 19 {
             let (mut hi, mut lo) = mul64(al, pow10_128_dw0(gap as i64) as u64);
