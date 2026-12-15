@@ -385,7 +385,13 @@ fn divExactPow10_128(lo: u64, hi: u64, s: i64) -> (u64, u64) {
         .wrapping_add(hi.wrapping_mul(i0));
     (ql, qh)
 }
+/// A caller whose rounding direction is a variable: ties to even takes
+/// d128_divide_tte's word paths, every other direction the general body.
+#[inline(always)]
 pub(crate) fn d128_divide_rnd(x: D128, y: D128, rnd: Round) -> D128 {
+    if rnd == Round::ROUND_TIES_TO_EVEN {
+        return d128_divide_tte(x, y);
+    }
     d128_divide_rnd_ctxnull(x, y, rnd, None)
 }
 pub(crate) fn d128_divide_ctx(x: D128, y: D128, ctx: &Context) -> D128 {

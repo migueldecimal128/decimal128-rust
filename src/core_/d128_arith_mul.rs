@@ -177,6 +177,12 @@ pub(crate) fn d128_multiply_rnd_ctxnull(
             return D128::from_sign_qexp_coeff(prod_sign_flag, prod_q_exp, prod);
         }
     }
+    if rounding == Round::ROUND_TIES_TO_EVEN && ctxnull.is_none() {
+        // A caller whose rounding direction is a variable: ties to even without a
+        // context takes d128_multiply_tte's wide product. The test above takes every
+        // product d128_multiply_tte's own test does, so it need not be repeated.
+        return d128_multiply_slow_tte(x, y);
+    }
     if rounding == Round::ROUND_05_UP {
         // Checked here, not in the slow entry, so that entry stays as it was.
         return d128_multiply05Up_ctxnull(x, y, ctxnull);

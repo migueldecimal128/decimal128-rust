@@ -377,6 +377,11 @@ pub(crate) fn d128_add_rnd_ctxnull(
         let sum = add_128_128x128(x.ubdLo64, x.ubdHi64, y.ubdLo64, 0);
         return D128::new(sum.dw0(), sum.dw1());
     }
+    if rounding == Round::ROUND_TIES_TO_EVEN && ctxnull.is_none() {
+        // A caller whose rounding direction is a variable: ties to even without a
+        // context takes d128_add_tte's word paths (its inline test is the one above).
+        return d128_add_slow_tte(x, y);
+    }
     if rounding == Round::ROUND_05_UP {
         // Checked here, not in the slow entry, so that entry stays as it was.
         return d128_add05Up_ctxnull(x, y, ctxnull);
