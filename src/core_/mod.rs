@@ -1,8 +1,8 @@
-//! Core tier — the `D128` / `D48` engine.
+//! Core tier — the `D128` engine.
 //!
 //! Required IEEE 754-2019 operations (add/sub/mul/div/fma/sqrt/compare/parse),
-//! the rounding + finalize pipeline, and the `D48` intermediate engine, plus
-//! the math / print / interchange / finance sub-tiers. Crate-private;
+//! the rounding + finalize pipeline, and the multiple-precision evaluation of
+//! the elementary functions, plus the math / print / interchange / finance sub-tiers. Crate-private;
 //! transliterated from the Swift `Core` target.
 //!
 //! Named `core_` (not `core`) to avoid shadowing the `::core` standard library
@@ -40,10 +40,8 @@ mod d128_compound;
 mod d128_constants;
 mod d128_ctx_min_max;
 mod d128_exp;
-mod d128_exp_d48;
 mod d128_hash_key;
 mod d128_log;
-mod d128_log_d48;
 mod d128_logb_scaleb;
 mod d128_logp1_expm1;
 mod d128_min_max;
@@ -51,6 +49,7 @@ mod d128_next_up_down;
 mod d128_non_computational;
 mod d128_parse;
 mod d128_pow;
+mod d128_pow_fixed_point;
 mod d128_pown;
 #[cfg(feature = "std")]
 mod d128_print;
@@ -59,24 +58,16 @@ mod d128_sqrt;
 mod d128_strip_trailing_zeros;
 mod d128_to_integral;
 mod d128_total_order;
-mod d48;
-mod d48_addsub;
-mod d48_compare;
-mod d48_decide;
-mod d48_div;
-mod d48_exp_constants;
-mod d48_finalize;
-mod d48_fma;
-mod d48_log_constants;
-mod d48_round_to_integral;
-mod d48_sqrt;
 mod div_pow10;
+mod elementary_tables;
 mod exception754;
 mod finalize;
 mod finalize_tte;
+mod fixed_point_exp_log;
 mod flags;
 mod integer_parse_print;
 mod invalid_cause;
+mod multi_precision_elementary;
 mod parse_status;
 mod residue;
 mod round;
@@ -92,17 +83,6 @@ pub(crate) use basic_finance::*;
 pub(crate) use bexp_minmax::*;
 pub(crate) use comparison754::*;
 pub(crate) use context::*;
-pub(crate) use d48::*;
-pub(crate) use d48_addsub::*;
-pub(crate) use d48_compare::*;
-pub(crate) use d48_decide::*;
-pub(crate) use d48_div::*;
-pub(crate) use d48_exp_constants::*;
-pub(crate) use d48_finalize::*;
-pub(crate) use d48_fma::*;
-pub(crate) use d48_log_constants::*;
-pub(crate) use d48_round_to_integral::*;
-pub(crate) use d48_sqrt::*;
 pub(crate) use d128::*;
 pub(crate) use d128_arith_add::*;
 pub(crate) use d128_arith_compare::*;
@@ -116,10 +96,8 @@ pub(crate) use d128_compound::*;
 pub(crate) use d128_constants::*;
 pub(crate) use d128_ctx_min_max::*;
 pub(crate) use d128_exp::*;
-pub(crate) use d128_exp_d48::*;
 pub(crate) use d128_hash_key::*;
 pub(crate) use d128_log::*;
-pub(crate) use d128_log_d48::*;
 pub(crate) use d128_logb_scaleb::*;
 pub(crate) use d128_logp1_expm1::*;
 pub(crate) use d128_min_max::*;
@@ -127,6 +105,7 @@ pub(crate) use d128_next_up_down::*;
 pub(crate) use d128_non_computational::*;
 pub(crate) use d128_parse::*;
 pub(crate) use d128_pow::*;
+pub(crate) use d128_pow_fixed_point::*;
 pub(crate) use d128_pown::*;
 #[cfg(feature = "std")]
 pub(crate) use d128_print::*;
@@ -142,6 +121,7 @@ pub(crate) use finalize_tte::*;
 pub(crate) use flags::*;
 pub(crate) use integer_parse_print::*;
 pub(crate) use invalid_cause::*;
+pub(crate) use multi_precision_elementary::*;
 pub(crate) use parse_status::*;
 pub(crate) use residue::*;
 pub(crate) use round::*;

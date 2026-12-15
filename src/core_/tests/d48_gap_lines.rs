@@ -1,12 +1,12 @@
-// D48 gap-line identity (D48RustWorkOrder.md Phase 4 gate; Swift
-// TestD48GapLines, C test_d48_gap_lines). The D48 files in
-// resources/rosetta/native comment out each line the D48 configuration doesn't
-// get right, recording the reference D48 answer:
+// D48 gap lines (D48RustWorkOrder.md Phase 4 gate; Swift TestD48GapLines, C
+// test_d48_gap_lines). The D48 files in resources/rosetta/native comment out each
+// line the D48 configuration doesn't get right, recording the reference D48 answer:
 //   // gap: <line with the correct result> | d48: <D48 result>
 //   // pow-cohort: ...   // compound-1+x: ...   (punchlist bugs, same note shape)
-// Rust must give exactly the recorded D48 answer on every such line (bitwise:
-// value and cohort). A difference -- including a line Rust now gets right -- is
-// a bug in one of the ports.
+// Rust has no D48: every transcendental function is computed in multiple precision
+// as Go's math/decimal computes them (multi_precision_elementary.rs), correctly
+// rounded. So on every such line Rust must give the line's own result, the correct
+// one (bitwise: value and cohort), and never the D48 answer.
 
 use std::collections::BTreeMap;
 
@@ -68,17 +68,18 @@ fn check_file(file: &str) -> (BTreeMap<String, usize>, Vec<String>) {
             continue;
         }
         let body: Vec<&str> = rest[colon + 1..bar].split_whitespace().collect();
-        let d48_text = &rest[bar + " | d48: ".len()..];
         let arrow = body
             .iter()
             .position(|t| *t == "->")
             .unwrap_or_else(|| panic!("no '->': {line}"));
+        assert!(arrow + 1 < body.len(), "bad note line: {line}");
+        let want_text = body[arrow + 1];
         let got = evaluate(body[0], mode(body[1]), &body[2..arrow]);
         *counts.entry(tag.to_string()).or_default() += 1;
-        let want = d128_parse(d48_text).expect("recorded d48 answer");
+        let want = d128_parse(want_text).expect("the line's own result");
         if !d128_bitwiseEQ(got, want) {
             diffs.push(format!(
-                "{tag}: {} | d48: {d48_text} | rust: {}",
+                "{tag}: {} | rust: {}",
                 body.join(" "),
                 d128_format(got, FORMAT_AUTO)
             ));
@@ -88,7 +89,7 @@ fn check_file(file: &str) -> (BTreeMap<String, usize>, Vec<String>) {
 }
 
 #[test]
-fn every_recorded_d48_answer_matches() {
+fn every_recorded_d48_gap_is_correct() {
     // Swift / C (D48CWorkOrder.md Phase 4): gap 49 / 350 / 5. No pow-cohort lines: the
     // 16 rootn ones are active since RootnGeneralNWorkOrder.md, the 238 + 36 sweep /
     // stress ones since PowInexactCohortWorkOrder.md. The
@@ -135,7 +136,7 @@ fn every_recorded_d48_answer_matches() {
     for (file, want) in expected {
         let (counts, diffs) = check_file(file);
         println!(
-            "=== {file} recorded D48 answers: {counts:?}, {} differ ===",
+            "=== {file} recorded D48 gaps: {counts:?}, {} not correct ===",
             diffs.len()
         );
         for d in diffs.iter().take(20) {
@@ -154,7 +155,7 @@ fn every_recorded_d48_answer_matches() {
     assert_eq!(total, 498);
     assert!(
         all_diffs.is_empty(),
-        "{} lines where Rust differs from the recorded D48 answer",
+        "{} lines where Rust does not give the correct result",
         all_diffs.len()
     );
 }

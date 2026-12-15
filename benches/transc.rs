@@ -9,7 +9,7 @@
 // ~30 ms, and the headline is the minimum of 7 reps.
 //
 // The op-benchmark suite doesn't cover the §9.2 functions (BenchmarkMatrix.md),
-// so this is where the D48 cost ceiling (2× D38 per op) is measured.
+// so this is where their cost is measured.
 //
 // Run: cargo bench --bench transc
 

@@ -10,10 +10,6 @@ mod bid128_round_trip;
 mod bid64_decode;
 mod codec_hex;
 mod d128_sqrt;
-mod d48;
-#[cfg(feature = "std")]
-mod d48_bounds;
-mod d48_constants;
 #[cfg(feature = "std")]
 mod d48_gap_lines;
 mod dpd128_round_trip;

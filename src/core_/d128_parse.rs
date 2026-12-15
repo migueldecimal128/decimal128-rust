@@ -1,8 +1,8 @@
-// Parse a decimal128 (and the exact 48-digit D48, d48_parse) from text. Accepts an
-// optional sign, a coefficient with an optional '.', an optional 'E'/'e' exponent, '_'
-// digit separators, Inf / Infinity, and NaN / qNaN / sNaN with an optional decimal
-// payload (words case-insensitive). `d128_parse_ctxnull` is the general body: on
-// syntactic failure it returns None and signals invalidOperation on a non-None context.
+// Parse a decimal128 from text. Accepts an optional sign, a coefficient with an
+// optional '.', an optional 'E'/'e' exponent, '_' digit separators, Inf / Infinity,
+// and NaN / qNaN / sNaN with an optional decimal payload (words case-insensitive).
+// `d128_parse_ctxnull` is the general body: on syntactic failure it returns None and
+// signals invalidOperation on a non-None context.
 // `d128_parseOrNaN` is best effort: a quiet NaN on failure, never None.
 //
 // Holder structs replace multiple return values: each packet fully describes its
@@ -83,80 +83,6 @@ pub(crate) fn d128_parse_ctx(s: &str, ctx: &Context) -> Option<D128> {
 /// Parse, or return a quiet NaN on failure ("best effort", never `nil`).
 pub(crate) fn d128_parseOrNaN(s: &str) -> D128 {
     d128_parse(s).unwrap_or(D128_QNAN0)
-}
-
-/// Parse a `D48` exactly: an optional sign, digits with at most one '.', an
-/// optional exponent; at most 48 significant digits. Traps on malformed or
-/// inexact input. A zero parses to D48_ZERO (no -0).
-pub(crate) fn d48_parse(s: &str) -> D48 {
-    use crate::primitive::{U320, add_320_320x64, mulPow10_320};
-    use crate::verify::impossible;
-    let b = s.as_bytes();
-    let mut i = 0;
-    let mut sign = false;
-    if (i < b.len()) && ((b[i] == ascii_plus) || (b[i] == ascii_minus)) {
-        sign = b[i] == ascii_minus;
-        i += 1;
-    }
-    let mut coeff = U320::zero();
-    let mut sig_digits = 0;
-    let mut any_digit = false;
-    let mut frac_digits: i64 = 0;
-    let mut has_dot = false;
-    while i < b.len() {
-        let ch = b[i];
-        if (ch >= ascii_0) && (ch <= ascii_9) {
-            any_digit = true;
-            if has_dot {
-                frac_digits += 1;
-            }
-            if !coeff.is_zero() || (ch != ascii_0) {
-                sig_digits += 1;
-            }
-            if sig_digits > 48 {
-                impossible("D48 parse: more than 48 significant digits");
-            }
-            coeff = add_320_320x64(mulPow10_320(coeff, 1), (ch - ascii_0) as i64);
-        } else if (ch == ascii_dot) && !has_dot {
-            has_dot = true;
-        } else {
-            break;
-        }
-        i += 1;
-    }
-    if !any_digit {
-        impossible("D48 parse error");
-    }
-    let mut exp: i64 = 0;
-    if (i < b.len()) && ((b[i] == b'e') || (b[i] == b'E')) {
-        i += 1;
-        let mut exp_sign = false;
-        if (i < b.len()) && ((b[i] == ascii_plus) || (b[i] == ascii_minus)) {
-            exp_sign = b[i] == ascii_minus;
-            i += 1;
-        }
-        let start = i;
-        while (i < b.len()) && (b[i] >= ascii_0) && (b[i] <= ascii_9) {
-            exp = exp * 10 + (b[i] - ascii_0) as i64;
-            if exp > 1_000_000_000 {
-                impossible("D48 parse: exponent out of range");
-            }
-            i += 1;
-        }
-        if i == start {
-            impossible("D48 parse error");
-        }
-        if exp_sign {
-            exp = -exp;
-        }
-    }
-    if i != b.len() {
-        impossible("D48 parse error");
-    }
-    if coeff.is_zero() {
-        return D48_ZERO; // the internal domain has no -0
-    }
-    d48_fromSignQExp_160(sign, exp - frac_digits, coeff.to_u192())
 }
 
 // MARK: - Byte cursor

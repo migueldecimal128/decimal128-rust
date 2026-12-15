@@ -42,8 +42,8 @@ harness = false
 name = "swept"
 harness = false
 
-# Transcendental microbenchmark: the D48 cost ceiling (D48RustWorkOrder.md R-12),
-# over the shared decimal128-resources/d48/bench_pool.txt.
+# Transcendental microbenchmark: the cost of the §9.2 functions (D48RustWorkOrder.md
+# R-12), over the shared decimal128-resources/d48/bench_pool.txt.
 [[bench]]
 name = "transc"
 harness = false
