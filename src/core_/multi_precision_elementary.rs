@@ -976,6 +976,20 @@ fn divideFloats(
     z
 }
 
+/// shiftWordStringLeft sets shifted to words shifted left by shift bits (shift < 64), both of
+/// the same length, and returns the bits shifted out of the top word. The bits from the
+/// word below come from a shift by 64 - shift done in two steps, which gives 0 for shift
+/// 0; the slices keep the loop free of bounds checks.
+#[inline(always)]
+fn shiftWordStringLeft(shifted: &mut [u64], words: &[u64], shift: u32) -> u64 {
+    let mut below: u64 = 0;
+    for (s, &w) in shifted.iter_mut().zip(words) {
+        *s = (w << shift) | ((below >> 1) >> (63 - shift));
+        below = w;
+    }
+    (below >> 1) >> (63 - shift)
+}
+
 /// The most words divideWordStrings takes in its dividend or its divisor.
 pub(crate) const WORD_STRING_MAX_WORDS: usize = 24;
 
@@ -1019,24 +1033,16 @@ pub(crate) fn divideWordStrings(
     let mut shiftedDivisor = [0u64; WORD_STRING_MAX_WORDS];
     let mut shiftedDividend = [0u64; WORD_STRING_MAX_WORDS + 2];
     let shift = leadingZeros64(divisor[divisorCount - 1]);
-    for i in (0..divisorCount).rev() {
-        let below: u64 = if i > 0 { divisor[i - 1] } else { 0 };
-        shiftedDivisor[i] = if shift == 0 {
-            divisor[i]
-        } else {
-            (divisor[i] << shift) | (below >> (64 - shift))
-        };
-    }
-    for i in (0..=dividendCount).rev() {
-        let word: u64 = if i < dividendCount { dividend[i] } else { 0 };
-        let below: u64 = if i > 0 { dividend[i - 1] } else { 0 };
-        shiftedDividend[i] = if shift == 0 {
-            word
-        } else {
-            (word << shift) | (below >> (64 - shift))
-        };
-    }
-    shiftedDividend[dividendCount + 1] = 0;
+    shiftWordStringLeft(
+        &mut shiftedDivisor[..divisorCount],
+        &divisor[..divisorCount],
+        shift,
+    );
+    shiftedDividend[dividendCount] = shiftWordStringLeft(
+        &mut shiftedDividend[..dividendCount],
+        &dividend[..dividendCount],
+        shift,
+    );
     let dividendWords = dividendCount + 2;
     divideWords(
         quotient,

@@ -25,58 +25,65 @@ const EXACT_POWER_MAX_WORDS: usize = (EXACT_POWER_MAX_BITS / 64) as usize;
 /// marked (RESIDUE_LT_HALF), never compared with a half.
 const EXACT_POWER_KEPT_DIGITS: i64 = 37;
 
-fn trimmedWordCount(words: &[u64], countIn: usize) -> usize {
-    let mut count = countIn;
+fn trimmedWordCount(words: &[u64]) -> usize {
+    let mut count = words.len();
     while count > 0 && words[count - 1] == 0 {
         count -= 1;
     }
     count
 }
 
-fn wordStringBitLength(words: &[u64], count: usize) -> i64 {
-    if count == 0 {
-        0
-    } else {
-        64 * (count as i64 - 1) + bitLen_u64(words[count - 1])
+fn wordStringBitLength(words: &[u64]) -> i64 {
+    match words.last() {
+        None => 0,
+        Some(&top) => 64 * (words.len() as i64 - 1) + bitLen_u64(top),
     }
 }
 
-/// multiplyWordStrings sets product (room for aCount + bCount words) to a * b and returns
-/// its word count without leading zero words.
-fn multiplyWordStrings(
-    product: &mut [u64],
-    a: &[u64],
-    aCount: usize,
-    b: &[u64],
-    bCount: usize,
-) -> usize {
-    product[..aCount + bCount].fill(0);
-    for i in 0..aCount {
+/// multiplyWordStrings sets product[..a.len() + b.len()] to a * b, for a nonempty a,
+/// and returns its word count without leading zero words. The first row is stored, not
+/// added, so product needs no clearing; each later row adds into its own subslice, so
+/// the word loops carry no bounds checks. A word times a word plus two words fits in
+/// 128 bits.
+fn multiplyWordStrings(product: &mut [u64], a: &[u64], b: &[u64]) -> usize {
+    let product = &mut product[..a.len() + b.len()];
+    for (i, &ai) in a.iter().enumerate() {
+        let (row, above) = product[i..].split_at_mut(b.len());
         let mut carry: u64 = 0;
-        for j in 0..bCount {
-            let (high, low0) = mul64(a[i], b[j]);
-            let (s1, c1) = add64(low0, product[i + j], 0);
-            let (s2, c2) = add64(s1, carry, 0);
-            product[i + j] = s2;
-            carry = high.wrapping_add(c1).wrapping_add(c2);
+        if i == 0 {
+            for (p, &bj) in row.iter_mut().zip(b) {
+                let t = (ai as u128) * (bj as u128) + carry as u128;
+                *p = t as u64;
+                carry = (t >> 64) as u64;
+            }
+        } else {
+            for (p, &bj) in row.iter_mut().zip(b) {
+                let t = (ai as u128) * (bj as u128) + *p as u128 + carry as u128;
+                *p = t as u64;
+                carry = (t >> 64) as u64;
+            }
         }
-        product[i + bCount] = carry;
+        above[0] = carry;
     }
-    trimmedWordCount(product, aCount + bCount)
+    trimmedWordCount(product)
 }
 
-/// multiplyWordStringBySmall multiplies words (count words, room for one more) by factor
+/// multiplyWordStringBySmall multiplies words[..count] (room for one more word) by factor
 /// in place and returns the new count.
 fn multiplyWordStringBySmall(words: &mut [u64], count: usize, factor: u64) -> usize {
+    let (low, top) = words[..count + 1].split_at_mut(count);
     let mut carry: u64 = 0;
-    for w in words.iter_mut().take(count) {
-        let (high, low) = mul64(*w, factor);
-        let (s, c) = add64(low, carry, 0);
-        *w = s;
-        carry = high.wrapping_add(c);
+    for w in low.iter_mut() {
+        let t = (*w as u128) * (factor as u128) + carry as u128;
+        *w = t as u64;
+        carry = (t >> 64) as u64;
     }
-    words[count] = carry;
-    trimmedWordCount(words, count + 1)
+    top[0] = carry;
+    if carry != 0 {
+        count + 1
+    } else {
+        trimmedWordCount(low)
+    }
 }
 
 /// powerOfTenWords sets words (room for WORD_STRING_MAX_WORDS) to 10^digits and returns
@@ -95,38 +102,33 @@ fn powerOfTenWords(words: &mut [u64], digitsIn: i64) -> usize {
     count
 }
 
-/// exactCoefficientPower sets power (room for 2 * EXACT_POWER_MAX_WORDS words) to
-/// coefficient^count, by squaring and multiplying, and returns its word count. The
-/// caller has checked that the power fits in EXACT_POWER_MAX_BITS.
+/// exactCoefficientPower returns coefficient^count, by squaring and multiplying, in
+/// buffers[k][..words], as (k, words). The caller has checked that the power fits in
+/// EXACT_POWER_MAX_BITS; the two buffers take turns as the product.
 fn exactCoefficientPower(
-    power: &mut [u64],
+    buffers: &mut [[u64; 2 * EXACT_POWER_MAX_WORDS]; 2],
     coefficient: &[u64],
-    coefficientWords: usize,
     count: u64,
-) -> usize {
-    let mut current = [0u64; 2 * EXACT_POWER_MAX_WORDS];
-    let mut next = [0u64; 2 * EXACT_POWER_MAX_WORDS];
-    current[..coefficientWords].copy_from_slice(&coefficient[..coefficientWords]);
-    let mut currentWords = coefficientWords;
+) -> (usize, usize) {
+    let [first, second] = buffers;
+    let (mut current, mut next) = (first, second);
+    current[..coefficient.len()].copy_from_slice(coefficient);
+    let mut currentWords = coefficient.len();
+    let mut inSecond = false;
     let mut bit = bitLen_u64(count) - 2;
     while bit >= 0 {
-        currentWords =
-            multiplyWordStrings(&mut next, &current, currentWords, &current, currentWords);
+        let square = &current[..currentWords];
+        currentWords = multiplyWordStrings(next, square, square);
         core::mem::swap(&mut current, &mut next);
+        inSecond = !inSecond;
         if ((count >> bit) & 1) != 0 {
-            currentWords = multiplyWordStrings(
-                &mut next,
-                &current,
-                currentWords,
-                coefficient,
-                coefficientWords,
-            );
+            currentWords = multiplyWordStrings(next, &current[..currentWords], coefficient);
             core::mem::swap(&mut current, &mut next);
+            inSecond = !inSecond;
         }
         bit -= 1;
     }
-    power[..currentWords].copy_from_slice(&current[..currentWords]);
-    currentWords
+    (inSecond as usize, currentWords)
 }
 
 /// decimalDigitsAtMost returns a lower bound on the number of decimal digits of a
@@ -155,14 +157,21 @@ fn pownByExactPower(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>)
     if count > EXACT_POWER_MAX_BITS || coefficientBits * count > EXACT_POWER_MAX_BITS {
         return None;
     }
+    if n > 0 && coefficientBits * count <= 126 {
+        // The power has at most coefficientBits * count bits: the check below, made
+        // before the power is computed.
+        return None;
+    }
     let negative = d128_signFlag(x) && (n & 1) != 0;
     let coefficient = [c as u64, (c >> 64) as u64];
-    let mut power = [0u64; 2 * EXACT_POWER_MAX_WORDS + 1];
-    let mut kept = [0u64; 2 * WORD_STRING_MAX_WORDS]; // the quotient may use a word or two more
-    let mut ten = [0u64; WORD_STRING_MAX_WORDS];
-    let powerWords = exactCoefficientPower(&mut power, &coefficient, coefficientWords, count);
-    let powerBits = wordStringBitLength(&power, powerWords);
+    let mut buffers = [[0u64; 2 * EXACT_POWER_MAX_WORDS]; 2];
+    let (which, powerWords) =
+        exactCoefficientPower(&mut buffers, &coefficient[..coefficientWords], count);
+    let power = &buffers[which][..powerWords];
+    let powerBits = wordStringBitLength(power);
     let powerExponent = exponent * count as i64;
+    let mut kept = [0u64; WORD_STRING_MAX_WORDS + 2]; // dividend words - divisor words + 2
+    let mut ten = [0u64; WORD_STRING_MAX_WORDS];
     let remainderNonzero: bool;
     let keptExponent: i64;
     if n > 0 {
@@ -172,14 +181,14 @@ fn pownByExactPower(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>)
         // Drop all but the first 37 or 38 digits: power / 10^dropped.
         let dropped = decimalDigitsAtMost(powerBits) - EXACT_POWER_KEPT_DIGITS;
         let tenWords = powerOfTenWords(&mut ten, dropped);
-        remainderNonzero = divideWordStrings(&mut kept, &power, powerWords, &ten, tenWords);
+        remainderNonzero = divideWordStrings(&mut kept, power, powerWords, &ten, tenWords);
         keptExponent = powerExponent + dropped;
     } else {
         // 1 / (power * 10^powerExponent) = (10^scale / power) * 10^(-scale - powerExponent),
         // with scale such that the quotient has 36 or 37 digits.
         let scale = decimalDigitsAtMost(powerBits) + EXACT_POWER_KEPT_DIGITS - 1;
         let tenWords = powerOfTenWords(&mut ten, scale);
-        remainderNonzero = divideWordStrings(&mut kept, &ten, tenWords, &power, powerWords);
+        remainderNonzero = divideWordStrings(&mut kept, &ten, tenWords, power, powerWords);
         keptExponent = -scale - powerExponent;
     }
     if !remainderNonzero {
