@@ -1,4 +1,4 @@
-// 320/160 division for the D48 divide and isqrt. Schoolbook over 64-bit limbs in the
+// 320/160 division, for isqrt_320. Schoolbook over 64-bit limbs in the
 // shape of GMP's mpn_sbpi1_div_qr: normalize, then per quotient limb one
 // Moller-Granlund DIV3BY2 estimate on the top three remainder limbs (ReciprocalDivMG),
 // a multiply-subtract of the divisor's remaining low limb, and at most one add-back. A
@@ -7,6 +7,10 @@
 //
 // In Rust: the DIV3BY2 step (reciprocal_div_mg.rs) subtracts q*d then d, so it never
 // had Swift's q+1 wrap.
+//
+// Nothing in the library uses it now: its only caller is isqrt_320, whose only caller is
+// sqrtFloorScaled48 (u320_sqrt.rs), which nothing calls. It is kept, with its tests,
+// from the D48 work.
 
 use super::quot320::Quot320Rem160;
 use super::reciprocal_div_mg::{

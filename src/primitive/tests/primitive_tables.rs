@@ -29,7 +29,7 @@ fn pow10_256_entries_match() {
 
 #[test]
 fn pow10_320_entries_match() {
-    // Region C (D48): 10^78..10^96, indexed by i = p - 78.
+    // Region C: 10^78..10^96, indexed by i = p - 78.
     for p in 78..=96 {
         let i = p - 78;
         let v = big256(

@@ -1,8 +1,9 @@
 // Transcendental microbenchmark (D48RustWorkOrder.md R-12; Swift
 // Decimal128Transc, C benchmark/transc): exp, exp10, ln, log10, pow, pown n > 0,
 // pown n < 0, compound (CompoundD48OnePlusXWorkOrder.md) and lnp1 / log2p1 / log10p1 /
-// expm1 / exp10m1 (LogP1ExpM1WorkOrder.md), each over its 64-input pool from the shared
-// decimal128-resources/d48/bench_pool.txt, ties-to-even (the flag-free `_tte`
+// expm1 / exp10m1 (LogP1ExpM1WorkOrder.md), each over its 64-input pool from the
+// transcendental benchmark pools (resources/d48/bench_pool.txt, named for the D48 work
+// that created them), ties-to-even (the flag-free `_tte`
 // rung through the wrapper). Same pools and method as Swift, C and zig
 // bench/transcendental.zig, so the ns/op line up across ports: each rep cycles
 // the whole pool (realistic branch history), the rep count is calibrated to

@@ -260,16 +260,15 @@ fn expCore(o: &mut [u64; 5], neg: bool) -> Option<(FixedThreeWords, i64)> {
     Some((fixedAdd(a, fixedMultiply(a, m)).0, k))
 }
 
-/// The same times 10^n or, when less1, minus 1, as its 34 digits z * 10^e10 and whether
-/// the fraction after z is above a half; the error is below 2^-window of a unit, and with
-/// less1 the result is above 10^33. None when that does not decide the rounding, or near
-/// the ends of the range.
+/// The same times 10^n, as its 34 digits z * 10^e10 and whether the fraction after z is
+/// above a half; the error is below 2^-window of a unit. None when that does not decide the
+/// rounding, or near the ends of the range. (decimal128-c-libbid's expm1 also subtracts 1
+/// here; nothing in this library does.)
 #[inline(always)]
 pub(crate) fn expFixed(
     o: &mut [u64; 5],
     neg: bool,
     n: i64,
-    less1: bool,
     window: i64,
 ) -> Option<(u128, bool, i64)> {
     let (y, k) = expCore(o, neg)?;
@@ -277,18 +276,8 @@ pub(crate) fn expFixed(
     let ten = [p10lo(33), p10hi(33)];
     let yw = [y.w0, y.w1, y.w2];
     wordsMultiply(&mut w, &yw, 3, &ten, 2);
-    let mut z = wordsToUnsigned128((w[3] >> 60) | (w[4] << 4), (w[2] >> 60) | (w[3] << 4));
-    let mut fr = wordsToUnsigned128((w[2] << 4) | (w[1] >> 60), (w[1] << 4) | (w[0] >> 60));
-    if less1 {
-        let mut one: u128 = 0; // in the last of 128 fraction bits
-        if k == 33 {
-            z = z.wrapping_sub(1);
-        } else if k - 33 <= 38 {
-            one = !0u128 / fixedTen(k - 33);
-        }
-        z = z.wrapping_sub((fr < one) as u128);
-        fr = fr.wrapping_sub(one);
-    }
+    let z = wordsToUnsigned128((w[3] >> 60) | (w[4] << 4), (w[2] >> 60) | (w[3] << 4));
+    let fr = wordsToUnsigned128((w[2] << 4) | (w[1] >> 60), (w[1] << 4) | (w[0] >> 60));
     let gap = powerOfTwo128(128 - window);
     let half = powerOfTwo128(127);
     if (fr.wrapping_add(gap) < gap.wrapping_mul(2))

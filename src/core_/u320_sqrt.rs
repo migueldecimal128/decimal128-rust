@@ -1,7 +1,8 @@
-// Exact integer floor square root for the D48 sqrt, separate from U256Sqrt's
-// sqrtFloorScaled, which d128_sqrt keeps using. Scales the coefficient into a 95-96
-// digit integer R whose exact floor root is 48 digits, then classifies the exact
-// remainder. The root is the Newton isqrt_320 kernel (U320Isqrt).
+// Exact integer floor square root of a 48-digit coefficient, separate from U256Sqrt's
+// sqrtFloorScaled, which d128_sqrt uses. Scales the coefficient into a 95-96 digit
+// integer R whose exact floor root is 48 digits, then classifies the exact remainder.
+// The root is the Newton isqrt_320 kernel (U320Isqrt). Nothing in the library uses it
+// now; it is kept from the D48 work.
 
 use crate::primitive::{
     RESIDUE_EXACT, RESIDUE_GT_HALF, RESIDUE_LT_HALF, Residue, U192, U320, cmp_int_320x320,

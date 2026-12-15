@@ -1,4 +1,5 @@
-// D48 primitives (D48RustWorkOrder.md Phase 1) against the num-bigint oracle
+// The U320 primitives, written for the D48 work (D48RustWorkOrder.md Phase 1) and
+// kept, against the num-bigint oracle
 // (R-11): U192/U320 arithmetic, the width-aware power-of-ten helpers for every
 // k = 0..96 (including each width-class boundary 19/20, 38/39, 57/58, 77/78),
 // the recipmul divPow10-320 kernel and its fixed-k entries, the 320/160 MG

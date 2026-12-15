@@ -1,5 +1,6 @@
-// Comparisons against 10^p for the D48 domain: the digit count, and the residue of a
-// remainder against a power of ten or a general divisor. Every power of ten is read at
+// Comparisons against 10^p for U320: the digit count, and the residue of a remainder
+// against a power of ten or a general divisor. Nothing in the library uses them now;
+// they are kept, with their tests, from the D48 work. Every power of ten is read at
 // its own width from regions A/B (10^0..10^77) or region C (10^78..10^96); none is
 // built as a five-limb value.
 
@@ -88,7 +89,7 @@ pub(crate) fn residueFromRemainderPow10_320(rem: U320, p: i64) -> Residue {
 }
 
 /// Residue of `rem` against a general divisor, 0 <= rem < divisor <= 10^96 (so
-/// 2*rem < 2^320): the D48 divide's remainder.
+/// 2*rem < 2^320): a 320-bit divide's remainder.
 #[inline]
 pub(crate) fn residueFromRemainderDivisor_320(rem: U320, divisor: U320) -> Residue {
     verify!("rem >= divisor", rem < divisor);

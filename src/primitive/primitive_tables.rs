@@ -1,6 +1,7 @@
 // Shared read-only power-of-ten tables (PrimitiveLayer.md Section 4.5, D16):
-// 10^0..10^38 as 128-bit entries, 10^39..10^77 as 256-bit entries, the 320-bit powers
-// the D48 domain reads, and 5^0..5^13. Core reads only the dword surface
+// 10^0..10^38 as 128-bit entries, 10^39..10^77 as 256-bit entries, 10^78..10^96 as
+// 320-bit entries (read only by the U320 helpers, which nothing in the library uses
+// now), and 5^0..5^13. Core reads only the dword surface
 // (pow10_128_dw0/_dw1, pow10_256_dw0..3, pow10_320_dw0..4, pow5_64); Primitive composes
 // whole values from those accessors. Every index is masked (POW10_BCE and its
 // siblings), so each read is provably in bounds. The values are the same in every
@@ -137,9 +138,9 @@ pub(in crate::primitive) static POW5_64: [i64; 16] = [
     0, 0, // padding to 16 (POW5_BCE)
 ];
 
-// Region C — 10^78..10^96 for the D48 width-aware power-of-ten reads
-// (D48RustWorkOrder.md R-4; Swift D128_POW10_320_DW, C POW10_320_DW). 10^0..10^77
-// stay in the u128 store above (regions A/B) and are not duplicated. Entry
+// Region C — 10^78..10^96 for the U320 width-aware power-of-ten reads, kept from the
+// D48 work (D48RustWorkOrder.md R-4; Swift D128_POW10_320_DW, C POW10_320_DW).
+// 10^0..10^77 stay in the u128 store above (regions A/B) and are not duplicated. Entry
 // e = k - 78 occupies POW10_320_DW[5e .. 5e+4] as five little-endian i64 dwords
 // (a 320-bit value is not a whole number of u128s); entries 19..31 are zero
 // padding so a single `& POW10_320_BCE` on any entry index proves it in-bounds.

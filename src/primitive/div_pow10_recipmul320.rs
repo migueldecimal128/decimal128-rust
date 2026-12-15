@@ -1,9 +1,10 @@
-// 320-bit-dividend recipmul divPow10 kernel for the D48 domain: the 256-bit kernel
+// 320-bit-dividend recipmul divPow10 kernel: the 256-bit kernel
 // (D47) one tier up. Strip k-1 low bits (the 2^(k-1) factor of 10^k), multiply by the
 // 5^k reciprocal M = ceil(2^S / 5^k) (<= 320 bits, five dwords) with the 5x5 comba,
 // take P >> S = 2q + roundBit, and classify the residue from the product bits.
-// Contract: 1 <= k <= 96, x < 10^96 (every D48 intermediate). The tables are in
-// DivPow10RecipMul320Tables (generated).
+// Contract: 1 <= k <= 96, x < 10^96. The tables are in DivPow10RecipMul320Tables
+// (generated). Nothing in the library uses it now; it is kept, with its tests, from
+// the D48 work.
 //
 // In Rust: the fixed-k entries (_48, _47, _1) call the #[inline(always)] body with a
 // literal k, so the table reads, the shift amounts and the limb selection fold at
@@ -16,14 +17,13 @@ use super::u320::{U320, lowBitsNonZero_320, shr_320_320};
 use super::u320_mul::mulWide_640_320x320;
 use super::u320_pow10::cmp_int_320_pow10;
 
-/// The 320-bit-dividend recipmul divPow10 kernel for the D48 domain: x / 10^k
-/// with the residue of the discarded digits. Contract: 1 <= k <= 96, x < 10^96
-/// (every D48 intermediate).
+/// The 320-bit-dividend recipmul divPow10 kernel: x / 10^k with the residue of
+/// the discarded digits. Contract: 1 <= k <= 96, x < 10^96.
 pub(crate) fn divPow10_q320res_320_recipmul(x: U320, k: i64) -> Quot320Residue {
     recipmul320(x, k)
 }
 
-// Fixed-k entry points for d48_finalize_320's common drops: a 95-96-digit
+// Fixed-k entry points for the common drops to 48 digits: a 95-96-digit
 // product loses 47 or 48 digits, a 49-digit quotient 1. With k a constant, the
 // table reads, the shift amounts and the limb selection fold at compile time.
 pub(crate) fn divPow10_q320res_320_recipmul_48(x: U320) -> Quot320Residue {

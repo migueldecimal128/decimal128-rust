@@ -1,7 +1,8 @@
-// U192 and U320, the D48 domain's integer types: U192 holds a D48 coefficient as a
-// value (< 10^48 < 2^160, three limbs); U320 holds every D48 intermediate (< 10^96 <
-// 2^320, five limbs). Both mirror U256: signed i64 limb fields in ascending order
-// (D23), with the arithmetic on unsigned 64-bit limbs.
+// U192 and U320: U192 holds a 48-digit coefficient as a value (< 10^48 < 2^160,
+// three limbs); U320 holds a product or radicand of two such (< 10^96 < 2^320, five
+// limbs). Both mirror U256: signed i64 limb fields in ascending order (D23), with the
+// arithmetic on unsigned 64-bit limbs. Nothing in the library uses them now; they are
+// kept, with their tests, from the D48 work.
 //
 // In Rust: the names follow Swift (R-3). Shifts are straight-line: pick the limbs by
 // whole-limb shift q (a match, no loop or stack array), then shift by s = n & 63 with
