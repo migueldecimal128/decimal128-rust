@@ -212,15 +212,35 @@ pub(crate) fn fixedPointExp(x: D128, rounding: Round, ctxnull: Option<&Context>)
     Some(roundFixed(false, z, aboveHalf, e10, rounding, ctxnull))
 }
 
-/// 10^x for a finite nonzero x.
+/// 10^x for a finite nonzero x. A whole x gives its exact power of ten, with the preferred
+/// exponent 0 (IEEE 754-2019 9.2.2) or as near to it as 34 digits allow.
 pub(crate) fn fixedPointExp10(x: D128, rounding: Round, ctxnull: Option<&Context>) -> Option<D128> {
     let a = fixedOperand(x);
     if (a.sci > 3) || (a.sci < -35) {
         return None;
     }
-    // A whole x is the only exact one, and there is no half way: the caller's.
-    if (a.sci >= 0) && wholeNumber(a.c, a.q).is_some() {
-        return None;
+    // A whole x is the only exact one, and there is no half way.
+    if a.sci >= 0 {
+        if let Some(w) = wholeNumber(a.c, a.q) {
+            let n = if a.neg { -(w as i64) } else { w as i64 };
+            if (n < -6176) || (n > 6144) {
+                return None;
+            }
+            // The preferred exponent is 0 (IEEE 754-2019 9.2.2); this is as near as 34
+            // digits allow.
+            let zeros = if n <= 0 {
+                0
+            } else if n < 33 {
+                n
+            } else {
+                33
+            };
+            return Some(D128::from_sign_qexp_coeff(
+                false,
+                n - zeros,
+                U128(fixedTen(zeros)),
+            ));
+        }
     }
     let mut o = [0u64; 5];
     let mut p = [0u64; 9];
