@@ -1,8 +1,9 @@
 // IEEE 754-2019 Section 9.2 lnp1 = ln(1 + x), log2p1 = log2(1 + x), log10p1 = log10(1 + x),
-// expm1 = e^x - 1 and exp10m1 = 10^x - 1. A finite non-zero x is computed in multiple
-// precision to as many digits as the rounding needs (multi_precision_elementary.rs, Go's
-// math/decimal method), then rounded once: correctly rounded in every rounding
-// direction. The exact results are log2(1 + x) = k for 1 + x = 2^k, log10(1 + x) = k for
+// expm1 = e^x - 1 and exp10m1 = 10^x - 1. A finite non-zero x is computed in fixed point
+// first (fixed_point_elementary.rs, decimal128-c-libbid's method), which decides nearly
+// every result; the rest are computed in multiple precision to as many digits as the
+// rounding needs (multi_precision_elementary.rs, Go's math/decimal method). Either way the
+// result is rounded once: correctly rounded in every rounding direction. The exact results are log2(1 + x) = k for 1 + x = 2^k, log10(1 + x) = k for
 // 1 + x = 10^k, and 10^k - 1 for an integer k.
 
 use super::round05_up::round05Up_finish_ctxnull;
@@ -193,6 +194,9 @@ fn expM1NonFinite(x: D128, ctxnull: Option<&Context>) -> D128 {
 
 /// ln(1 + x) / ln(base) for a finite non-zero x > -1.
 fn logP1FNZ(x: D128, base: i64, rounding: Round, ctxnull: Option<&Context>) -> D128 {
+    if let Some(r) = fixedPointLogOnePlus(x, base, rounding, ctxnull) {
+        return r;
+    }
     roundUnroundedResult_ctxnull(
         multiPrecisionLogOnePlus128(unpackedFromD128(x), base),
         rounding,
@@ -206,6 +210,9 @@ fn logP1FNZ(x: D128, base: i64, rounding: Round, ctxnull: Option<&Context>) -> D
 fn expM1FNZ(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     if !d128_signFlag(x) && (d128_sciExp(x) >= 6) {
         return finalizeOverflow_ctxnull(false, rounding, ctxnull);
+    }
+    if let Some(r) = fixedPointExpMinusOne(x, false, rounding, ctxnull) {
+        return r;
     }
     // x <= -10^6 is -1 and a little: the multiple-precision path says so without the
     // exponential.
@@ -225,6 +232,9 @@ fn expM1FNZ(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
 fn exp10M1FNZ(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     if !d128_signFlag(x) && (cmpMagFnzFnz(x, D128_EXP10M1_OVERFLOW) > 0) {
         return finalizeOverflow_ctxnull(false, rounding, ctxnull); // x > 6200
+    }
+    if let Some(r) = fixedPointExpMinusOne(x, true, rounding, ctxnull) {
+        return r;
     }
     // x <= -10^6 is -1 and a little, as for x = -10^6.
     let t = if d128_sciExp(x) >= 6 {

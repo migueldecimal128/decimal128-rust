@@ -1,38 +1,41 @@
-// Fixed-point exp and ln, for pow (d128_pow_fixed_point.rs). Words are least
-// significant first. Products keep the high words and drop the rest, so each is low by
-// less than one last bit. Ported from decimal128-c (core/include/FixedPointExpLog.h),
-// which copied them from decimal128-c-libbid 7180e91 (src/bid_fixed.h and
-// src/bid_explog.h); only expFixed differs from there: it returns the digits, the
-// exponent and whether the fraction is above a half, which the caller rounds, instead
-// of a BID value. Only what pow uses is here. The tables are in elementary_tables.rs.
+// Fixed-point exp and ln, for pow (d128_pow_fixed_point.rs) and the elementary functions
+// (fixed_point_elementary.rs). Words are least significant first. Products keep the high
+// words and drop the rest, so each is low by less than one last bit. Ported from
+// decimal128-c (core/include/FixedPointExpLog.h), which copied them from
+// decimal128-c-libbid 7180e91 (src/bid_fixed.h and src/bid_explog.h); only expFixed
+// differs from there: it returns the digits, the exponent and whether the fraction is
+// above a half, which the caller rounds, instead of a BID value. unsigned128DividedBy64
+// (C's u128_div64) and fixedUnitOverTen (C's fixed_unitOverTen) are decimal128-c's.
+// The tables are in elementary_tables.rs.
 //
 // In Rust: C's unsigned __int128 is u128, and the arithmetic on it wraps
 // (wrapping_add, wrapping_sub), as C's does. Word strings are slices; the C's small
 // temporary buffers are local arrays.
 
 use super::*;
+use crate::primitive::divRem_q128r64_128x64;
 
 use super::elementary_tables::{
     EXP_T1, EXP_T2, EXP_T3, FIXED_FACT, FIXED_INV, FIXED_LN10, FIXED_P10, FIXED_P10_SHIFT, LOG_A1,
     LOG_A2, LOG_A3, LOG_T1, LOG_T2, LOG_T3,
 };
 
-/// Three words, least significant first: 192 fraction bits unless said otherwise.
+/// Three words, least significant first: 192 fraction bits unless said otherwise (C's F3).
 #[derive(Clone, Copy)]
-struct FixedThreeWords {
-    w0: u64,
-    w1: u64,
-    w2: u64,
+pub(crate) struct FixedThreeWords {
+    pub(crate) w0: u64,
+    pub(crate) w1: u64,
+    pub(crate) w2: u64,
 }
 
 #[inline(always)]
-fn fixedThree(w0: u64, w1: u64, w2: u64) -> FixedThreeWords {
+pub(crate) fn fixedThree(w0: u64, w1: u64, w2: u64) -> FixedThreeWords {
     FixedThreeWords { w0, w1, w2 }
 }
 
 /// The u128 with these words.
 #[inline(always)]
-fn wordsToUnsigned128(high: u64, low: u64) -> u128 {
+pub(crate) fn wordsToUnsigned128(high: u64, low: u64) -> u128 {
     ((high as u128) << 64) | low as u128
 }
 
@@ -56,7 +59,7 @@ pub(crate) fn fixedTen(k: i64) -> u128 {
 }
 
 #[inline(always)]
-fn fixedLoad(p: &[u64; 3]) -> FixedThreeWords {
+pub(crate) fn fixedLoad(p: &[u64; 3]) -> FixedThreeWords {
     fixedThree(p[0], p[1], p[2])
 }
 #[inline(always)]
@@ -70,7 +73,7 @@ fn fixedOf(a: u128) -> FixedThreeWords {
 
 /// a + b and the carry out.
 #[inline(always)]
-fn fixedAdd(a: FixedThreeWords, b: FixedThreeWords) -> (FixedThreeWords, u64) {
+pub(crate) fn fixedAdd(a: FixedThreeWords, b: FixedThreeWords) -> (FixedThreeWords, u64) {
     let (s0, c) = add64(a.w0, b.w0, 0);
     let (s1, c) = add64(a.w1, b.w1, c);
     let (s2, c) = add64(a.w2, b.w2, c);
@@ -79,7 +82,7 @@ fn fixedAdd(a: FixedThreeWords, b: FixedThreeWords) -> (FixedThreeWords, u64) {
 
 /// a - b, modulo 2^192.
 #[inline(always)]
-fn fixedSubtract(a: FixedThreeWords, b: FixedThreeWords) -> FixedThreeWords {
+pub(crate) fn fixedSubtract(a: FixedThreeWords, b: FixedThreeWords) -> FixedThreeWords {
     let (d0, c) = sub64(a.w0, b.w0, 0);
     let (d1, c) = sub64(a.w1, b.w1, c);
     let (d2, _) = sub64(a.w2, b.w2, c);
@@ -88,7 +91,7 @@ fn fixedSubtract(a: FixedThreeWords, b: FixedThreeWords) -> FixedThreeWords {
 
 /// The high 192 bits of a * b, without the low partial products' carries.
 #[inline(always)]
-fn fixedMultiply(a: FixedThreeWords, b: FixedThreeWords) -> FixedThreeWords {
+pub(crate) fn fixedMultiply(a: FixedThreeWords, b: FixedThreeWords) -> FixedThreeWords {
     let (t0hi, _) = mul64(a.w0, b.w0);
     let (mut th, mut tl) = multiplyAdd(a.w0, b.w1, t0hi, 0);
     let r1 = tl;
@@ -170,7 +173,7 @@ pub(crate) fn wordsNegate(a: &mut [u64], n: usize) {
 
 /// c * 10^q for c < 10^34 and -80 <= q < 0, as p / 2^(the return value).
 #[inline(always)]
-fn wordsDecimal(p: &mut [u64], c: u128, q: i64) -> i64 {
+pub(crate) fn wordsDecimal(p: &mut [u64], c: u128, q: i64) -> i64 {
     let j = (15 - q) >> 4;
     let m = p10lo(16 * j + q);
     let (t0hi, t0lo) = mul64(c as u64, m);
@@ -180,11 +183,52 @@ fn wordsDecimal(p: &mut [u64], c: u128, q: i64) -> i64 {
     FIXED_P10_SHIFT[j as usize] as i64
 }
 
+/// |c * 10^q|, below 10^18 and at least 10^-35, as 256 fraction bits and an integer word
+/// (C's toFixed)
+#[inline(always)]
+pub(crate) fn toFixed(o: &mut [u64; 5], c: u128, q: i64) {
+    if q >= 0 {
+        o[0] = 0;
+        o[1] = 0;
+        o[2] = 0;
+        o[3] = 0;
+        o[4] = (c as u64).wrapping_mul(p10lo(q));
+    } else {
+        let mut p = [0u64; 7];
+        let sh = wordsDecimal(&mut p, c, q);
+        wordsShiftRight(o, 5, &p, 7, sh - 256);
+    }
+}
+
+/// floor(a / d) and a mod d, d nonzero: the quotient of C's u128_div64, through the
+/// port's 128-by-64 division (divRem_q128r64_128x64).
+#[inline(always)]
+pub(crate) fn unsigned128DividedBy64(a: u128, d: u64) -> (u128, u64) {
+    let r = divRem_q128r64_128x64(a as u64 as i64, (a >> 64) as u64 as i64, d as i64);
+    (
+        wordsToUnsigned128(r.quotDw1 as u64, r.quotDw0 as u64),
+        r.remDw0 as u64,
+    )
+}
+
+/// floor((2^128 - 1) / 10^m), m from 1 to 38: 10^-m in 128 fraction bits, low by less
+/// than a bit (C's fixed_unitOverTen)
+#[inline(always)]
+fn fixedUnitOverTen(m: i64) -> u128 {
+    let mut a = u128::MAX;
+    let mut m = m;
+    if m > 19 {
+        a = unsigned128DividedBy64(a, p10lo(19)).0;
+        m -= 19;
+    }
+    unsigned128DividedBy64(a, p10lo(m)).0
+}
+
 /// e^x for |x| = o, at most 14200, as y 10^k: y has 188 fraction bits, its error is
 /// below 6 of the last, and it is 1 or a last bit less, to 10. None, never in practice,
 /// when r is not below ln 10 as computed. o's fraction words are overwritten.
 #[inline(always)]
-fn expCore(o: &mut [u64; 5], neg: bool) -> Option<(FixedThreeWords, i64)> {
+pub(crate) fn expCore(o: &mut [u64; 5], neg: bool) -> Option<(FixedThreeWords, i64)> {
     let mut whole = o[4] as i64;
     if neg {
         // x, rounded down
@@ -260,15 +304,16 @@ fn expCore(o: &mut [u64; 5], neg: bool) -> Option<(FixedThreeWords, i64)> {
     Some((fixedAdd(a, fixedMultiply(a, m)).0, k))
 }
 
-/// The same times 10^n, as its 34 digits z * 10^e10 and whether the fraction after z is
-/// above a half; the error is below 2^-window of a unit. None when that does not decide the
-/// rounding, or near the ends of the range. (decimal128-c-libbid's expm1 also subtracts 1
-/// here; nothing in this library does.)
+/// The same times 10^n or, when less1, minus 1, as its 34 digits z * 10^e10 and whether
+/// the fraction after z is above a half; the error is below 2^-window of a unit. With less1
+/// the result must be at least 10^33 (x at least 77). None when that does not decide the
+/// rounding, or near the ends of the range.
 #[inline(always)]
 pub(crate) fn expFixed(
     o: &mut [u64; 5],
     neg: bool,
     n: i64,
+    less1: bool,
     window: i64,
 ) -> Option<(u128, bool, i64)> {
     let (y, k) = expCore(o, neg)?;
@@ -276,8 +321,25 @@ pub(crate) fn expFixed(
     let ten = [p10lo(33), p10hi(33)];
     let yw = [y.w0, y.w1, y.w2];
     wordsMultiply(&mut w, &yw, 3, &ten, 2);
-    let z = wordsToUnsigned128((w[3] >> 60) | (w[4] << 4), (w[2] >> 60) | (w[3] << 4));
-    let fr = wordsToUnsigned128((w[2] << 4) | (w[1] >> 60), (w[1] << 4) | (w[0] >> 60));
+    let mut z = wordsToUnsigned128((w[3] >> 60) | (w[4] << 4), (w[2] >> 60) | (w[3] << 4));
+    let mut fr = wordsToUnsigned128((w[2] << 4) | (w[1] >> 60), (w[1] << 4) | (w[0] >> 60));
+    if less1 {
+        if k < 33 {
+            return None;
+        }
+        // 1 is 10^(33 - k) of a unit: the whole unit at k = 33, a fraction of 128 bits up
+        // to k = 71, and beyond that below the error.
+        let mut one: u128 = 0;
+        if k == 33 {
+            z = z.wrapping_sub(1);
+        } else if k - 33 <= 38 {
+            one = fixedUnitOverTen(k - 33);
+        }
+        if fr < one {
+            z = z.wrapping_sub(1);
+        }
+        fr = fr.wrapping_sub(one);
+    }
     let gap = powerOfTwo128(128 - window);
     let half = powerOfTwo128(127);
     if (fr.wrapping_add(gap) < gap.wrapping_mul(2))

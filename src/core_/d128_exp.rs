@@ -1,6 +1,8 @@
-// exp(x) = e^x and exp10(x) = 10^x. A finite non-zero x is computed in multiple
-// precision to as many digits as the rounding needs (multi_precision_elementary.rs, Go's
-// math/decimal method), then rounded once: correctly rounded in every rounding direction.
+// exp(x) = e^x and exp10(x) = 10^x. A finite non-zero x is computed in fixed point
+// first (fixed_point_elementary.rs, decimal128-c-libbid's method), which decides nearly
+// every result; the rest are computed in multiple precision to as many digits as the
+// rounding needs (multi_precision_elementary.rs, Go's math/decimal method). Either way the
+// result is rounded once: correctly rounded in every rounding direction.
 
 use super::round05_up::round05Up_finish_ctxnull;
 use super::*;
@@ -63,6 +65,14 @@ fn expDispatch(x: D128, isExp10: bool, rounding: Round, ctxnull: Option<&Context
             } else {
                 finalizeOverflow_ctxnull(false, rounding, ctxnull)
             };
+        }
+        let fixed = if isExp10 {
+            fixedPointExp10(x, rounding, ctxnull)
+        } else {
+            fixedPointExp(x, rounding, ctxnull)
+        };
+        if let Some(r) = fixed {
+            return r;
         }
         let d = unpackedFromD128(x);
         let r = if isExp10 {

@@ -137,7 +137,7 @@ pub(crate) fn d128_powFixedPoint(
     }
     wordsShiftRight(&mut o, 5, &w, 11, shift - 256);
 
-    let (z, aboveHalf, e10) = expFixed(&mut o, neg, 0, 42)?;
+    let (z, aboveHalf, e10) = expFixed(&mut o, neg, 0, false, 42)?;
     // The fraction after z is neither 0 nor a half (expFixed), so the residue is one of
     // the two.
     Some(finalize_128_ctxnull(

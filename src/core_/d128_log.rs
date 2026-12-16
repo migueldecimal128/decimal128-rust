@@ -1,6 +1,8 @@
-// Natural log and base-10 log. A finite x above zero is computed in multiple
-// precision to as many digits as the rounding needs (multi_precision_elementary.rs, Go's
-// math/decimal method), then rounded once: correctly rounded in every rounding direction.
+// Natural log and base-10 log. A finite x above zero is computed in fixed point first
+// (fixed_point_elementary.rs, decimal128-c-libbid's method), which decides nearly every
+// result; the rest are computed in multiple precision to as many digits as the rounding
+// needs (multi_precision_elementary.rs, Go's math/decimal method). Either way the result
+// is rounded once: correctly rounded in every rounding direction.
 
 use super::round05_up::round05Up_finish_ctxnull;
 use super::*;
@@ -93,6 +95,14 @@ fn logDispatch(x: D128, isLog10: bool, rounding: Round, ctxnull: Option<&Context
 /// ln(x) or log10(x) for a finite x above zero, rounded once into D128. ln(1) = 0 is
 /// the one exact natural log; log10's exact results take the fast path above.
 fn logImplFNZ(x: D128, isLog10: bool, rounding: Round, ctxnull: Option<&Context>) -> D128 {
+    let base = if isLog10 {
+        FIXED_POINT_BASE_10
+    } else {
+        FIXED_POINT_BASE_E
+    };
+    if let Some(r) = fixedPointLog(x, base, rounding, ctxnull) {
+        return r;
+    }
     roundUnroundedResult_ctxnull(
         multiPrecisionLog128(unpackedFromD128(x), isLog10),
         rounding,
