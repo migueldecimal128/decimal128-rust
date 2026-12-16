@@ -139,26 +139,82 @@ pub(crate) fn d128_quantumInt_ctxnull(x: D128, ctxnull: Option<&Context>) -> i64
 /// comes from a valid operand, and the coefficient either shrinks (coarser)
 /// or is checked against precision up front (finer).
 ///
-/// `_rnd_ctxnull` is the canonical body (rounding as a value, sink optional);
-/// the `_tte` / `_rnd` / `_ctx` rungs below forward into it -- the same factoring
-/// as `d128_divide_*` (D128ArithDiv). `quantize` is the sole rounding op with a
-/// `_rnd` form; the non-rounding neighbours (scaleB/logB/...) keep bare `_ctxnull`.
+/// `_rnd_ctxnull` is the one-word entry (rounding as a value, sink optional),
+/// inline in the caller with its `_tte` / `_rnd` / `_ctx` rungs below; every other
+/// case goes to the out-of-line `d128_quantize_slow_rnd_ctxnull` -- the same
+/// factoring as the add and multiply entries. `quantize` is the sole rounding op
+/// with a `_rnd` form; the non-rounding neighbours (scaleB/logB/...) keep bare
+/// `_ctxnull`.
+#[inline(always)]
 pub(crate) fn d128_quantize_tte(x: D128, y: D128) -> D128 {
     d128_quantize_rnd_ctxnull(x, y, Round::ROUND_TIES_TO_EVEN, None)
 }
+#[inline(always)]
 pub(crate) fn d128_quantize_rnd(x: D128, y: D128, rnd: Round) -> D128 {
     d128_quantize_rnd_ctxnull(x, y, rnd, None)
 }
+#[inline(always)]
 pub(crate) fn d128_quantize_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
     d128_quantize_rnd_ctxnull(x, y, ctx.round, Some(ctx))
 }
 
-/// quantize(x, y): x rescaled to the quantum (encoded exponent) of y, keeping
-/// x's sign (IEEE 754-2019 Section 5.3.2). Both operands finite and y's
-/// exponent 1 to 34 places above x's -- a computed value rounded to its unit --
-/// is decided by an exact division by 10^d (quantizeCoarser_ctxnull); the rest
-/// is the general body's.
+/// quantize(x, y), its one-word entry inline in the caller as the add and
+/// multiply entries are. It takes x finite with a coefficient below 2^64 (which
+/// excludes the non-finite values, whose coefficient bits are set), y finite at a
+/// quantum of -6143 or more (so the result cannot be subnormal), and a change of
+/// quantum of at most 19 digits. To a coarser quantum the coefficient is divided
+/// by 10^k with one reciprocal multiply and rounded in the direction given,
+/// inexact signaled when digits are dropped; to a finer one it is multiplied by
+/// 10^k when the product stays below 2^112, so below 10^34. Round05Up and every
+/// other case go to d128_quantize_slow_rnd_ctxnull.
+#[inline(always)]
 pub(crate) fn d128_quantize_rnd_ctxnull(
+    x: D128,
+    y: D128,
+    rounding: Round,
+    ctxnull: Option<&Context>,
+) -> D128 {
+    let q_target = d128_qExp(y);
+    let delta = d128_qExp(x) - q_target;
+    if d128_hi49(x) == 0 && q_target >= -6143 && ((delta + 19) as u64) <= 38 {
+        let sign = d128_signFlag(x);
+        let c = x.ubdLo64 as u64;
+        if delta < 0 {
+            let k = -delta;
+            let d = pow10_128_dw0(k) as u64;
+            let m = ((c >> k) as u128 * recip5_64_m(k) as u128) >> 64;
+            let mut q = (m as u64) >> recip5_64_s(k);
+            let r = c - q * d;
+            let half = d >> 1;
+            let up = match rounding {
+                Round::ROUND_TIES_TO_EVEN => r > half || (r == half && (q & 1) != 0),
+                Round::ROUND_TIES_TO_AWAY => r >= half && r != 0,
+                Round::ROUND_TOWARD_ZERO => false,
+                Round::ROUND_TOWARD_POSITIVE => r != 0 && !sign,
+                Round::ROUND_TOWARD_NEGATIVE => r != 0 && sign,
+                Round::ROUND_AWAY_FROM_ZERO => r != 0,
+                _ => return d128_quantize_slow_rnd_ctxnull(x, y, rounding, ctxnull),
+            };
+            q += up as u64; // q <= (2^64 - 1) / 10 + 1: no carry out of the word
+            if let (true, Some(ctx)) = (r != 0, ctxnull) {
+                ctx.set_exception(Exception754::INEXACT);
+            }
+            return D128::from_sign_qexp_coeff(sign, q_target, fromLoHi_128_64x64(q as i64, 0));
+        }
+        let p = mul_128_64x64(c as i64, pow10_128_dw0(delta));
+        if ((p.dw1() as u64) >> 48) == 0 {
+            return D128::from_sign_qexp_coeff(sign, q_target, p);
+        }
+    }
+    d128_quantize_slow_rnd_ctxnull(x, y, rounding, ctxnull)
+}
+
+/// quantize(x, y), out of line: every case the one-word entry does not take.
+/// Both operands finite and y's exponent 1 to 34 places above x's -- a computed
+/// value rounded to its unit -- is decided by an exact division by 10^d
+/// (quantizeCoarser_ctxnull); the rest is the general body's.
+#[inline(never)]
+pub(crate) fn d128_quantize_slow_rnd_ctxnull(
     x: D128,
     y: D128,
     rounding: Round,
@@ -175,7 +231,7 @@ pub(crate) fn d128_quantize_rnd_ctxnull(
 }
 
 /// The general body of quantize, with no coarser-quantum path: what
-/// d128_quantize_rnd_ctxnull falls back on, and what tests compare it with.
+/// d128_quantize_slow_rnd_ctxnull falls back on, and what tests compare it with.
 pub(crate) fn d128_quantize_general_rnd_ctxnull(
     x: D128,
     y: D128,

@@ -1,9 +1,11 @@
-// quantize to a coarser quantum: the RECIP10_128 table and divPow10Recip_128
-// against big integers, and d128_quantize_rnd_ctxnull (its exact-division path)
-// against the general body, bit for bit with the same flags, in every direction
-// but Round05Up, with a context and without. Coefficients of 0 to 34 digits, with
-// ties and runs of nines and zeros below the cut made likely, at exponents near
-// zero and near both ends.
+// quantize: the RECIP10_128 and RECIP5_64 tables and divPow10Recip_128 against
+// big integers, and d128_quantize_rnd_ctxnull (the one-word entry, then the
+// exact-division path of d128_quantize_slow_rnd_ctxnull) against the general
+// body, bit for bit with the same flags, in every direction, with a context and
+// without. Coefficients of 0 to 34 digits, with ties and runs of nines and zeros
+// below the cut made likely, at exponents near zero and near both ends; one-word
+// coefficients with a change of quantum of at most 19 digits, also with y's
+// quantum near -6143 (the entry's bound); and infinities and NaNs.
 
 use crate::core_::*;
 use crate::primitive::*;
@@ -19,6 +21,41 @@ fn recip10_table() {
     for k in 0..=38u32 {
         let want = &max / BI::from(10).pow(k);
         assert_eq!(big_u128(RECIP10_128[k as usize]), want, "k={k}");
+    }
+}
+
+#[test]
+fn recip5_64_table() {
+    // m_k = ceil(2^(64+s_k) / 5^k), and ((c >> k) * m_k) >> 64 >> s_k is
+    // floor(c / 10^k) for every c < 2^64: checked at random values and on either
+    // side of every multiple of 10^k that a random value lands near, and at 2^64 - 1.
+    let mut rng = SplitMix64(0x5555_AAAA_0F0F_F0F0);
+    for k in 1..=19i64 {
+        let (m, sh) = (recip5_64_m(k), recip5_64_s(k));
+        let five = BI::from(5).pow(k as u32);
+        let num: BI = BI::from(1) << (64 + sh);
+        let want = (&num + &five - 1) / &five;
+        assert_eq!(BI::from(m), want, "k={k}");
+        let p = 10u64.pow(k as u32);
+        let check = |c: u64| {
+            let q = ((((c >> k) as u128 * m as u128) >> 64) as u64) >> sh;
+            assert_eq!(q, c / p, "k={k} c={c}");
+        };
+        for _ in 0..20000 {
+            let c = rng.next() >> rng.range(0, 63);
+            check(c);
+            let base = c / p * p;
+            check(base);
+            check(base.wrapping_sub(1));
+            if let Some(v) = base.checked_add(p - 1) {
+                check(v);
+            }
+        }
+        check(u64::MAX);
+    }
+    assert_eq!(recip5_64_m(0), 0);
+    for k in 20..32 {
+        assert_eq!((recip5_64_m(k), recip5_64_s(k)), (0, 0), "padding k={k}");
     }
 }
 
@@ -76,36 +113,87 @@ fn pack(sign: bool, q: i64, c: u128) -> D128 {
     D128::from_sign_qexp_coeff(sign, q, U128(c))
 }
 
+// An infinity, a quiet NaN or a signaling NaN, either sign.
+fn special(rng: &mut SplitMix64) -> D128 {
+    let v = match rng.range(0, 2) {
+        0 => D128_POS_INFINITY,
+        1 => D128_QNAN0,
+        _ => D128_SNAN0,
+    };
+    D128::new(v.ubdLo64, v.ubdHi64 | (rng.range(0, 1) << 49))
+}
+
 #[test]
 fn quantize_coarser_matches_general() {
-    const DIRS: [Round; 6] = [
+    const DIRS: [Round; 7] = [
         Round::ROUND_TIES_TO_EVEN,
         Round::ROUND_TIES_TO_AWAY,
         Round::ROUND_TOWARD_ZERO,
         Round::ROUND_TOWARD_POSITIVE,
         Round::ROUND_TOWARD_NEGATIVE,
         Round::ROUND_AWAY_FROM_ZERO,
+        Round::ROUND_05_UP,
     ];
     let mut rng = SplitMix64(0x9E37_79B9_7F4A_7C15);
     let mut cases = 0;
     let mut coarser = 0;
-    for _ in 0..400000 {
-        let c = random_coeff(&mut rng);
+    let mut one_word = 0;
+    let mut low_bound = 0;
+    for _ in 0..600000 {
+        let mut c = random_coeff(&mut rng);
         let sign = rng.range(0, 1) == 1;
         let mut qx = rng.range(-40, 39);
-        match rng.range(0, 7) {
-            0 => qx = -6176 + rng.range(0, 39),
-            1 => qx = 6111 - rng.range(0, 39),
+        let mut qy = qx + rng.range(-3, 36);
+        match rng.range(0, 9) {
+            0 => {
+                qx = -6176 + rng.range(0, 39);
+                qy = qx + rng.range(-3, 36);
+            }
+            1 => {
+                qx = 6111 - rng.range(0, 39);
+                qy = qx + rng.range(-3, 36);
+            }
+            2..=4 => {
+                // One word, a change of quantum of at most 19 digits (a few beyond).
+                c %= 100_000_000_000_000_000_000;
+                if c > u64::MAX as u128 {
+                    c >>= 4;
+                }
+                qy = qx + rng.range(-21, 21);
+            }
+            5 => {
+                // One word, y's quantum near the entry's bound of -6143.
+                c %= 100_000_000_000_000_000_000;
+                if c > u64::MAX as u128 {
+                    c >>= 4;
+                }
+                qy = -6143 + rng.range(-4, 4);
+                qx = qy + rng.range(-21, 21);
+            }
             _ => {}
         }
-        let qy = qx + rng.range(-3, 36);
-        if !(-6176..=6111).contains(&qy) {
+        if !(-6176..=6111).contains(&qx) || !(-6176..=6111).contains(&qy) {
             continue;
         }
-        let x = pack(sign, qx, c);
-        let y = pack(rng.range(0, 1) == 1, qy, rng.range(0, 999) as u128);
+        let mut x = pack(sign, qx, c);
+        let mut y = pack(rng.range(0, 1) == 1, qy, rng.range(0, 999) as u128);
+        match rng.range(0, 49) {
+            0 => x = special(&mut rng),
+            1 => y = special(&mut rng),
+            2 => {
+                x = special(&mut rng);
+                y = special(&mut rng);
+            }
+            _ => {}
+        }
         if (1..=34).contains(&(qy - qx)) {
             coarser += 1;
+        }
+        if c <= u64::MAX as u128 && (qy - qx).abs() <= 19 {
+            one_word += 1;
+            if (-6147..=-6139).contains(&qy) {
+                low_bound += 1;
+            }
         }
         for rnd in DIRS {
             cases += 1;
@@ -113,7 +201,11 @@ fn quantize_coarser_matches_general() {
             let want = d128_quantize_general_rnd_ctxnull(x, y, rnd, None);
             assert!(
                 d128_bitwiseEQ(got, want),
-                "quantize({c}E{qx} sign {sign}, E{qy}, direction {}) = {:x}:{:x}, general {:x}:{:x}",
+                "quantize({:x}:{:x}, {:x}:{:x}, direction {}) = {:x}:{:x}, general {:x}:{:x}",
+                x.ubdHi64,
+                x.ubdLo64,
+                y.ubdHi64,
+                y.ubdLo64,
                 rnd.code,
                 got.ubdHi64,
                 got.ubdLo64,
@@ -125,7 +217,11 @@ fn quantize_coarser_matches_general() {
             let want = d128_quantize_general_rnd_ctxnull(x, y, rnd, Some(&cw));
             assert!(
                 d128_bitwiseEQ(got, want) && cg.raw() == cw.raw(),
-                "ctx quantize({c}E{qx} sign {sign}, E{qy}, direction {}) = {:x}:{:x} flags {}, general {:x}:{:x} flags {}",
+                "ctx quantize({:x}:{:x}, {:x}:{:x}, direction {}) = {:x}:{:x} flags {}, general {:x}:{:x} flags {}",
+                x.ubdHi64,
+                x.ubdLo64,
+                y.ubdHi64,
+                y.ubdLo64,
                 rnd.code,
                 got.ubdHi64,
                 got.ubdLo64,
@@ -137,7 +233,10 @@ fn quantize_coarser_matches_general() {
         }
     }
     assert!(
-        cases >= 200_000 && coarser > cases / 12,
-        "cases {cases}, coarser {coarser}"
+        cases >= 200_000
+            && coarser * 7 > cases / 4
+            && one_word * 7 > cases / 4
+            && low_bound > 10_000,
+        "cases {cases}, coarser {coarser}, one word {one_word}, near -6143 {low_bound}"
     );
 }

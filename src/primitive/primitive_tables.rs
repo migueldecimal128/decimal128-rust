@@ -503,6 +503,62 @@ pub(crate) fn recip10_128_s(j: i64) -> i64 {
     RECIP10_128_S[(j & 127) as usize] as i64
 }
 
+// The one-word reciprocals of 5^k (d128_quantize_rnd_ctxnull): for c < 2^64 and
+// k in [1, 19], c / 10^k = ((c >> k) * m) >> 64 >> s, with m = RECIP5_64_M[k] and
+// s = RECIP5_64_S[k]. Generated from decimal128-c's PrimitiveTables.c; index 0
+// and the padding (zero) are unused, and every index is masked. recip5_64_table
+// in core_/tests/quantize_coarser.rs checks them.
+#[rustfmt::skip]
+pub(in crate::primitive) static RECIP5_64_M: [u64; 32] = [
+    0x0000000000000000, // k = 0
+    0xcccccccccccccccd, // k = 1
+    0xa3d70a3d70a3d70b, // k = 2
+    0x83126e978d4fdf3c, // k = 3
+    0xd1b71758e219652c, // k = 4
+    0xa7c5ac471b478424, // k = 5
+    0x8637bd05af6c69b6, // k = 6
+    0xd6bf94d5e57a42bd, // k = 7
+    0xabcc77118461cefd, // k = 8
+    0x89705f4136b4a598, // k = 9
+    0xdbe6fecebdedd5bf, // k = 10
+    0xafebff0bcb24aaff, // k = 11
+    0x8cbccc096f5088cc, // k = 12
+    0xe12e13424bb40e14, // k = 13
+    0xb424dc35095cd810, // k = 14
+    0x901d7cf73ab0acda, // k = 15
+    0xe69594bec44de15c, // k = 16
+    0xb877aa3236a4b44a, // k = 17
+    0x9392ee8e921d5d08, // k = 18
+    0xec1e4a7db69561a6, // k = 19
+    0x0000000000000000, // k = 20
+    0x0000000000000000, // k = 21
+    0x0000000000000000, // k = 22
+    0x0000000000000000, // k = 23
+    0x0000000000000000, // k = 24
+    0x0000000000000000, // k = 25
+    0x0000000000000000, // k = 26
+    0x0000000000000000, // k = 27
+    0x0000000000000000, // k = 28
+    0x0000000000000000, // k = 29
+    0x0000000000000000, // k = 30
+    0x0000000000000000, // k = 31
+];
+#[rustfmt::skip]
+pub(in crate::primitive) static RECIP5_64_S: [u8; 32] = [
+    0, 2, 4, 6, 9, 11, 13, 16, 18, 20, 23, 25, 27, 30, 32, 34, 37, 39, 41, 44, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+];
+
+/// The reciprocal of 5^k for the one-word quotient by 10^k, k in [1, 19].
+#[inline(always)]
+pub(crate) fn recip5_64_m(k: i64) -> u64 {
+    RECIP5_64_M[(k & 31) as usize]
+}
+/// The shift s of recip5_64_m's entry k.
+#[inline(always)]
+pub(crate) fn recip5_64_s(k: i64) -> u32 {
+    RECIP5_64_S[(k & 31) as usize] as u32
+}
+
 // INV5POW_128[(s<<1)+0..1] is the inverse of 5^s modulo 2^128, lo/hi dwords, for s in
 // [0, 34]; the rest is padding for the index mask.
 pub(in crate::primitive) static INV5POW_128: [i64; 128] = [
