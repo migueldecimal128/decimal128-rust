@@ -48,7 +48,7 @@ pub(crate) fn sqrtFloorScaled(coeff: U128, qExp: i64, digitLen: i64) -> SqrtFloo
 /// `x >= floor(sqrtR)`), then it descends until it stops decreasing. A
 /// bidirectional +/-1 pin makes the exact-floor guarantee independent of any
 /// seed/rounding edge case.
-fn isqrtFloor(r: U256) -> U256 {
+pub(crate) fn isqrtFloor(r: U256) -> U256 {
     // D-R12: a bitLen-based integer seed avoids the f64 sqrt, so the core stays
     // no_std and dependency-free.
     let b = bitLen_int_256(r.dw0, r.dw1, r.dw2, r.dw3);

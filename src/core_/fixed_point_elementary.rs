@@ -1,4 +1,4 @@
-// exp, exp10, e^x - 1, 10^x - 1, ln, log10 and ln(1 + x) in its three bases in fixed
+// exp, exp2, exp10, e^x - 1, 2^x - 1, 10^x - 1, ln, log2, log10 and ln(1 + x) in its three bases in fixed
 // point, decimal128-c-libbid's method (src/bid128_exp.c and src/bid128_log.c): e^x as
 // 10^k e^r with e^r from tables and a short series in 192 bits, ln x as k ln 10 + e ln 2 +
 // ln(1 + v) from tables and a short series in 256 bits. The error is far below a unit in
@@ -18,8 +18,10 @@
 // divideByLn10 (src/bid128_log.c); d128bid_fixed_decimal and d128bid_fixed_round
 // (src/bid_fixed.c). Where c-libbid goes on to its 512-bit series or its wide path, or
 // nudges a short number, these return None and the caller's multiple-precision path
-// decides. 10^x - 1 and the logs of 1 + x in bases 2 and 10, which c-libbid does not have,
-// are its e^x - 1 on x ln 10 and its ln(1 + x) divided as its log2 and log10 divide ln x.
+// decides. 2^x is d128bid_exp2 (src/bid128_exp.c, 7180e91) without its whole numbers, which
+// the caller takes. 2^x - 1, 10^x - 1 and the logs of 1 + x in bases 2 and 10, which
+// c-libbid does not have, are its e^x - 1 on x ln 2 and x ln 10 and its ln(1 + x) divided as
+// its log2 and log10 divide ln x.
 //
 // In Rust: C's out-parameters are return values (Option of the result; the digits, the
 // exponent and the half in a tuple), C's u128 is u128 with wrapping arithmetic where C's
@@ -269,7 +271,34 @@ pub(crate) fn fixedPointExp10(x: D128, rounding: Round, ctxnull: Option<&Context
     Some(roundFixed(false, z, aboveHalf, e10, rounding, ctxnull))
 }
 
-// MARK: - e^x - 1 and 10^x - 1
+/// o = o ln 2, o having 256 fraction bits and an integer word. It is low by less than
+/// 2^-240.
+#[inline(always)]
+fn timesLn2(o: &mut [u64; 5]) {
+    let mut p = [0u64; 9];
+    wordsMultiply(&mut p, o, 5, &FIXED_LN2, 4);
+    o.copy_from_slice(&p[4..9]);
+}
+
+/// 2^x for a finite nonzero x that is not a whole number (the caller takes those: 2^n is
+/// pown).
+pub(crate) fn fixedPointExp2(x: D128, rounding: Round, ctxnull: Option<&Context>) -> Option<D128> {
+    let a = fixedOperand(x);
+    if (a.sci > 4) || (a.sci < -35) {
+        return None;
+    }
+    // |x| ln 2. It is low by less than 2^-240.
+    let mut o = [0u64; 5];
+    toFixed(&mut o, a.c, a.q);
+    timesLn2(&mut o);
+    if o[4] > 14200 {
+        return None;
+    }
+    let (z, aboveHalf, e10) = expFixed(&mut o, a.neg, 0, false, 74)?;
+    Some(roundFixed(false, z, aboveHalf, e10, rounding, ctxnull))
+}
+
+// MARK: - e^x - 1, 2^x - 1 and 10^x - 1
 
 /// o = o ln 10, o having 256 fraction bits and an integer word. It is low by less than
 /// 2^-240.
@@ -330,39 +359,41 @@ fn expMinusOneNear0(
     fixedRound(&m, 4, 192 + g, guess, neg, 70, rounding, ctxnull)
 }
 
-/// e^x - 1, or with isExp10 10^x - 1, for a finite nonzero x.
+/// base^x - 1, for base FIXED_POINT_BASE_E, _2 or _10, for a finite nonzero x.
 pub(crate) fn fixedPointExpMinusOne(
     x: D128,
-    isExp10: bool,
+    base: i64,
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> Option<D128> {
     let a = fixedOperand(x);
-    if (a.sci > (if isExp10 { 3 } else { 4 })) || (a.sci < -35) {
+    if (a.sci > (if base == FIXED_POINT_BASE_10 { 3 } else { 4 })) || (a.sci < -35) {
         return None;
     }
     let mut o = [0u64; 5];
     toFixed(&mut o, a.c, a.q);
-    if isExp10 {
+    if base == FIXED_POINT_BASE_10 {
         timesLn10(&mut o);
+    }
+    if base == FIXED_POINT_BASE_2 {
+        timesLn2(&mut o);
     }
     if (o[4] == 0) && ((o[3] >> 48) == 0) {
         // |u| below 2^-16, which makes x below 1, so q < 0: |x| = p / 2^sh exactly, and
-        // for 10^x - 1, |u| = |x| ln 10 = p (2 + FIXED_LN10) / 2^(sh + 256).
+        // for 2^x - 1 and 10^x - 1, |u| = |x| ln base = p (ln base) / 2^(sh + 256),
+        // FIXED_LN2 being ln 2 and FIXED_LN10 ln 10 - 2.
         let mut p = [0u64; 12];
         let sh = wordsDecimal(&mut p, a.c, a.q);
-        if !isExp10 {
+        if base == FIXED_POINT_BASE_E {
             return expMinusOneNear0(a.neg, &p, 7, sh, a.sci, rounding, ctxnull);
         }
-        let ln10 = [
-            FIXED_LN10[0],
-            FIXED_LN10[1],
-            FIXED_LN10[2],
-            FIXED_LN10[3],
-            2,
-        ];
+        let mut ln = [FIXED_LN2[0], FIXED_LN2[1], FIXED_LN2[2], FIXED_LN2[3], 0];
+        if base == FIXED_POINT_BASE_10 {
+            ln[..4].copy_from_slice(&FIXED_LN10[..4]);
+            ln[4] = 2;
+        }
         let mut w = [0u64; 12];
-        wordsMultiply(&mut w, &p, 7, &ln10, 5);
+        wordsMultiply(&mut w, &p, 7, &ln, 5);
         return expMinusOneNear0(a.neg, &w, 12, sh + 256, a.sci, rounding, ctxnull);
     }
     if if a.neg { o[4] >= 85 } else { o[4] >= 77 } {

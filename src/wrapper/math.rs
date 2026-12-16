@@ -8,13 +8,16 @@
 use super::{Decimal128, DecimalContext, Rounding};
 use crate::core_::{
     d128_compound_ctx, d128_compound_rnd, d128_compound_tte, d128_exp_ctx, d128_exp_rnd,
-    d128_exp_tte, d128_exp10_ctx, d128_exp10_rnd, d128_exp10_tte, d128_exp10m1_ctx,
+    d128_exp_tte, d128_exp2_ctx, d128_exp2_rnd, d128_exp2_tte, d128_exp2m1_ctx, d128_exp2m1_rnd,
+    d128_exp2m1_tte, d128_exp10_ctx, d128_exp10_rnd, d128_exp10_tte, d128_exp10m1_ctx,
     d128_exp10m1_rnd, d128_exp10m1_tte, d128_expm1_ctx, d128_expm1_rnd, d128_expm1_tte,
-    d128_fma_rnd, d128_ln_ctx, d128_ln_rnd, d128_ln_tte, d128_lnp1_ctx, d128_lnp1_rnd,
-    d128_lnp1_tte, d128_log2p1_ctx, d128_log2p1_rnd, d128_log2p1_tte, d128_log10_ctx,
+    d128_fma_rnd, d128_hypot_ctx, d128_hypot_rnd, d128_hypot_tte, d128_ln_ctx, d128_ln_rnd,
+    d128_ln_tte, d128_lnp1_ctx, d128_lnp1_rnd, d128_lnp1_tte, d128_log2_ctx, d128_log2_rnd,
+    d128_log2_tte, d128_log2p1_ctx, d128_log2p1_rnd, d128_log2p1_tte, d128_log10_ctx,
     d128_log10_rnd, d128_log10_tte, d128_log10p1_ctx, d128_log10p1_rnd, d128_log10p1_tte,
     d128_pow_ctx, d128_pow_rnd, d128_pow_tte, d128_pown_ctx, d128_pown_rnd, d128_pown_tte,
-    d128_rootn_ctx, d128_rootn_rnd, d128_rootn_tte, d128_sqrt_ctx, d128_sqrt_rnd, d128_sqrt_tte,
+    d128_powr_ctx, d128_powr_rnd, d128_powr_tte, d128_rootn_ctx, d128_rootn_rnd, d128_rootn_tte,
+    d128_rsqrt_ctx, d128_rsqrt_rnd, d128_rsqrt_tte, d128_sqrt_ctx, d128_sqrt_rnd, d128_sqrt_tte,
     d128_square_ctx, d128_square_rnd, d128_square_tte,
 };
 
@@ -29,6 +32,12 @@ impl Decimal128 {
         Decimal128::from_core(d128_exp_tte(self.core()))
     }
 
+    /// 2 raised to this value (`2^x`), rounded ties-to-even (IEEE 754 `exp2`). Correctly
+    /// rounded; 2^n for an integer n is exact when 34 digits hold it.
+    pub fn exp2(self) -> Decimal128 {
+        Decimal128::from_core(d128_exp2_tte(self.core()))
+    }
+
     /// 10 raised to this value (`10^x`), rounded ties-to-even. Correctly rounded.
     pub fn exp10(self) -> Decimal128 {
         Decimal128::from_core(d128_exp10_tte(self.core()))
@@ -37,6 +46,12 @@ impl Decimal128 {
     /// The natural logarithm (`ln x`), rounded ties-to-even. Correctly rounded.
     pub fn ln(self) -> Decimal128 {
         Decimal128::from_core(d128_ln_tte(self.core()))
+    }
+
+    /// The base-2 logarithm (`log2 x`), rounded ties-to-even (IEEE 754 `log2`). Correctly
+    /// rounded; exact (k) for x = 2^k.
+    pub fn log2(self) -> Decimal128 {
+        Decimal128::from_core(d128_log2_tte(self.core()))
     }
 
     /// The base-10 logarithm (`log10 x`), rounded ties-to-even. Correctly rounded.
@@ -75,11 +90,37 @@ impl Decimal128 {
         Decimal128::from_core(d128_exp10m1_tte(self.core()))
     }
 
+    /// 2 raised to this value, minus one (`2^x - 1`), rounded ties-to-even (IEEE 754 `exp2m1`).
+    /// Correctly rounded.
+    pub fn exp2_m1(self) -> Decimal128 {
+        Decimal128::from_core(d128_exp2m1_tte(self.core()))
+    }
+
+    /// The reciprocal square root (`1 / sqrt(x)`), rounded ties-to-even (IEEE 754 `rSqrt`).
+    /// Correctly rounded; rSqrt(+-0) is +-infinity (`DIVISION_BY_ZERO`).
+    pub fn rsqrt(self) -> Decimal128 {
+        Decimal128::from_core(d128_rsqrt_tte(self.core()))
+    }
+
+    /// `sqrt(self^2 + other^2)` without overflow or underflow in between, rounded ties-to-even
+    /// (IEEE 754 `hypot`). Correctly rounded.
+    pub fn hypot(self, other: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_hypot_tte(self.core(), other.core()))
+    }
+
     /// This value raised to the decimal power `exponent` (`self^exponent`), rounded ties-to-even
     /// (IEEE 754 `pow`). A negative base with a non-integer exponent yields NaN
     /// (`INVALID_OPERATION`). Correctly rounded.
     pub fn powf(self, exponent: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_pow_tte(self.core(), exponent.core()))
+    }
+
+    /// This value raised to the decimal power `exponent` as `exp(exponent * ln(self))`, rounded
+    /// ties-to-even (IEEE 754 `powr`): a negative base yields NaN (`INVALID_OPERATION`), and its
+    /// special cases are its own (`powr(1, inf)`, `powr(0, 0)` and `powr(inf, 0)` are NaN).
+    /// Correctly rounded.
+    pub fn powr(self, exponent: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_powr_tte(self.core(), exponent.core()))
     }
 
     /// This value squared (`self * self`), rounded ties-to-even.
@@ -134,6 +175,11 @@ impl DecimalContext {
         Decimal128::from_core(d128_exp10_ctx(x.core(), self.core()))
     }
 
+    /// `2^x`, flag-tracked through this context. Correctly rounded in every rounding direction.
+    pub fn exp2(&self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_exp2_ctx(x.core(), self.core()))
+    }
+
     /// `ln x`, flag-tracked through this context.
     ///
     /// Correctly rounded in every rounding direction.
@@ -144,6 +190,11 @@ impl DecimalContext {
     /// `log10 x`, flag-tracked through this context. Correctly rounded in every rounding direction.
     pub fn log10(&self, x: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_log10_ctx(x.core(), self.core()))
+    }
+
+    /// `log2 x`, flag-tracked through this context. Correctly rounded in every rounding direction.
+    pub fn log2(&self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_log2_ctx(x.core(), self.core()))
     }
 
     /// `ln(1 + x)`, flag-tracked through this context. Correctly rounded in every rounding
@@ -175,10 +226,34 @@ impl DecimalContext {
         Decimal128::from_core(d128_exp10m1_ctx(x.core(), self.core()))
     }
 
+    /// `2^x - 1`, flag-tracked through this context. Correctly rounded in every rounding
+    /// direction.
+    pub fn exp2_m1(&self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_exp2m1_ctx(x.core(), self.core()))
+    }
+
+    /// `1 / sqrt(x)` (IEEE 754 `rSqrt`), flag-tracked through this context. Correctly rounded
+    /// in every rounding direction.
+    pub fn rsqrt(&self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_rsqrt_ctx(x.core(), self.core()))
+    }
+
+    /// `sqrt(x^2 + y^2)` (IEEE 754 `hypot`), flag-tracked through this context. Correctly
+    /// rounded in every rounding direction.
+    pub fn hypot(&self, x: Decimal128, y: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_hypot_ctx(x.core(), y.core(), self.core()))
+    }
+
     /// `x^exponent` for a decimal power `exponent` (IEEE 754 `pow`), flag-tracked. Correctly
     /// rounded in every rounding direction.
     pub fn powf(&self, x: Decimal128, exponent: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_pow_ctx(x.core(), exponent.core(), self.core()))
+    }
+
+    /// `x^exponent` as `exp(exponent * ln(x))` (IEEE 754 `powr`), flag-tracked. Correctly
+    /// rounded in every rounding direction.
+    pub fn powr(&self, x: Decimal128, exponent: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_powr_ctx(x.core(), exponent.core(), self.core()))
     }
 
     /// `x^2` (`x * x`), rounded and flag-tracked through this context.
@@ -242,6 +317,11 @@ impl Rounding {
         Decimal128::from_core(d128_exp10_rnd(x.core(), self.to_core()))
     }
 
+    /// `2^x`, rounded in this direction. Correctly rounded in every rounding direction.
+    pub fn exp2(self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_exp2_rnd(x.core(), self.to_core()))
+    }
+
     /// `ln x`, rounded in this direction.
     ///
     /// Correctly rounded in every rounding direction.
@@ -252,6 +332,11 @@ impl Rounding {
     /// `log10 x`, rounded in this direction. Correctly rounded in every rounding direction.
     pub fn log10(self, x: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_log10_rnd(x.core(), self.to_core()))
+    }
+
+    /// `log2 x`, rounded in this direction. Correctly rounded in every rounding direction.
+    pub fn log2(self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_log2_rnd(x.core(), self.to_core()))
     }
 
     /// `ln(1 + x)`, rounded in this direction. Correctly rounded in every rounding direction.
@@ -279,10 +364,33 @@ impl Rounding {
         Decimal128::from_core(d128_exp10m1_rnd(x.core(), self.to_core()))
     }
 
+    /// `2^x - 1`, rounded in this direction. Correctly rounded in every rounding direction.
+    pub fn exp2_m1(self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_exp2m1_rnd(x.core(), self.to_core()))
+    }
+
+    /// `1 / sqrt(x)` (IEEE 754 `rSqrt`), rounded in this direction. Correctly rounded in every
+    /// rounding direction.
+    pub fn rsqrt(self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_rsqrt_rnd(x.core(), self.to_core()))
+    }
+
+    /// `sqrt(x^2 + y^2)` (IEEE 754 `hypot`), rounded in this direction. Correctly rounded in
+    /// every rounding direction.
+    pub fn hypot(self, x: Decimal128, y: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_hypot_rnd(x.core(), y.core(), self.to_core()))
+    }
+
     /// `x^exponent` for a decimal power `exponent` (IEEE 754 `pow`), rounded in this direction.
     /// Correctly rounded in every rounding direction.
     pub fn powf(self, x: Decimal128, exponent: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_pow_rnd(x.core(), exponent.core(), self.to_core()))
+    }
+
+    /// `x^exponent` as `exp(exponent * ln(x))` (IEEE 754 `powr`), rounded in this direction.
+    /// Correctly rounded in every rounding direction.
+    pub fn powr(self, x: Decimal128, exponent: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_powr_rnd(x.core(), exponent.core(), self.to_core()))
     }
 
     /// `x^n` for an integer power `n` (IEEE 754 `pown`), rounded in this direction. Correctly

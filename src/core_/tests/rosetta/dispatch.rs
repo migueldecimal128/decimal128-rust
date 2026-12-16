@@ -676,6 +676,40 @@ fn dispatch(case: &Case, ctx: &Context) -> Option<(Val, Val, bool)> {
             let x = decode_operand(&case.operands[0], case.source, ctx);
             Some((Val::Dec(d128_exp10m1_ctx(x, ctx)), exp_dec(), false))
         }
+        "exp2" => {
+            let x = decode_operand(&case.operands[0], case.source, ctx);
+            Some((Val::Dec(d128_exp2_ctx(x, ctx)), exp_dec(), false))
+        }
+        "exp2m1" => {
+            let x = decode_operand(&case.operands[0], case.source, ctx);
+            Some((Val::Dec(d128_exp2m1_ctx(x, ctx)), exp_dec(), false))
+        }
+        "log2" => {
+            let x = decode_operand(&case.operands[0], case.source, ctx);
+            Some((Val::Dec(d128_log2_ctx(x, ctx)), exp_dec(), false))
+        }
+        "rsqrt" => {
+            let x = decode_operand(&case.operands[0], case.source, ctx);
+            Some((Val::Dec(d128_rsqrt_ctx(x, ctx)), exp_dec(), false))
+        }
+        "hypot" => {
+            let x = decode_operand(&case.operands[0], case.source, ctx);
+            let y = decode_operand(&case.operands[1], case.source, ctx);
+            Some((
+                Val::Dec(d128_hypot_ctx(x, y, ctx)),
+                dec_binary_expected(case, x, y),
+                false,
+            ))
+        }
+        "powr" => {
+            let x = decode_operand(&case.operands[0], case.source, ctx);
+            let y = decode_operand(&case.operands[1], case.source, ctx);
+            Some((
+                Val::Dec(d128_powr_ctx(x, y, ctx)),
+                dec_binary_expected(case, x, y),
+                false,
+            ))
+        }
 
         // Round-to-integral, fixed-direction forms (Intel) -> D128, flags checked.
         "round_integral_nearest_even" => {
@@ -1070,6 +1104,8 @@ pub(super) fn arity(op: &str) -> Option<usize> {
         | "totalorder"
         | "totalordermag"
         | "pow"
+        | "powr"
+        | "hypot"
         | "pown"
         | "rootn"
         | "compound" => Some(2),
@@ -1091,6 +1127,10 @@ pub(super) fn arity(op: &str) -> Option<usize> {
         | "log10p1"
         | "expm1"
         | "exp10m1"
+        | "exp2"
+        | "exp2m1"
+        | "log2"
+        | "rsqrt"
         | "tosci"
         | "toeng"
         | "toexp"

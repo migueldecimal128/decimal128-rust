@@ -106,6 +106,18 @@ fn digest_call(op: &str, rng: &mut DigestRng, mode: Round, ctx: &Context) -> D12
     if op == "exp10m1" {
         return d128_exp10m1_rnd_ctxnull(digest_decimal(rng), mode, c);
     }
+    if op == "exp2" {
+        return d128_exp2_rnd_ctxnull(digest_decimal(rng), mode, c);
+    }
+    if op == "exp2m1" {
+        return d128_exp2m1_rnd_ctxnull(digest_decimal(rng), mode, c);
+    }
+    if op == "log2" {
+        return d128_log2_rnd_ctxnull(digest_decimal(rng), mode, c);
+    }
+    if op == "rsqrt" {
+        return d128_rsqrt_rnd_ctxnull(digest_decimal(rng), mode, c);
+    }
     if op == "ln" {
         return d128_ln_rnd_ctxnull(digest_decimal(rng), mode, c);
     }
@@ -148,6 +160,12 @@ fn digest_call(op: &str, rng: &mut DigestRng, mode: Round, ctx: &Context) -> D12
     }
     if op == "pow" {
         return d128_pow_rnd_ctxnull(x, y, mode, c);
+    }
+    if op == "powr" {
+        return d128_powr_rnd_ctxnull(x, y, mode, c);
+    }
+    if op == "hypot" {
+        return d128_hypot_rnd_ctxnull(x, y, mode, c);
     }
     if op == "quantize" {
         return d128_quantize_rnd_ctxnull(x, y, mode, c);
