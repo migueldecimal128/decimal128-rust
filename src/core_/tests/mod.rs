@@ -24,6 +24,7 @@ mod hash;
 mod nan_paren_payload;
 mod non_finite_payload;
 mod parse_residual;
+mod quantize_coarser;
 #[cfg(feature = "std")]
 mod result_digest;
 #[cfg(feature = "std")]
