@@ -14,10 +14,10 @@ use super::{DecimalClass, DecimalContext, Rounding};
 use crate::core_::{
     CMP754_EQ, CMP754_GT, CMP754_LT, D128, D128_POS_INFINITY, D128_QNAN0, D128_SNAN0, D128_ZERO,
     d128_add_tte, d128_comparePartial, d128_copySign, d128_divide_tte, d128_divideInteger,
-    d128_fma_tte, d128_fromInt64, d128_fromUInt64, d128_isEqual, d128_logB_ctxnull,
-    d128_multiply_tte, d128_negate, d128_nextDown_ctxnull, d128_nextUp_ctxnull, d128_quantize_tte,
-    d128_remainderNear, d128_remainderTrunc, d128_roundToIntegralTiesToEven, d128_scaleB_ctxnull,
-    d128_stripTrailingZeros, d128_subtract_tte,
+    d128_fma_tte, d128_fromInt64, d128_fromInt64QExp_ctxnull, d128_fromUInt64, d128_isEqual,
+    d128_logB_ctxnull, d128_multiply_tte, d128_negate, d128_nextDown_ctxnull, d128_nextUp_ctxnull,
+    d128_quantize_tte, d128_remainderNear, d128_remainderTrunc, d128_roundToIntegralTiesToEven,
+    d128_scaleB_ctxnull, d128_stripTrailingZeros, d128_subtract_tte,
 };
 use crate::core_::{
     d128_abs, d128_fitsInt64, d128_fitsUInt64, d128_ieeeClass, d128_isCanonical, d128_isFinite,
@@ -122,6 +122,18 @@ impl Default for Decimal128 {
 // MARK: - Construction from machine integers (all infallible: i64/u64 fit in 34
 // significant digits). The 128-bit `exactly:` constructors (which can fail) are
 // `from_i128_exactly` / `from_u128_exactly` above.
+
+impl Decimal128 {
+    /// `n * 10^q_exp`, with `n` the signed coefficient and `q_exp` the quantum exponent:
+    /// `from_i64_qexp(1234, -2)` is 12.34 with quantum 0.01. A DECIMAL(p, s) column gives
+    /// `q_exp = -s`. For a `q_exp` in -6176..6111 the result is exact and keeps `q_exp` as its
+    /// quantum; outside that range it is `scale_b` of `n`, ties to even, with no flag tracking.
+    /// A zero `n` gives +0. For flag tracking and other rounding directions use
+    /// `DecimalContext::from_i64_qexp`.
+    pub fn from_i64_qexp(n: i64, q_exp: i64) -> Decimal128 {
+        Decimal128::from_core(d128_fromInt64QExp_ctxnull(n, q_exp, None))
+    }
+}
 
 impl From<i64> for Decimal128 {
     /// Creates a value exactly equal to the given integer.

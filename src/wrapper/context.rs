@@ -9,7 +9,7 @@ use super::flags::DecimalFlags;
 use super::rounding::Rounding;
 use crate::core_::{
     Context, d128_add_ctx, d128_divide_ctx, d128_divideInteger_ctx, d128_fma_ctx,
-    d128_logB_ctxnull, d128_maximum_ctx, d128_maximumMagnitude_ctx,
+    d128_fromInt64QExp_ctxnull, d128_logB_ctxnull, d128_maximum_ctx, d128_maximumMagnitude_ctx,
     d128_maximumMagnitudeNumber_ctx, d128_maximumNumber_ctx, d128_minimum_ctx,
     d128_minimumMagnitude_ctx, d128_minimumMagnitudeNumber_ctx, d128_minimumNumber_ctx,
     d128_multiply_ctx, d128_parse_ctx, d128_quantize_ctx, d128_quantumInt_ctxnull,
@@ -100,6 +100,14 @@ impl DecimalContext {
             // d128_parse_ctx already raised invalidOperation on the context.
             None => Decimal128::NAN,
         }
+    }
+
+    /// `n * 10^q_exp`, with `n` the signed coefficient and `q_exp` the quantum exponent, as
+    /// `Decimal128::from_i64_qexp` does. A `q_exp` outside -6176..6111 is `scale_b` of `n`:
+    /// rounded by this context's direction, with `OVERFLOW`, `UNDERFLOW` and `INEXACT` recorded
+    /// into this context as `scale_b` records them. In range nothing is recorded.
+    pub fn from_i64_qexp(&self, n: i64, q_exp: i64) -> Decimal128 {
+        Decimal128::from_core(d128_fromInt64QExp_ctxnull(n, q_exp, Some(&self.inner)))
     }
 
     /// The wrapped engine context (used by the receiver-form arithmetic in this
