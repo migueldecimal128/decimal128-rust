@@ -407,9 +407,9 @@ pub(crate) fn quantizeCoarser_ctxnull(
     let (c0, c1) = (x.ubdLo64 as u64, d128_hi49(x) as u64);
     let (mut q0, mut q1, r0, r1, h0, h1);
     if c1 == 0 && d <= 19 {
-        // One word: the hardware divide.
+        // One word: the entry's exact division, c >> d times the reciprocal of 5^d.
         let p = pow10_128_dw0(d) as u64;
-        q0 = c0 / p;
+        q0 = ((((c0 >> d) as u128 * recip5_64_m(d) as u128) >> 64) as u64) >> recip5_64_s(d);
         q1 = 0;
         r0 = c0 - q0 * p;
         r1 = 0;

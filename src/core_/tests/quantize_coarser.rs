@@ -139,12 +139,13 @@ fn quantize_coarser_matches_general() {
     let mut coarser = 0;
     let mut one_word = 0;
     let mut low_bound = 0;
+    let mut word_d19 = 0;
     for _ in 0..600000 {
         let mut c = random_coeff(&mut rng);
         let sign = rng.range(0, 1) == 1;
         let mut qx = rng.range(-40, 39);
         let mut qy = qx + rng.range(-3, 36);
-        match rng.range(0, 9) {
+        match rng.range(0, 10) {
             0 => {
                 qx = -6176 + rng.range(0, 39);
                 qy = qx + rng.range(-3, 36);
@@ -170,6 +171,23 @@ fn quantize_coarser_matches_general() {
                 qy = -6143 + rng.range(-4, 4);
                 qx = qy + rng.range(-21, 21);
             }
+            6 => {
+                // One word, y's quantum below -6143, so the entry passes it on and
+                // the coarser path's one-word branch decides it; a third at d = 19
+                // with a coefficient of 2^63 or more.
+                let d = if rng.range(0, 2) == 0 {
+                    c = (1u128 << 63) | (rng.next() >> 1) as u128;
+                    19
+                } else {
+                    c %= 100_000_000_000_000_000_000;
+                    if c > u64::MAX as u128 {
+                        c >>= 4;
+                    }
+                    rng.range(1, 19)
+                };
+                qy = -6144 - rng.range(0, 13);
+                qx = qy - d;
+            }
             _ => {}
         }
         if !(-6176..=6111).contains(&qx) || !(-6176..=6111).contains(&qy) {
@@ -194,11 +212,30 @@ fn quantize_coarser_matches_general() {
             if (-6147..=-6139).contains(&qy) {
                 low_bound += 1;
             }
+            if qy < -6143 && qy - qx == 19 && c >= 1 << 63 {
+                word_d19 += 1;
+            }
         }
         for rnd in DIRS {
             cases += 1;
             let got = d128_quantize_rnd_ctxnull(x, y, rnd, None);
             let want = d128_quantize_general_rnd_ctxnull(x, y, rnd, None);
+            // The slow function on its own, so its coarser path also sees what the
+            // entry takes.
+            let slow = d128_quantize_slow_rnd_ctxnull(x, y, rnd, None);
+            assert!(
+                d128_bitwiseEQ(slow, want),
+                "slow quantize({:x}:{:x}, {:x}:{:x}, direction {}) = {:x}:{:x}, general {:x}:{:x}",
+                x.ubdHi64,
+                x.ubdLo64,
+                y.ubdHi64,
+                y.ubdLo64,
+                rnd.code,
+                slow.ubdHi64,
+                slow.ubdLo64,
+                want.ubdHi64,
+                want.ubdLo64
+            );
             assert!(
                 d128_bitwiseEQ(got, want),
                 "quantize({:x}:{:x}, {:x}:{:x}, direction {}) = {:x}:{:x}, general {:x}:{:x}",
@@ -215,6 +252,19 @@ fn quantize_coarser_matches_general() {
             let (cg, cw) = (Context::with_rounding(rnd), Context::with_rounding(rnd));
             let got = d128_quantize_rnd_ctxnull(x, y, rnd, Some(&cg));
             let want = d128_quantize_general_rnd_ctxnull(x, y, rnd, Some(&cw));
+            let cs = Context::with_rounding(rnd);
+            let slow = d128_quantize_slow_rnd_ctxnull(x, y, rnd, Some(&cs));
+            assert!(
+                d128_bitwiseEQ(slow, want) && cs.raw() == cw.raw(),
+                "ctx slow quantize({:x}:{:x}, {:x}:{:x}, direction {}) flags {}, general flags {}",
+                x.ubdHi64,
+                x.ubdLo64,
+                y.ubdHi64,
+                y.ubdLo64,
+                rnd.code,
+                cs.raw(),
+                cw.raw()
+            );
             assert!(
                 d128_bitwiseEQ(got, want) && cg.raw() == cw.raw(),
                 "ctx quantize({:x}:{:x}, {:x}:{:x}, direction {}) = {:x}:{:x} flags {}, general {:x}:{:x} flags {}",
@@ -236,7 +286,8 @@ fn quantize_coarser_matches_general() {
         cases >= 200_000
             && coarser * 7 > cases / 4
             && one_word * 7 > cases / 4
-            && low_bound > 10_000,
-        "cases {cases}, coarser {coarser}, one word {one_word}, near -6143 {low_bound}"
+            && low_bound > 10_000
+            && word_d19 > 1_000,
+        "cases {cases}, coarser {coarser}, one word {one_word}, near -6143 {low_bound}, d = 19 below -6143 {word_d19}"
     );
 }
