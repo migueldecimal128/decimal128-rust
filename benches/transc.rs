@@ -1,6 +1,6 @@
 // Transcendental microbenchmark (D48RustWorkOrder.md R-12; Swift
-// Decimal128Transc, C benchmark/transc): exp, exp10, ln, log10, pow, pown n > 0,
-// pown n < 0, compound (CompoundD48OnePlusXWorkOrder.md) and lnp1 / log2p1 / log10p1 /
+// Decimal128Transc, C benchmark/transc): exp, exp10, log, log10, pow, pown n > 0,
+// pown n < 0, compound (CompoundD48OnePlusXWorkOrder.md) and logp1 / log2p1 / log10p1 /
 // expm1 / exp10m1 (LogP1ExpM1WorkOrder.md), each over its 64-input pool from the
 // transcendental benchmark pools (resources/d48/bench_pool.txt, named for the D48 work
 // that created them), ties-to-even (the flag-free `_tte`
@@ -26,33 +26,33 @@ const POOL_SIZE: usize = 64;
 enum Op {
     Exp,
     Exp10,
-    Ln,
+    Log,
     Log10,
     Pow,
     PownPos,
     PownNeg,
     Compound,
-    LnP1,
-    Log2P1,
-    Log10P1,
-    ExpM1,
-    Exp10M1,
+    Logp1,
+    Log2p1,
+    Log10p1,
+    Expm1,
+    Exp10m1,
 }
 
 const OPS: [(Op, &str); 13] = [
     (Op::Exp, "exp"),
     (Op::Exp10, "exp10"),
-    (Op::Ln, "ln"),
+    (Op::Log, "log"),
     (Op::Log10, "log10"),
     (Op::Pow, "pow"),
     (Op::PownPos, "pown_pos"),
     (Op::PownNeg, "pown_neg"),
     (Op::Compound, "compound"),
-    (Op::LnP1, "lnp1"),
-    (Op::Log2P1, "log2p1"),
-    (Op::Log10P1, "log10p1"),
-    (Op::ExpM1, "expm1"),
-    (Op::Exp10M1, "exp10m1"),
+    (Op::Logp1, "logp1"),
+    (Op::Log2p1, "log2p1"),
+    (Op::Log10p1, "log10p1"),
+    (Op::Expm1, "expm1"),
+    (Op::Exp10m1, "exp10m1"),
 ];
 
 #[derive(Clone, Copy)]
@@ -104,16 +104,16 @@ fn apply(op: Op, a: Arg) -> Decimal128 {
     match op {
         Op::Exp => a.x.exp(),
         Op::Exp10 => a.x.exp10(),
-        Op::Ln => a.x.ln(),
+        Op::Log => a.x.log(),
         Op::Log10 => a.x.log10(),
-        Op::Pow => a.x.powf(a.y),
-        Op::PownPos | Op::PownNeg => a.x.raised_to_int(a.n),
-        Op::Compound => a.x.compounded(a.n),
-        Op::LnP1 => a.x.ln_p1(),
-        Op::Log2P1 => a.x.log2_p1(),
-        Op::Log10P1 => a.x.log10_p1(),
-        Op::ExpM1 => a.x.exp_m1(),
-        Op::Exp10M1 => a.x.exp10_m1(),
+        Op::Pow => a.x.pow(a.y),
+        Op::PownPos | Op::PownNeg => a.x.pown(a.n),
+        Op::Compound => a.x.compound(a.n),
+        Op::Logp1 => a.x.logp1(),
+        Op::Log2p1 => a.x.log2p1(),
+        Op::Log10p1 => a.x.log10p1(),
+        Op::Expm1 => a.x.expm1(),
+        Op::Exp10m1 => a.x.exp10m1(),
     }
 }
 

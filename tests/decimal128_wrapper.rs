@@ -260,7 +260,7 @@ fn square_root_and_fma() {
 fn transcendentals() {
     assert!(d(0).exp() == d(1)); // e^0 = 1
     assert!(d(2).exp10() == d(100)); // 10^2 = 100
-    assert!(d(1).ln() == d(0)); // ln 1 = 0
+    assert!(d(1).log() == d(0)); // ln 1 = 0
     assert!(p("1000").log10() == d(3)); // log10 1000 = 3
 }
 

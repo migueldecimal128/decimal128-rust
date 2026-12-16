@@ -32,9 +32,9 @@ fn evaluate(op: &str, rnd: Round, args: &[&str]) -> D128 {
     match op {
         "d128_exp_ctx" => d128_exp_rnd(x, rnd),
         "d128_exp10_ctx" => d128_exp10_rnd(x, rnd),
-        "d128_ln_ctx" => d128_ln_rnd(x, rnd),
+        "d128_log_ctx" => d128_log_rnd(x, rnd),
         "d128_log10_ctx" => d128_log10_rnd(x, rnd),
-        "d128_lnp1_ctx" => d128_lnp1_rnd(x, rnd),
+        "d128_logp1_ctx" => d128_logp1_rnd(x, rnd),
         "d128_log2p1_ctx" => d128_log2p1_rnd(x, rnd),
         "d128_log10p1_ctx" => d128_log10p1_rnd(x, rnd),
         "d128_expm1_ctx" => d128_expm1_rnd(x, rnd),

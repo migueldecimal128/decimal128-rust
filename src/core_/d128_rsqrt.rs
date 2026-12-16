@@ -20,23 +20,23 @@ use crate::primitive::*;
 
 // MARK: - rSqrt ladder
 
-pub(crate) fn d128_rsqrt_tte(x: D128) -> D128 {
-    d128_rsqrt_rnd_ctxnull(x, Round::ROUND_TIES_TO_EVEN, None)
+pub(crate) fn d128_rSqrt_tte(x: D128) -> D128 {
+    d128_rSqrt_rnd_ctxnull(x, Round::ROUND_TIES_TO_EVEN, None)
 }
-pub(crate) fn d128_rsqrt_rnd(x: D128, rnd: Round) -> D128 {
-    d128_rsqrt_rnd_ctxnull(x, rnd, None)
+pub(crate) fn d128_rSqrt_rnd(x: D128, rnd: Round) -> D128 {
+    d128_rSqrt_rnd_ctxnull(x, rnd, None)
 }
-pub(crate) fn d128_rsqrt_ctx(x: D128, ctx: &Context) -> D128 {
-    d128_rsqrt_rnd_ctxnull(x, ctx.round, Some(ctx))
+pub(crate) fn d128_rSqrt_ctx(x: D128, ctx: &Context) -> D128 {
+    d128_rSqrt_rnd_ctxnull(x, ctx.round, Some(ctx))
 }
 
 /// IEEE 754-2019 Section 9.2 rSqrt(x) = 1/sqrt(x), correctly rounded in every rounding
 /// direction.
-pub(crate) fn d128_rsqrt_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
+pub(crate) fn d128_rSqrt_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     if rounding == Round::ROUND_05_UP {
         // Cold route: toward zero, then fix the last digit (round05_up.rs).
         let tz = Context::with_rounding(Round::ROUND_TOWARD_ZERO);
-        let t = d128_rsqrt_rnd_ctxnull(x, Round::ROUND_TOWARD_ZERO, Some(&tz));
+        let t = d128_rSqrt_rnd_ctxnull(x, Round::ROUND_TOWARD_ZERO, Some(&tz));
         return round05Up_finish_ctxnull(t, &tz, ctxnull);
     }
     if d128_isFIN(x) {

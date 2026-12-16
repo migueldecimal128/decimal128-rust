@@ -194,17 +194,17 @@ fn plan(case: &Case, ctx: &DecimalContext, rnd: Rounding) -> Plan {
         "sqrt" => un_rnd(case, pc, |x| ctx.sqrt(x), |x| rnd.sqrt(x)),
         "exp" => un_rnd(case, pc, |x| ctx.exp(x), |x| rnd.exp(x)),
         "exp10" => un_rnd(case, pc, |x| ctx.exp10(x), |x| rnd.exp10(x)),
-        "ln" => un_rnd(case, pc, |x| ctx.ln(x), |x| rnd.ln(x)),
+        "log" => un_rnd(case, pc, |x| ctx.log(x), |x| rnd.log(x)),
         "log10" => un_rnd(case, pc, |x| ctx.log10(x), |x| rnd.log10(x)),
-        "lnp1" => un_rnd(case, pc, |x| ctx.ln_p1(x), |x| rnd.ln_p1(x)),
-        "log2p1" => un_rnd(case, pc, |x| ctx.log2_p1(x), |x| rnd.log2_p1(x)),
-        "log10p1" => un_rnd(case, pc, |x| ctx.log10_p1(x), |x| rnd.log10_p1(x)),
-        "expm1" => un_rnd(case, pc, |x| ctx.exp_m1(x), |x| rnd.exp_m1(x)),
-        "exp10m1" => un_rnd(case, pc, |x| ctx.exp10_m1(x), |x| rnd.exp10_m1(x)),
+        "logp1" => un_rnd(case, pc, |x| ctx.logp1(x), |x| rnd.logp1(x)),
+        "log2p1" => un_rnd(case, pc, |x| ctx.log2p1(x), |x| rnd.log2p1(x)),
+        "log10p1" => un_rnd(case, pc, |x| ctx.log10p1(x), |x| rnd.log10p1(x)),
+        "expm1" => un_rnd(case, pc, |x| ctx.expm1(x), |x| rnd.expm1(x)),
+        "exp10m1" => un_rnd(case, pc, |x| ctx.exp10m1(x), |x| rnd.exp10m1(x)),
         "exp2" => un_rnd(case, pc, |x| ctx.exp2(x), |x| rnd.exp2(x)),
-        "exp2m1" => un_rnd(case, pc, |x| ctx.exp2_m1(x), |x| rnd.exp2_m1(x)),
+        "exp2m1" => un_rnd(case, pc, |x| ctx.exp2m1(x), |x| rnd.exp2m1(x)),
         "log2" => un_rnd(case, pc, |x| ctx.log2(x), |x| rnd.log2(x)),
-        "rsqrt" => un_rnd(case, pc, |x| ctx.rsqrt(x), |x| rnd.rsqrt(x)),
+        "rSqrt" => un_rnd(case, pc, |x| ctx.rSqrt(x), |x| rnd.rSqrt(x)),
 
         // Native-only power/root/compound corpus — cross-checked `_ctx` vs `_rnd`.
         "pow" => {
@@ -212,7 +212,7 @@ fn plan(case: &Case, ctx: &DecimalContext, rnd: Rounding) -> Plan {
             else {
                 return Plan::Skip("operand-form".into());
             };
-            Plan::DecRnd(ctx.powf(x, y), rnd.powf(x, y), true)
+            Plan::DecRnd(ctx.pow(x, y), rnd.pow(x, y), true)
         }
         "powr" => {
             let (Some(x), Some(y)) = (decode(op_at(case, 0), pc), decode(op_at(case, 1), pc))
@@ -235,7 +235,7 @@ fn plan(case: &Case, ctx: &DecimalContext, rnd: Rounding) -> Plan {
             ) else {
                 return Plan::Skip("operand-form".into());
             };
-            Plan::DecRnd(ctx.raised_to_int(x, n), rnd.raised_to_int(x, n), true)
+            Plan::DecRnd(ctx.pown(x, n), rnd.pown(x, n), true)
         }
         "rootn" => {
             let (Some(x), Ok(n)) = (
@@ -244,7 +244,7 @@ fn plan(case: &Case, ctx: &DecimalContext, rnd: Rounding) -> Plan {
             ) else {
                 return Plan::Skip("operand-form".into());
             };
-            Plan::DecRnd(ctx.nth_root(x, n), rnd.nth_root(x, n), true)
+            Plan::DecRnd(ctx.rootn(x, n), rnd.rootn(x, n), true)
         }
         "compound" => {
             let (Some(x), Ok(n)) = (
@@ -253,7 +253,7 @@ fn plan(case: &Case, ctx: &DecimalContext, rnd: Rounding) -> Plan {
             ) else {
                 return Plan::Skip("operand-form".into());
             };
-            Plan::DecRnd(ctx.compounded(x, n), rnd.compounded(x, n), true)
+            Plan::DecRnd(ctx.compound(x, n), rnd.compound(x, n), true)
         }
 
         // square — unary `x*x` (flag-tracked `_ctx`, cross-checked vs `_rnd`).

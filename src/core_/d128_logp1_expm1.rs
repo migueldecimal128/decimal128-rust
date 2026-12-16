@@ -1,4 +1,4 @@
-// IEEE 754-2019 Section 9.2 lnp1 = ln(1 + x), log2p1 = log2(1 + x), log10p1 = log10(1 + x),
+// IEEE 754-2019 Section 9.2 logp1 = ln(1 + x), log2p1 = log2(1 + x), log10p1 = log10(1 + x),
 // expm1 = e^x - 1, exp2m1 = 2^x - 1 and exp10m1 = 10^x - 1. A finite non-zero x is computed in fixed point
 // first (fixed_point_elementary.rs, decimal128-c-libbid's method), which decides nearly
 // every result; the rest are computed in multiple precision to as many digits as the
@@ -19,25 +19,25 @@ const D128_EXP10M1_OVERFLOW: D128 = d128_fromInt64(6200);
 const D128_EXP2M1_OVERFLOW: D128 = d128_fromInt64(21000);
 const D128_MINUS_ONE_MILLION: D128 = d128_fromInt64(-1_000_000);
 
-// MARK: - lnp1 / log2p1 / log10p1 ladders
+// MARK: - logp1 / log2p1 / log10p1 ladders
 
-pub(crate) fn d128_lnp1_tte(x: D128) -> D128 {
-    d128_lnp1_rnd_ctxnull(x, Round::ROUND_TIES_TO_EVEN, None)
+pub(crate) fn d128_logp1_tte(x: D128) -> D128 {
+    d128_logp1_rnd_ctxnull(x, Round::ROUND_TIES_TO_EVEN, None)
 }
-pub(crate) fn d128_lnp1_rnd(x: D128, rnd: Round) -> D128 {
-    d128_lnp1_rnd_ctxnull(x, rnd, None)
+pub(crate) fn d128_logp1_rnd(x: D128, rnd: Round) -> D128 {
+    d128_logp1_rnd_ctxnull(x, rnd, None)
 }
-pub(crate) fn d128_lnp1_ctx(x: D128, ctx: &Context) -> D128 {
-    d128_lnp1_rnd_ctxnull(x, ctx.round, Some(ctx))
+pub(crate) fn d128_logp1_ctx(x: D128, ctx: &Context) -> D128 {
+    d128_logp1_rnd_ctxnull(x, ctx.round, Some(ctx))
 }
-/// IEEE 754-2019 Section 9.2 lnp1(x) = ln(1 + x), computed in multiple precision
+/// IEEE 754-2019 Section 9.2 logp1(x) = ln(1 + x), computed in multiple precision
 /// with one final rounding: accurate for x near 0, where ln(1 + x) composed in
 /// decimal128 loses digits. Correctly rounded in every rounding direction.
-pub(crate) fn d128_lnp1_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
+pub(crate) fn d128_logp1_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     if rounding == Round::ROUND_05_UP {
         // Cold route: toward zero, then fix the last digit (round05_up.rs).
         let tz = Context::with_rounding(Round::ROUND_TOWARD_ZERO);
-        let t = d128_lnp1_rnd_ctxnull(x, Round::ROUND_TOWARD_ZERO, Some(&tz));
+        let t = d128_logp1_rnd_ctxnull(x, Round::ROUND_TOWARD_ZERO, Some(&tz));
         return round05Up_finish_ctxnull(t, &tz, ctxnull);
     }
     logP1Dispatch(x, LOGP1_BASE_E, rounding, ctxnull)

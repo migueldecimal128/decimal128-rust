@@ -648,17 +648,17 @@ fn dispatch(case: &Case, ctx: &Context) -> Option<(Val, Val, bool)> {
             let x = decode_operand(&case.operands[0], case.source, ctx);
             Some((Val::Dec(d128_exp_ctx(x, ctx)), exp_dec(), false))
         }
-        "ln" => {
+        "log" => {
             let x = decode_operand(&case.operands[0], case.source, ctx);
-            Some((Val::Dec(d128_ln_ctx(x, ctx)), exp_dec(), false))
+            Some((Val::Dec(d128_log_ctx(x, ctx)), exp_dec(), false))
         }
         "log10" => {
             let x = decode_operand(&case.operands[0], case.source, ctx);
             Some((Val::Dec(d128_log10_ctx(x, ctx)), exp_dec(), false))
         }
-        "lnp1" => {
+        "logp1" => {
             let x = decode_operand(&case.operands[0], case.source, ctx);
-            Some((Val::Dec(d128_lnp1_ctx(x, ctx)), exp_dec(), false))
+            Some((Val::Dec(d128_logp1_ctx(x, ctx)), exp_dec(), false))
         }
         "log2p1" => {
             let x = decode_operand(&case.operands[0], case.source, ctx);
@@ -688,9 +688,9 @@ fn dispatch(case: &Case, ctx: &Context) -> Option<(Val, Val, bool)> {
             let x = decode_operand(&case.operands[0], case.source, ctx);
             Some((Val::Dec(d128_log2_ctx(x, ctx)), exp_dec(), false))
         }
-        "rsqrt" => {
+        "rSqrt" => {
             let x = decode_operand(&case.operands[0], case.source, ctx);
-            Some((Val::Dec(d128_rsqrt_ctx(x, ctx)), exp_dec(), false))
+            Some((Val::Dec(d128_rSqrt_ctx(x, ctx)), exp_dec(), false))
         }
         "hypot" => {
             let x = decode_operand(&case.operands[0], case.source, ctx);
@@ -1120,9 +1120,9 @@ pub(super) fn arity(op: &str) -> Option<usize> {
         | "square"
         | "exp"
         | "exp10"
-        | "ln"
+        | "log"
         | "log10"
-        | "lnp1"
+        | "logp1"
         | "log2p1"
         | "log10p1"
         | "expm1"
@@ -1130,7 +1130,7 @@ pub(super) fn arity(op: &str) -> Option<usize> {
         | "exp2"
         | "exp2m1"
         | "log2"
-        | "rsqrt"
+        | "rSqrt"
         | "tosci"
         | "toeng"
         | "toexp"

@@ -8,24 +8,24 @@ use super::round05_up::round05Up_finish_ctxnull;
 use super::*;
 use crate::primitive::*;
 
-// MARK: - ln ladder
+// MARK: - log ladder
 
-pub(crate) fn d128_ln_tte(x: D128) -> D128 {
-    d128_ln_rnd_ctxnull(x, Round::ROUND_TIES_TO_EVEN, None)
+pub(crate) fn d128_log_tte(x: D128) -> D128 {
+    d128_log_rnd_ctxnull(x, Round::ROUND_TIES_TO_EVEN, None)
 }
-pub(crate) fn d128_ln_rnd(x: D128, rnd: Round) -> D128 {
-    d128_ln_rnd_ctxnull(x, rnd, None)
+pub(crate) fn d128_log_rnd(x: D128, rnd: Round) -> D128 {
+    d128_log_rnd_ctxnull(x, rnd, None)
 }
-pub(crate) fn d128_ln_ctx(x: D128, ctx: &Context) -> D128 {
-    d128_ln_rnd_ctxnull(x, ctx.round, Some(ctx))
+pub(crate) fn d128_log_ctx(x: D128, ctx: &Context) -> D128 {
+    d128_log_rnd_ctxnull(x, ctx.round, Some(ctx))
 }
 /// IEEE 754-2019 Section 9.2 log(x), the natural logarithm, computed in multiple
 /// precision and rounded once: correctly rounded in every rounding direction.
-pub(crate) fn d128_ln_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
+pub(crate) fn d128_log_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     if rounding == Round::ROUND_05_UP {
         // Cold route: toward zero, then fix the last digit (round05_up.rs).
         let tz = Context::with_rounding(Round::ROUND_TOWARD_ZERO);
-        let t = d128_ln_rnd_ctxnull(x, Round::ROUND_TOWARD_ZERO, Some(&tz));
+        let t = d128_log_rnd_ctxnull(x, Round::ROUND_TOWARD_ZERO, Some(&tz));
         return round05Up_finish_ctxnull(t, &tz, ctxnull);
     }
     logDispatch(x, FIXED_POINT_BASE_E, rounding, ctxnull)

@@ -125,7 +125,7 @@ fn run(op: &str, f: fn(D128, &Context) -> D128) {
 
 #[test]
 fn test_ln() {
-    run("bid128_log", d128_ln_ctx);
+    run("bid128_log", d128_log_ctx);
 }
 
 #[test]

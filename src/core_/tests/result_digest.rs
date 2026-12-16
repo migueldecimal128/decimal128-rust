@@ -115,14 +115,14 @@ fn digest_call(op: &str, rng: &mut DigestRng, mode: Round, ctx: &Context) -> D12
     if op == "log2" {
         return d128_log2_rnd_ctxnull(digest_decimal(rng), mode, c);
     }
-    if op == "rsqrt" {
-        return d128_rsqrt_rnd_ctxnull(digest_decimal(rng), mode, c);
+    if op == "rSqrt" {
+        return d128_rSqrt_rnd_ctxnull(digest_decimal(rng), mode, c);
     }
-    if op == "ln" {
-        return d128_ln_rnd_ctxnull(digest_decimal(rng), mode, c);
+    if op == "log" {
+        return d128_log_rnd_ctxnull(digest_decimal(rng), mode, c);
     }
-    if op == "lnp1" {
-        return d128_lnp1_rnd_ctxnull(digest_decimal(rng), mode, c);
+    if op == "logp1" {
+        return d128_logp1_rnd_ctxnull(digest_decimal(rng), mode, c);
     }
     if op == "log10" {
         return d128_log10_rnd_ctxnull(digest_decimal(rng), mode, c);
