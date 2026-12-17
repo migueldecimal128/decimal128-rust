@@ -39,5 +39,6 @@ pub(crate) enum InvalidCause {
     QUANTUM_OF_NON_FINITE,
     DIV_INT_OVERFLOWS_COEFFICIENT,
     CONVERT_NON_FINITE_TO_INTEGER,
+    OUTSIDE_DOMAIN, // e.g. acosh(0.5), atanh(2)
     OTHER,
 }

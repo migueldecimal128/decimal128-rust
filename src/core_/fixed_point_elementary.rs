@@ -54,7 +54,7 @@ pub(crate) const FIXED_POINT_BASE_10: i64 = 10;
 /// when the fraction is within 2^-window of 0 or of a half, so that the error might change
 /// the rounding. (C's fixedDecimal)
 #[inline(always)]
-fn fixedDecimal(
+pub(crate) fn fixedDecimal(
     m: &[u64],
     n: usize,
     sh: i64,
@@ -112,7 +112,7 @@ fn fixedDecimal(
 
 /// z * 10^e10 and a fraction after it that is neither 0 nor a half, rounded.
 #[inline(always)]
-fn roundFixed(
+pub(crate) fn roundFixed(
     neg: bool,
     z: u128,
     aboveHalf: bool,
@@ -138,7 +138,7 @@ fn roundFixed(
 /// than a tenth of a unit in the 34th digit: d128bid_nudge (decimal128-c-libbid
 /// src/bid_wide.c).
 #[inline(always)]
-fn fixedNudge(
+pub(crate) fn fixedNudge(
     neg: bool,
     mut c: u128,
     mut q: i64,

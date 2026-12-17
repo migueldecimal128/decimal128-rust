@@ -7,7 +7,9 @@
 
 use super::{Decimal128, DecimalContext, Rounding};
 use crate::core_::{
-    d128_compound_ctx, d128_compound_rnd, d128_compound_tte, d128_exp_ctx, d128_exp_rnd,
+    d128_acosh_ctx, d128_acosh_rnd, d128_acosh_tte, d128_asinh_ctx, d128_asinh_rnd, d128_asinh_tte,
+    d128_atanh_ctx, d128_atanh_rnd, d128_atanh_tte, d128_compound_ctx, d128_compound_rnd,
+    d128_compound_tte, d128_cosh_ctx, d128_cosh_rnd, d128_cosh_tte, d128_exp_ctx, d128_exp_rnd,
     d128_exp_tte, d128_exp2_ctx, d128_exp2_rnd, d128_exp2_tte, d128_exp2m1_ctx, d128_exp2m1_rnd,
     d128_exp2m1_tte, d128_exp10_ctx, d128_exp10_rnd, d128_exp10_tte, d128_exp10m1_ctx,
     d128_exp10m1_rnd, d128_exp10m1_tte, d128_expm1_ctx, d128_expm1_rnd, d128_expm1_tte,
@@ -17,8 +19,9 @@ use crate::core_::{
     d128_log10p1_rnd, d128_log10p1_tte, d128_logp1_ctx, d128_logp1_rnd, d128_logp1_tte,
     d128_pow_ctx, d128_pow_rnd, d128_pow_tte, d128_pown_ctx, d128_pown_rnd, d128_pown_tte,
     d128_powr_ctx, d128_powr_rnd, d128_powr_tte, d128_rSqrt_ctx, d128_rSqrt_rnd, d128_rSqrt_tte,
-    d128_rootn_ctx, d128_rootn_rnd, d128_rootn_tte, d128_sqrt_ctx, d128_sqrt_rnd, d128_sqrt_tte,
-    d128_square_ctx, d128_square_rnd, d128_square_tte,
+    d128_rootn_ctx, d128_rootn_rnd, d128_rootn_tte, d128_sinh_ctx, d128_sinh_rnd, d128_sinh_tte,
+    d128_sqrt_ctx, d128_sqrt_rnd, d128_sqrt_tte, d128_square_ctx, d128_square_rnd, d128_square_tte,
+    d128_tanh_ctx, d128_tanh_rnd, d128_tanh_tte,
 };
 
 impl Decimal128 {
@@ -107,6 +110,36 @@ impl Decimal128 {
     /// (IEEE 754 `hypot`). Correctly rounded.
     pub fn hypot(self, other: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_hypot_tte(self.core(), other.core()))
+    }
+
+    /// The hyperbolic sine (IEEE 754 `sinh`), rounded ties-to-even. Correctly rounded.
+    pub fn sinh(self) -> Decimal128 {
+        Decimal128::from_core(d128_sinh_tte(self.core()))
+    }
+
+    /// The hyperbolic cosine (IEEE 754 `cosh`), rounded ties-to-even. Correctly rounded.
+    pub fn cosh(self) -> Decimal128 {
+        Decimal128::from_core(d128_cosh_tte(self.core()))
+    }
+
+    /// The hyperbolic tangent (IEEE 754 `tanh`), rounded ties-to-even. Correctly rounded.
+    pub fn tanh(self) -> Decimal128 {
+        Decimal128::from_core(d128_tanh_tte(self.core()))
+    }
+
+    /// The inverse hyperbolic sine (IEEE 754 `asinh`), rounded ties-to-even. Correctly rounded.
+    pub fn asinh(self) -> Decimal128 {
+        Decimal128::from_core(d128_asinh_tte(self.core()))
+    }
+
+    /// The inverse hyperbolic cosine (IEEE 754 `acosh`), rounded ties-to-even. Correctly rounded. NaN (`INVALID_OPERATION`) below 1.
+    pub fn acosh(self) -> Decimal128 {
+        Decimal128::from_core(d128_acosh_tte(self.core()))
+    }
+
+    /// The inverse hyperbolic tangent (IEEE 754 `atanh`), rounded ties-to-even. Correctly rounded. NaN (`INVALID_OPERATION`) outside [-1, 1]; +-infinity (`DIVISION_BY_ZERO`) at +-1.
+    pub fn atanh(self) -> Decimal128 {
+        Decimal128::from_core(d128_atanh_tte(self.core()))
     }
 
     /// This value raised to the decimal power `exponent` (`self^exponent`), rounded ties-to-even
@@ -246,6 +279,42 @@ impl DecimalContext {
         Decimal128::from_core(d128_hypot_ctx(x.core(), y.core(), self.core()))
     }
 
+    /// The hyperbolic sine of `x` (IEEE 754 `sinh`), flag-tracked through this context. Correctly rounded in
+    /// every rounding direction.
+    pub fn sinh(&self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_sinh_ctx(x.core(), self.core()))
+    }
+
+    /// The hyperbolic cosine of `x` (IEEE 754 `cosh`), flag-tracked through this context. Correctly rounded in
+    /// every rounding direction.
+    pub fn cosh(&self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_cosh_ctx(x.core(), self.core()))
+    }
+
+    /// The hyperbolic tangent of `x` (IEEE 754 `tanh`), flag-tracked through this context. Correctly rounded in
+    /// every rounding direction.
+    pub fn tanh(&self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_tanh_ctx(x.core(), self.core()))
+    }
+
+    /// The inverse hyperbolic sine of `x` (IEEE 754 `asinh`), flag-tracked through this context. Correctly rounded in
+    /// every rounding direction.
+    pub fn asinh(&self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_asinh_ctx(x.core(), self.core()))
+    }
+
+    /// The inverse hyperbolic cosine of `x` (IEEE 754 `acosh`), flag-tracked through this context. Correctly rounded in
+    /// every rounding direction.
+    pub fn acosh(&self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_acosh_ctx(x.core(), self.core()))
+    }
+
+    /// The inverse hyperbolic tangent of `x` (IEEE 754 `atanh`), flag-tracked through this context. Correctly rounded in
+    /// every rounding direction.
+    pub fn atanh(&self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_atanh_ctx(x.core(), self.core()))
+    }
+
     /// `x^exponent` for a decimal power `exponent` (IEEE 754 `pow`), flag-tracked. Correctly
     /// rounded in every rounding direction.
     pub fn pow(&self, x: Decimal128, exponent: Decimal128) -> Decimal128 {
@@ -382,6 +451,42 @@ impl Rounding {
     /// every rounding direction.
     pub fn hypot(self, x: Decimal128, y: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_hypot_rnd(x.core(), y.core(), self.to_core()))
+    }
+
+    /// The hyperbolic sine of `x` (IEEE 754 `sinh`), rounded in this direction. Correctly rounded in every
+    /// rounding direction.
+    pub fn sinh(self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_sinh_rnd(x.core(), self.to_core()))
+    }
+
+    /// The hyperbolic cosine of `x` (IEEE 754 `cosh`), rounded in this direction. Correctly rounded in every
+    /// rounding direction.
+    pub fn cosh(self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_cosh_rnd(x.core(), self.to_core()))
+    }
+
+    /// The hyperbolic tangent of `x` (IEEE 754 `tanh`), rounded in this direction. Correctly rounded in every
+    /// rounding direction.
+    pub fn tanh(self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_tanh_rnd(x.core(), self.to_core()))
+    }
+
+    /// The inverse hyperbolic sine of `x` (IEEE 754 `asinh`), rounded in this direction. Correctly rounded in every
+    /// rounding direction.
+    pub fn asinh(self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_asinh_rnd(x.core(), self.to_core()))
+    }
+
+    /// The inverse hyperbolic cosine of `x` (IEEE 754 `acosh`), rounded in this direction. Correctly rounded in every
+    /// rounding direction.
+    pub fn acosh(self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_acosh_rnd(x.core(), self.to_core()))
+    }
+
+    /// The inverse hyperbolic tangent of `x` (IEEE 754 `atanh`), rounded in this direction. Correctly rounded in every
+    /// rounding direction.
+    pub fn atanh(self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_atanh_rnd(x.core(), self.to_core()))
     }
 
     /// `x^exponent` for a decimal power `exponent` (IEEE 754 `pow`), rounded in this direction.

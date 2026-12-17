@@ -122,7 +122,7 @@ fn sqrtDouble(v: f64) -> f64 {
 }
 
 #[cfg(any(test, not(feature = "std")))]
-fn sqrtDoubleInWholeNumbers(v: f64) -> f64 {
+pub(crate) fn sqrtDoubleInWholeNumbers(v: f64) -> f64 {
     let bits = v.to_bits();
     let mut m = (bits & ((1u64 << 52) - 1)) | (1u64 << 52);
     let mut k = ((bits >> 52) & 0x7ff) as i64 - 1075; // v = m 2^k
