@@ -15,8 +15,8 @@
 // without it (the crate is no_std without libm).
 
 use super::fixed_point_exp_log::{
-    FixedThreeWords, fixedAdd, fixedMultiply, fixedSubtract, fixedThree, unsigned128DividedBy64,
-    wordsMultiply, wordsShiftRight, wordsToUnsigned128,
+    FixedThreeWords, fixedAdd, fixedMultiply, fixedSquare, fixedSubtract, fixedThree,
+    unsigned128DividedBy64, wordsMultiply, wordsShiftRight, wordsToUnsigned128,
 };
 use super::round05_up::round05Up_finish_ctxnull;
 use super::*;
@@ -188,7 +188,7 @@ fn rootExact(r: &mut [u64; 3], n: &[u64; 6]) -> bool {
     );
     let quarter = fixedThree(0, 0, 1u64 << 62);
     for _ in 0..2 {
-        let u = fixedMultiply(fixedMultiply(q, q), a); // near 1/4
+        let u = fixedMultiply(fixedSquare(q), a); // near 1/4
         let low = u.w2 < quarter.w2;
         let mut t: FixedThreeWords = if low {
             fixedSubtract(quarter, u)

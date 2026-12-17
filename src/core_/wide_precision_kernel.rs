@@ -85,7 +85,7 @@ impl<const BN: usize> WideFloat<BN> {
             s = WideFloat::of(1).add(s.mul(r).divw(n));
         }
         for _ in 0..12 {
-            s = s.mul(s);
+            s = s.sqr();
         }
         s.scale(k)
     }
@@ -116,7 +116,7 @@ impl<const BN: usize> WideFloat<BN> {
 
     /// sin self, for 0 <= self <= pi/2
     fn sin(self) -> WideFloat<BN> {
-        let q = self.mul(self);
+        let q = self.sqr();
         let mut s = WideFloat::of(1);
         for n in (1..=(12 * BN as u64 + 12)).rev() {
             s = WideFloat::of(1).sub(q.mul(s).divw(2 * n * (2 * n + 1)));
@@ -141,7 +141,7 @@ impl<const BN: usize> WideFloat<BN> {
         if t.isZero() {
             return y;
         }
-        let q = t.mul(t);
+        let q = t.sqr();
         let mut s = WideFloat::of(0); // t is below 2^-45
         for n in (0..=(64 * BN as i64 / (-2 * t.e) + 2)).rev() {
             s = WideFloat::of(1).divw((2 * n + 1) as u64).sub(q.mul(s));
@@ -276,7 +276,7 @@ fn hyperbolicInWords<const BN: usize>(
             let sq = if fn_ == WideHyperbolic::WIDE_ACOSH {
                 less.mul(x.add(one))
             } else {
-                x.mul(x).add(one)
+                x.sqr().add(one)
             };
             v = x.add(sq.sqrt()).ln();
         }

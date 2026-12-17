@@ -17,7 +17,7 @@
 
 #[cfg(not(feature = "std"))]
 use super::d128_hypot::sqrtDoubleInWholeNumbers;
-use super::fixed_point_exp_log::{wordsMultiply, wordsNegate, wordsShiftRight};
+use super::fixed_point_exp_log::{wordsMultiply, wordsNegate, wordsShiftRight, wordsSquare};
 use super::*;
 use crate::primitive::*;
 
@@ -224,6 +224,14 @@ impl<const BN: usize> WideFloat<BN> {
         WideFloat::norm(&p, 2 * BN, self.e + b.e, self.neg != b.neg)
     }
 
+    /// self^2, the same as self.mul(self): the exact square, normalized (C's W(sqr)).
+    #[inline(always)]
+    pub(crate) fn sqr(self) -> WideFloat<BN> {
+        let mut p = [0u64; 2 * WIDE_MOST_WORDS];
+        wordsSquare(&mut p, &self.w, BN);
+        WideFloat::norm(&p, 2 * BN, 2 * self.e, false)
+    }
+
     #[inline(always)]
     pub(crate) fn mulw(self, m: u64) -> WideFloat<BN> {
         let mut p = [0u64; WIDE_MOST_WORDS + 1];
@@ -342,7 +350,7 @@ impl<const BN: usize> WideFloat<BN> {
             if (n & 1) != 0 {
                 r = r.mul(p);
             }
-            p = p.mul(p);
+            p = p.sqr();
             n >>= 1;
         }
         if j < 0 { a.div(r) } else { a.mul(r) }
@@ -358,7 +366,7 @@ impl<const BN: usize> WideFloat<BN> {
         let mut r = WideFloat::ofDouble(1.0 / sqrtDouble(self.toDouble()));
         let mut bits = 50;
         while bits < 64 * BN {
-            let t = WideFloat::of(1).sub(self.mul(r.mul(r)));
+            let t = WideFloat::of(1).sub(self.mul(r.sqr()));
             r = r.add(r.mul(t).scale(-1));
             bits *= 2;
         }

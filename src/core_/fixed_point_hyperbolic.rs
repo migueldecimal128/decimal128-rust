@@ -192,7 +192,7 @@ fn nearZero(
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> Option<D128> {
-    let x2 = x.mul(x);
+    let x2 = x.sqr();
     let v = match fn_ {
         WideHyperbolic::WIDE_SINH => x.mul(sinhOverX(x2)),
         WideHyperbolic::WIDE_COSH => coshSeries(x2),
@@ -286,7 +286,7 @@ fn lnBased(
         return nearZero(fn_, neg, x, rounding, ctxnull); // below 2^-16
     }
     if fn_ == WideHyperbolic::WIDE_ASINH {
-        lnOfValue(x.add(x.mul(x).add(one).sqrt()), &mut s); // ln(|x| + sqrt(x^2 + 1))
+        lnOfValue(x.add(x.sqr().add(one).sqrt()), &mut s); // ln(|x| + sqrt(x^2 + 1))
         return roundLog(&mut s, false, neg, rounding, ctxnull);
     }
     // |x - 1|, exactly when q is from -34 to 0

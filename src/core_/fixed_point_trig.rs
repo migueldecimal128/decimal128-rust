@@ -616,7 +616,7 @@ pub(crate) fn fixedPointTrigNearZero(
     // window can be 130, as for the hyperbolic functions near 0. It must be that wide for a
     // short x, whose first terms can be exact in 34 digits: cos 1E-15 = 1 - 5E-31 + 4.2E-62.
     let x = FourWordFloat::of128(c).pow10(q);
-    let x2 = x.mul(x);
+    let x2 = x.sqr();
     let v = match fn_ {
         WideTrig::WIDE_SIN => x.mul(sinOverT(x2)),
         WideTrig::WIDE_COS => cosSeries(x2),
@@ -927,7 +927,7 @@ pub(crate) fn fixedPointArcNearZero(
     let t = FourWordFloat::of128(yc)
         .pow10(q)
         .div(FourWordFloat::of128(xc));
-    let t2 = t.mul(t);
+    let t2 = t.sqr();
     let one = FourWordFloat::of(1);
     let mut s: FourWordFloat;
     if asin {

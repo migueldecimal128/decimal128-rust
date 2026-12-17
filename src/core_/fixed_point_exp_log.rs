@@ -162,6 +162,34 @@ pub(crate) fn wordsMultiply(r: &mut [u64], a: &[u64], na: usize, b: &[u64], nb: 
     }
 }
 
+/// r[0 .. 2n] = a * a, as wordsMultiply(r, a, n, a, n) gives it: the products of two
+/// different words once, doubled, then the squares of the words (C's words_sqr).
+#[inline(always)]
+pub(crate) fn wordsSquare(r: &mut [u64], a: &[u64], n: usize) {
+    r[..2 * n].fill(0);
+    for i in 0..n {
+        let mut c: u64 = 0;
+        for j in i + 1..n {
+            let (h, l) = multiplyAdd(a[i], a[j], r[i + j], c);
+            r[i + j] = l;
+            c = h;
+        }
+        r[i + n] = c;
+    }
+    let mut top: u64 = 0;
+    for w in r.iter_mut().take(2 * n) {
+        let v = *w;
+        *w = (v << 1) | top;
+        top = v >> 63;
+    }
+    let mut c: u64 = 0;
+    for i in 0..n {
+        let (hi, lo) = mul64(a[i], a[i]);
+        (r[2 * i], c) = add64(r[2 * i], lo, c);
+        (r[2 * i + 1], c) = add64(r[2 * i + 1], hi, c);
+    }
+}
+
 /// r[0 .. n] = a[0 .. na] >> s
 #[inline(always)]
 pub(crate) fn wordsShiftRight(r: &mut [u64], n: usize, a: &[u64], na: usize, s: i64) {
@@ -311,7 +339,7 @@ pub(crate) fn expCore(o: &mut [u64; 5], neg: bool) -> Option<(FixedThreeWords, i
     for n in (2..=8).rev() {
         p = fixedAdd(fixedLoad(&FIXED_FACT[n]), fixedMultiply(p, s)).0;
     }
-    let e = fixedAdd(s, fixedMultiply(fixedMultiply(s, s), p)).0;
+    let e = fixedAdd(s, fixedMultiply(fixedSquare(s), p)).0;
     // Last bits of error, all told: e below 2.7, m below 4.5 (2^-192); a below 1.9, and
     // y below 6 (2^-188). Times 10^33, that is below 2^-75 of a unit in the last place.
     let mut m = fixedLoad(&EXP_T3[i3]);
@@ -441,7 +469,7 @@ pub(crate) fn lnCore(v: &mut [u64; 3], s: &mut [u64; 4]) {
     for n in (2..=8).rev() {
         p = fixedSubtract(fixedLoad(&FIXED_INV[n]), fixedMultiply(p, z));
     }
-    let l = fixedSubtract(z, fixedMultiply(fixedMultiply(z, z), p));
+    let l = fixedSubtract(z, fixedMultiply(fixedSquare(z), p));
     addFraction(s, l.w0, l.w1, l.w2);
 }
 
