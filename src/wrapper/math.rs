@@ -7,21 +7,28 @@
 
 use super::{Decimal128, DecimalContext, Rounding};
 use crate::core_::{
-    d128_acosh_ctx, d128_acosh_rnd, d128_acosh_tte, d128_asinh_ctx, d128_asinh_rnd, d128_asinh_tte,
-    d128_atanh_ctx, d128_atanh_rnd, d128_atanh_tte, d128_compound_ctx, d128_compound_rnd,
-    d128_compound_tte, d128_cosh_ctx, d128_cosh_rnd, d128_cosh_tte, d128_exp_ctx, d128_exp_rnd,
-    d128_exp_tte, d128_exp2_ctx, d128_exp2_rnd, d128_exp2_tte, d128_exp2m1_ctx, d128_exp2m1_rnd,
-    d128_exp2m1_tte, d128_exp10_ctx, d128_exp10_rnd, d128_exp10_tte, d128_exp10m1_ctx,
-    d128_exp10m1_rnd, d128_exp10m1_tte, d128_expm1_ctx, d128_expm1_rnd, d128_expm1_tte,
-    d128_fma_rnd, d128_hypot_ctx, d128_hypot_rnd, d128_hypot_tte, d128_log_ctx, d128_log_rnd,
-    d128_log_tte, d128_log2_ctx, d128_log2_rnd, d128_log2_tte, d128_log2p1_ctx, d128_log2p1_rnd,
-    d128_log2p1_tte, d128_log10_ctx, d128_log10_rnd, d128_log10_tte, d128_log10p1_ctx,
-    d128_log10p1_rnd, d128_log10p1_tte, d128_logp1_ctx, d128_logp1_rnd, d128_logp1_tte,
-    d128_pow_ctx, d128_pow_rnd, d128_pow_tte, d128_pown_ctx, d128_pown_rnd, d128_pown_tte,
-    d128_powr_ctx, d128_powr_rnd, d128_powr_tte, d128_rSqrt_ctx, d128_rSqrt_rnd, d128_rSqrt_tte,
-    d128_rootn_ctx, d128_rootn_rnd, d128_rootn_tte, d128_sinh_ctx, d128_sinh_rnd, d128_sinh_tte,
-    d128_sqrt_ctx, d128_sqrt_rnd, d128_sqrt_tte, d128_square_ctx, d128_square_rnd, d128_square_tte,
-    d128_tanh_ctx, d128_tanh_rnd, d128_tanh_tte,
+    d128_acos_ctx, d128_acos_rnd, d128_acos_tte, d128_acosPi_ctx, d128_acosPi_rnd, d128_acosPi_tte,
+    d128_acosh_ctx, d128_acosh_rnd, d128_acosh_tte, d128_asin_ctx, d128_asin_rnd, d128_asin_tte,
+    d128_asinPi_ctx, d128_asinPi_rnd, d128_asinPi_tte, d128_asinh_ctx, d128_asinh_rnd,
+    d128_asinh_tte, d128_atan_ctx, d128_atan_rnd, d128_atan_tte, d128_atan2_ctx, d128_atan2_rnd,
+    d128_atan2_tte, d128_atan2Pi_ctx, d128_atan2Pi_rnd, d128_atan2Pi_tte, d128_atanPi_ctx,
+    d128_atanPi_rnd, d128_atanPi_tte, d128_atanh_ctx, d128_atanh_rnd, d128_atanh_tte,
+    d128_compound_ctx, d128_compound_rnd, d128_compound_tte, d128_cos_ctx, d128_cos_rnd,
+    d128_cos_tte, d128_cosPi_ctx, d128_cosPi_rnd, d128_cosPi_tte, d128_cosh_ctx, d128_cosh_rnd,
+    d128_cosh_tte, d128_exp_ctx, d128_exp_rnd, d128_exp_tte, d128_exp2_ctx, d128_exp2_rnd,
+    d128_exp2_tte, d128_exp2m1_ctx, d128_exp2m1_rnd, d128_exp2m1_tte, d128_exp10_ctx,
+    d128_exp10_rnd, d128_exp10_tte, d128_exp10m1_ctx, d128_exp10m1_rnd, d128_exp10m1_tte,
+    d128_expm1_ctx, d128_expm1_rnd, d128_expm1_tte, d128_fma_rnd, d128_hypot_ctx, d128_hypot_rnd,
+    d128_hypot_tte, d128_log_ctx, d128_log_rnd, d128_log_tte, d128_log2_ctx, d128_log2_rnd,
+    d128_log2_tte, d128_log2p1_ctx, d128_log2p1_rnd, d128_log2p1_tte, d128_log10_ctx,
+    d128_log10_rnd, d128_log10_tte, d128_log10p1_ctx, d128_log10p1_rnd, d128_log10p1_tte,
+    d128_logp1_ctx, d128_logp1_rnd, d128_logp1_tte, d128_pow_ctx, d128_pow_rnd, d128_pow_tte,
+    d128_pown_ctx, d128_pown_rnd, d128_pown_tte, d128_powr_ctx, d128_powr_rnd, d128_powr_tte,
+    d128_rSqrt_ctx, d128_rSqrt_rnd, d128_rSqrt_tte, d128_rootn_ctx, d128_rootn_rnd, d128_rootn_tte,
+    d128_sin_ctx, d128_sin_rnd, d128_sin_tte, d128_sinPi_ctx, d128_sinPi_rnd, d128_sinPi_tte,
+    d128_sinh_ctx, d128_sinh_rnd, d128_sinh_tte, d128_sqrt_ctx, d128_sqrt_rnd, d128_sqrt_tte,
+    d128_square_ctx, d128_square_rnd, d128_square_tte, d128_tan_ctx, d128_tan_rnd, d128_tan_tte,
+    d128_tanPi_ctx, d128_tanPi_rnd, d128_tanPi_tte, d128_tanh_ctx, d128_tanh_rnd, d128_tanh_tte,
 };
 
 impl Decimal128 {
@@ -140,6 +147,98 @@ impl Decimal128 {
     /// The inverse hyperbolic tangent (IEEE 754 `atanh`), rounded ties-to-even. Correctly rounded. NaN (`INVALID_OPERATION`) outside [-1, 1]; +-infinity (`DIVISION_BY_ZERO`) at +-1.
     pub fn atanh(self) -> Decimal128 {
         Decimal128::from_core(d128_atanh_tte(self.core()))
+    }
+
+    /// The sine of this value in radians (IEEE 754 `sin`), rounded ties-to-even. Correctly rounded.
+    /// NaN (`INVALID_OPERATION`) for an infinity.
+    pub fn sin(self) -> Decimal128 {
+        Decimal128::from_core(d128_sin_tte(self.core()))
+    }
+
+    /// The cosine of this value in radians (IEEE 754 `cos`), rounded ties-to-even. Correctly
+    /// rounded. NaN (`INVALID_OPERATION`) for an infinity.
+    pub fn cos(self) -> Decimal128 {
+        Decimal128::from_core(d128_cos_tte(self.core()))
+    }
+
+    /// The tangent of this value in radians (IEEE 754 `tan`), rounded ties-to-even. Correctly
+    /// rounded. NaN (`INVALID_OPERATION`) for an infinity.
+    pub fn tan(self) -> Decimal128 {
+        Decimal128::from_core(d128_tan_tte(self.core()))
+    }
+
+    /// The sine of pi times this value, this value in half-revolutions (IEEE 754 `sinPi`), rounded
+    /// ties-to-even. Correctly rounded. NaN (`INVALID_OPERATION`) for an infinity.
+    #[allow(non_snake_case)]
+    pub fn sinPi(self) -> Decimal128 {
+        Decimal128::from_core(d128_sinPi_tte(self.core()))
+    }
+
+    /// The cosine of pi times this value, this value in half-revolutions (IEEE 754 `cosPi`),
+    /// rounded ties-to-even. Correctly rounded. NaN (`INVALID_OPERATION`) for an infinity.
+    #[allow(non_snake_case)]
+    pub fn cosPi(self) -> Decimal128 {
+        Decimal128::from_core(d128_cosPi_tte(self.core()))
+    }
+
+    /// The tangent of pi times this value, this value in half-revolutions (IEEE 754 `tanPi`),
+    /// rounded ties-to-even. Correctly rounded. NaN (`INVALID_OPERATION`) for an infinity;
+    /// +-infinity (`DIVISION_BY_ZERO`) at the odd multiples of 1/2.
+    #[allow(non_snake_case)]
+    pub fn tanPi(self) -> Decimal128 {
+        Decimal128::from_core(d128_tanPi_tte(self.core()))
+    }
+
+    /// The arcsine of this value, in radians (IEEE 754 `asin`), rounded ties-to-even. Correctly
+    /// rounded. NaN (`INVALID_OPERATION`) outside [-1, 1].
+    pub fn asin(self) -> Decimal128 {
+        Decimal128::from_core(d128_asin_tte(self.core()))
+    }
+
+    /// The arccosine of this value, in radians (IEEE 754 `acos`), rounded ties-to-even. Correctly
+    /// rounded. NaN (`INVALID_OPERATION`) outside [-1, 1].
+    pub fn acos(self) -> Decimal128 {
+        Decimal128::from_core(d128_acos_tte(self.core()))
+    }
+
+    /// The arctangent of this value, in radians (IEEE 754 `atan`), rounded ties-to-even. Correctly
+    /// rounded.
+    pub fn atan(self) -> Decimal128 {
+        Decimal128::from_core(d128_atan_tte(self.core()))
+    }
+
+    /// The angle of the point (`other`, this value), in radians (IEEE 754 `atan2`), rounded ties-
+    /// to-even: atan2(self, other) takes this value as y. Correctly rounded.
+    pub fn atan2(self, other: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_atan2_tte(self.core(), other.core()))
+    }
+
+    /// The arcsine of this value, in half-revolutions (IEEE 754 `asinPi`), rounded ties-to-even.
+    /// Correctly rounded. NaN (`INVALID_OPERATION`) outside [-1, 1].
+    #[allow(non_snake_case)]
+    pub fn asinPi(self) -> Decimal128 {
+        Decimal128::from_core(d128_asinPi_tte(self.core()))
+    }
+
+    /// The arccosine of this value, in half-revolutions (IEEE 754 `acosPi`), rounded ties-to-even.
+    /// Correctly rounded. NaN (`INVALID_OPERATION`) outside [-1, 1].
+    #[allow(non_snake_case)]
+    pub fn acosPi(self) -> Decimal128 {
+        Decimal128::from_core(d128_acosPi_tte(self.core()))
+    }
+
+    /// The arctangent of this value, in half-revolutions (IEEE 754 `atanPi`), rounded ties-to-even.
+    /// Correctly rounded.
+    #[allow(non_snake_case)]
+    pub fn atanPi(self) -> Decimal128 {
+        Decimal128::from_core(d128_atanPi_tte(self.core()))
+    }
+
+    /// The angle of the point (`other`, this value), in half-revolutions (IEEE 754 `atan2Pi`),
+    /// rounded ties-to-even: atan2(self, other) takes this value as y. Correctly rounded.
+    #[allow(non_snake_case)]
+    pub fn atan2Pi(self, other: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_atan2Pi_tte(self.core(), other.core()))
     }
 
     /// This value raised to the decimal power `exponent` (`self^exponent`), rounded ties-to-even
@@ -315,6 +414,97 @@ impl DecimalContext {
         Decimal128::from_core(d128_atanh_ctx(x.core(), self.core()))
     }
 
+    /// The sine of `x` in radians (IEEE 754 `sin`), flag-tracked through this context. Correctly
+    /// rounded in every rounding direction.
+    pub fn sin(&self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_sin_ctx(x.core(), self.core()))
+    }
+
+    /// The cosine of `x` in radians (IEEE 754 `cos`), flag-tracked through this context. Correctly
+    /// rounded in every rounding direction.
+    pub fn cos(&self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_cos_ctx(x.core(), self.core()))
+    }
+
+    /// The tangent of `x` in radians (IEEE 754 `tan`), flag-tracked through this context. Correctly
+    /// rounded in every rounding direction.
+    pub fn tan(&self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_tan_ctx(x.core(), self.core()))
+    }
+
+    /// The sine of pi times `x`, `x` in half-revolutions (IEEE 754 `sinPi`), flag-tracked through
+    /// this context. Correctly rounded in every rounding direction.
+    #[allow(non_snake_case)]
+    pub fn sinPi(&self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_sinPi_ctx(x.core(), self.core()))
+    }
+
+    /// The cosine of pi times `x`, `x` in half-revolutions (IEEE 754 `cosPi`), flag-tracked through
+    /// this context. Correctly rounded in every rounding direction.
+    #[allow(non_snake_case)]
+    pub fn cosPi(&self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_cosPi_ctx(x.core(), self.core()))
+    }
+
+    /// The tangent of pi times `x`, `x` in half-revolutions (IEEE 754 `tanPi`), flag-tracked
+    /// through this context. Correctly rounded in every rounding direction.
+    #[allow(non_snake_case)]
+    pub fn tanPi(&self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_tanPi_ctx(x.core(), self.core()))
+    }
+
+    /// The arcsine of `x`, in radians (IEEE 754 `asin`), flag-tracked through this context.
+    /// Correctly rounded in every rounding direction.
+    pub fn asin(&self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_asin_ctx(x.core(), self.core()))
+    }
+
+    /// The arccosine of `x`, in radians (IEEE 754 `acos`), flag-tracked through this context.
+    /// Correctly rounded in every rounding direction.
+    pub fn acos(&self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_acos_ctx(x.core(), self.core()))
+    }
+
+    /// The arctangent of `x`, in radians (IEEE 754 `atan`), flag-tracked through this context.
+    /// Correctly rounded in every rounding direction.
+    pub fn atan(&self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_atan_ctx(x.core(), self.core()))
+    }
+
+    /// The angle of the point (`x`, `y`), in radians (IEEE 754 `atan2`), flag-tracked through this
+    /// context. Correctly rounded in every rounding direction.
+    pub fn atan2(&self, y: Decimal128, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_atan2_ctx(y.core(), x.core(), self.core()))
+    }
+
+    /// The arcsine of `x`, in half-revolutions (IEEE 754 `asinPi`), flag-tracked through this
+    /// context. Correctly rounded in every rounding direction.
+    #[allow(non_snake_case)]
+    pub fn asinPi(&self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_asinPi_ctx(x.core(), self.core()))
+    }
+
+    /// The arccosine of `x`, in half-revolutions (IEEE 754 `acosPi`), flag-tracked through this
+    /// context. Correctly rounded in every rounding direction.
+    #[allow(non_snake_case)]
+    pub fn acosPi(&self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_acosPi_ctx(x.core(), self.core()))
+    }
+
+    /// The arctangent of `x`, in half-revolutions (IEEE 754 `atanPi`), flag-tracked through this
+    /// context. Correctly rounded in every rounding direction.
+    #[allow(non_snake_case)]
+    pub fn atanPi(&self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_atanPi_ctx(x.core(), self.core()))
+    }
+
+    /// The angle of the point (`x`, `y`), in half-revolutions (IEEE 754 `atan2Pi`), flag-tracked
+    /// through this context. Correctly rounded in every rounding direction.
+    #[allow(non_snake_case)]
+    pub fn atan2Pi(&self, y: Decimal128, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_atan2Pi_ctx(y.core(), x.core(), self.core()))
+    }
+
     /// `x^exponent` for a decimal power `exponent` (IEEE 754 `pow`), flag-tracked. Correctly
     /// rounded in every rounding direction.
     pub fn pow(&self, x: Decimal128, exponent: Decimal128) -> Decimal128 {
@@ -487,6 +677,97 @@ impl Rounding {
     /// rounding direction.
     pub fn atanh(self, x: Decimal128) -> Decimal128 {
         Decimal128::from_core(d128_atanh_rnd(x.core(), self.to_core()))
+    }
+
+    /// The sine of `x` in radians (IEEE 754 `sin`), rounded in this direction. Correctly rounded in
+    /// every rounding direction.
+    pub fn sin(self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_sin_rnd(x.core(), self.to_core()))
+    }
+
+    /// The cosine of `x` in radians (IEEE 754 `cos`), rounded in this direction. Correctly rounded
+    /// in every rounding direction.
+    pub fn cos(self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_cos_rnd(x.core(), self.to_core()))
+    }
+
+    /// The tangent of `x` in radians (IEEE 754 `tan`), rounded in this direction. Correctly rounded
+    /// in every rounding direction.
+    pub fn tan(self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_tan_rnd(x.core(), self.to_core()))
+    }
+
+    /// The sine of pi times `x`, `x` in half-revolutions (IEEE 754 `sinPi`), rounded in this
+    /// direction. Correctly rounded in every rounding direction.
+    #[allow(non_snake_case)]
+    pub fn sinPi(self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_sinPi_rnd(x.core(), self.to_core()))
+    }
+
+    /// The cosine of pi times `x`, `x` in half-revolutions (IEEE 754 `cosPi`), rounded in this
+    /// direction. Correctly rounded in every rounding direction.
+    #[allow(non_snake_case)]
+    pub fn cosPi(self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_cosPi_rnd(x.core(), self.to_core()))
+    }
+
+    /// The tangent of pi times `x`, `x` in half-revolutions (IEEE 754 `tanPi`), rounded in this
+    /// direction. Correctly rounded in every rounding direction.
+    #[allow(non_snake_case)]
+    pub fn tanPi(self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_tanPi_rnd(x.core(), self.to_core()))
+    }
+
+    /// The arcsine of `x`, in radians (IEEE 754 `asin`), rounded in this direction. Correctly
+    /// rounded in every rounding direction.
+    pub fn asin(self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_asin_rnd(x.core(), self.to_core()))
+    }
+
+    /// The arccosine of `x`, in radians (IEEE 754 `acos`), rounded in this direction. Correctly
+    /// rounded in every rounding direction.
+    pub fn acos(self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_acos_rnd(x.core(), self.to_core()))
+    }
+
+    /// The arctangent of `x`, in radians (IEEE 754 `atan`), rounded in this direction. Correctly
+    /// rounded in every rounding direction.
+    pub fn atan(self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_atan_rnd(x.core(), self.to_core()))
+    }
+
+    /// The angle of the point (`x`, `y`), in radians (IEEE 754 `atan2`), rounded in this direction.
+    /// Correctly rounded in every rounding direction.
+    pub fn atan2(self, y: Decimal128, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_atan2_rnd(y.core(), x.core(), self.to_core()))
+    }
+
+    /// The arcsine of `x`, in half-revolutions (IEEE 754 `asinPi`), rounded in this direction.
+    /// Correctly rounded in every rounding direction.
+    #[allow(non_snake_case)]
+    pub fn asinPi(self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_asinPi_rnd(x.core(), self.to_core()))
+    }
+
+    /// The arccosine of `x`, in half-revolutions (IEEE 754 `acosPi`), rounded in this direction.
+    /// Correctly rounded in every rounding direction.
+    #[allow(non_snake_case)]
+    pub fn acosPi(self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_acosPi_rnd(x.core(), self.to_core()))
+    }
+
+    /// The arctangent of `x`, in half-revolutions (IEEE 754 `atanPi`), rounded in this direction.
+    /// Correctly rounded in every rounding direction.
+    #[allow(non_snake_case)]
+    pub fn atanPi(self, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_atanPi_rnd(x.core(), self.to_core()))
+    }
+
+    /// The angle of the point (`x`, `y`), in half-revolutions (IEEE 754 `atan2Pi`), rounded in this
+    /// direction. Correctly rounded in every rounding direction.
+    #[allow(non_snake_case)]
+    pub fn atan2Pi(self, y: Decimal128, x: Decimal128) -> Decimal128 {
+        Decimal128::from_core(d128_atan2Pi_rnd(y.core(), x.core(), self.to_core()))
     }
 
     /// `x^exponent` for a decimal power `exponent` (IEEE 754 `pow`), rounded in this direction.

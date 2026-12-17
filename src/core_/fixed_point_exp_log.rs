@@ -115,6 +115,23 @@ pub(crate) fn fixedMultiply(a: FixedThreeWords, b: FixedThreeWords) -> FixedThre
     fixedThree(r3, tl, th)
 }
 
+/// The high 192 bits of a * a (C's f3_sqr).
+#[inline(always)]
+pub(crate) fn fixedSquare(a: FixedThreeWords) -> FixedThreeWords {
+    // The products of two different words, doubled, and the squares of the words.
+    let (th, c1) = mul64(a.w0, a.w1);
+    let (th, c2) = multiplyAdd(a.w0, a.w2, th, 0);
+    let (c4, c3) = multiplyAdd(a.w1, a.w2, th, 0);
+    let s0 = mul64(a.w0, a.w0);
+    let s1 = mul64(a.w1, a.w1);
+    let s2 = mul64(a.w2, a.w2);
+    let (_, c) = add64(c1 << 1, s0.0, 0);
+    let (_, c) = add64((c2 << 1) | (c1 >> 63), s1.1, c);
+    let (r0, c) = add64((c3 << 1) | (c2 >> 63), s1.0, c);
+    let (r1, c) = add64((c4 << 1) | (c3 >> 63), s2.1, c);
+    fixedThree(r0, r1, s2.0.wrapping_add(c4 >> 63).wrapping_add(c))
+}
+
 /// The high 128 bits of a * b.
 #[inline(always)]
 fn multiplyHigh128(a: u128, b: u128) -> u128 {

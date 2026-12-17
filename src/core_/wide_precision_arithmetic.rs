@@ -10,9 +10,10 @@
 // generic type, WideFloat<BN>, whose methods keep C's names; C's temporary arrays, sized by
 // BN, are arrays of the most words any BN needs (12), of which the first are used. C's
 // double functions are the same operations here: floor, frexp and ldexp in whole numbers
-// (exact, as C's are for these values), sqrt and log through f64::sqrt and f64::ln with std,
-// and without it (the crate is no_std without libm) the correctly rounded square root of
-// d128_hypot.rs and a series for the logarithm, only a seed, close to the libm value.
+// (exact, as C's are for these values), sqrt, log and atan through f64::sqrt, f64::ln and
+// f64::atan with std, and without it (the crate is no_std without libm) the correctly rounded
+// square root of d128_hypot.rs and series for the logarithm and the arctangent, only seeds,
+// close to the libm values.
 
 #[cfg(not(feature = "std"))]
 use super::d128_hypot::sqrtDoubleInWholeNumbers;
@@ -73,14 +74,14 @@ fn fractionAndExponent(d: f64) -> (f64, i64) {
 /// The correctly rounded square root of a positive normal double: f64::sqrt with std.
 #[cfg(feature = "std")]
 #[inline(always)]
-fn sqrtDouble(v: f64) -> f64 {
+pub(crate) fn sqrtDouble(v: f64) -> f64 {
     v.sqrt()
 }
 
 /// The correctly rounded square root of a positive normal double, in whole numbers.
 #[cfg(not(feature = "std"))]
 #[inline(always)]
-fn sqrtDouble(v: f64) -> f64 {
+pub(crate) fn sqrtDouble(v: f64) -> f64 {
     sqrtDoubleInWholeNumbers(v)
 }
 
@@ -111,9 +112,34 @@ pub(crate) fn logDouble(v: f64) -> f64 {
     (k as f64) * core::f64::consts::LN_2 + 2.0 * s * sum
 }
 
+/// The arctangent of a double from 0 to 1, a seed: f64::atan (the platform's libm atan, as
+/// C's) with std.
+#[cfg(feature = "std")]
+#[inline(always)]
+pub(crate) fn atanDouble(v: f64) -> f64 {
+    v.atan()
+}
+
+/// The arctangent of a double from 0 to 1, a seed, without libm: atan v = 4 atan s for
+/// s = v / ((1 + sqrt(1 + v^2)) (1 + sqrt(1 + w^2))), w = v / (1 + sqrt(1 + v^2)), s below
+/// 0.2, and atan s = s - s^3/3 + s^5/5 - ..., sixteen terms; within a few last bits of the
+/// libm value.
+#[cfg(not(feature = "std"))]
+pub(crate) fn atanDouble(v: f64) -> f64 {
+    let w = v / (1.0 + sqrtDouble(1.0 + v * v));
+    let s = w / (1.0 + sqrtDouble(1.0 + w * w));
+    let s2 = s * s;
+    let mut sum = 0.0;
+    for n in (0..16).rev() {
+        let t = 1.0 / ((2 * n + 1) as f64);
+        sum = t - s2 * sum;
+    }
+    4.0 * s * sum
+}
+
 /// hi:lo / d and the remainder, hi below d (C's udiv128).
 #[inline(always)]
-fn divideTwoWords(hi: u64, lo: u64, d: u64) -> (u64, u64) {
+pub(crate) fn divideTwoWords(hi: u64, lo: u64, d: u64) -> (u64, u64) {
     let n = ((hi as u128) << 64) | lo as u128;
     ((n / d as u128) as u64, (n % d as u128) as u64)
 }

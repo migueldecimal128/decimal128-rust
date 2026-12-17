@@ -2,18 +2,23 @@
 // results the fixed-point paths cannot decide. Slow, simple and right: ported from
 // decimal128-c e8ef54e (core/src/WidePrecisionKernel.c, core/src/WidePrecisionKernelBody.h),
 // which ported it from decimal128-c-libbid 648b420 (src/bid_wide.c, src/bid_wide_impl.h),
-// which checks it against a 20,000-bit oracle: exp, ln, the rounding test and the hyperbolic
-// functions; its trig functions follow with their own step.
+// which checks it against a 20,000-bit oracle: exp, ln, the rounding test, the hyperbolic
+// functions, its trig functions and its inverse trig functions (angle), to which decimal128-c
+// c8ddff1, 4c4a943 and 853412f add the half-revolution forms.
 // Each operation is right to a few last bits; WIDE_SAFE (64 BN - 80) leaves 80 bits for all
 // of them.
 //
 // In Rust: C's body, included for BN 6 and 12 with its functions named name_wBN, is methods
-// of WideFloat<BN> (wide_precision_arithmetic.rs) and the generic hyperbolicInWords; C's
-// out-parameter is the Option returned.
+// of WideFloat<BN> (wide_precision_arithmetic.rs) and the generic hyperbolicInWords,
+// trigPiInWords, trigInWords and angleInWords; C's out-parameter is the Option returned.
 
-use super::fixed_point_exp_log::{fixedTen, wordsShiftRight, wordsToUnsigned128};
-use super::wide_precision_arithmetic::{WideFloat, floorToInteger, logDouble};
-use super::wide_precision_tables::WIDE_LN2;
+use super::fixed_point_exp_log::{
+    fixedTen, wordsMultiply, wordsNegate, wordsShiftRight, wordsToUnsigned128,
+};
+use super::wide_precision_arithmetic::{
+    WideFloat, atanDouble, divideTwoWords, floorToInteger, logDouble,
+};
+use super::wide_precision_tables::{WIDE_INV_PI, WIDE_INV_PI_WORDS, WIDE_LN2, WIDE_PI};
 use super::*;
 use crate::primitive::*;
 
@@ -26,6 +31,32 @@ pub(crate) enum WideHyperbolic {
     WIDE_ASINH,
     WIDE_ACOSH,
     WIDE_ATANH,
+}
+
+/// The half-revolution kernels: sin, cos, tan and cot of pi g, for g in (0, 1/4] after the
+/// exact reduction of d128_trig_pi.rs (C's WideTrigPi).
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum WideTrigPi {
+    WIDE_SIN_PI,
+    WIDE_COS_PI,
+    WIDE_TAN_PI,
+    WIDE_COT_PI,
+}
+
+/// C's WideTrig.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum WideTrig {
+    WIDE_SIN,
+    WIDE_COS,
+    WIDE_TAN,
+}
+
+/// C's WideArc.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum WideArc {
+    WIDE_ATAN2,
+    WIDE_ASIN,
+    WIDE_ACOS,
 }
 
 impl<const BN: usize> WideFloat<BN> {
@@ -81,6 +112,41 @@ impl<const BN: usize> WideFloat<BN> {
         l.neg = k < 0;
         // Near 1, where they would cancel, k is 0.
         l.add(y.add(s))
+    }
+
+    /// sin self, for 0 <= self <= pi/2
+    fn sin(self) -> WideFloat<BN> {
+        let q = self.mul(self);
+        let mut s = WideFloat::of(1);
+        for n in (1..=(12 * BN as u64 + 12)).rev() {
+            s = WideFloat::of(1).sub(q.mul(s).divw(2 * n * (2 * n + 1)));
+        }
+        self.mul(s)
+    }
+
+    /// atan self, for 0 <= self <= 1: y + atan((t cos y - sin y) / (cos y + t sin y)), y =
+    /// atan t in double. A t below 2^-64 BN is its own arctangent to more than BN words (atan t
+    /// = t - t^3/3 + ...).
+    fn atan(self) -> WideFloat<BN> {
+        let mut t = self;
+        if t.isZero() || (t.e < -64 * BN as i64) {
+            return t;
+        }
+        let y = WideFloat::ofDouble(atanDouble(t.toDouble()));
+        if !y.isZero() {
+            let sn = y.sin();
+            let cs = WideFloat::load(&WIDE_PI, 1).sub(y).sin();
+            t = t.mul(cs).sub(sn).div(cs.add(t.mul(sn)));
+        }
+        if t.isZero() {
+            return y;
+        }
+        let q = t.mul(t);
+        let mut s = WideFloat::of(0); // t is below 2^-45
+        for n in (0..=(64 * BN as i64 / (-2 * t.e) + 2)).rev() {
+            s = WideFloat::of(1).divw((2 * n + 1) as u64).sub(q.mul(s));
+        }
+        y.add(t.mul(s))
     }
 
     /// self rounded, its error being below 2^(self.e - safe). None when undecided; 12 words
@@ -222,6 +288,169 @@ fn hyperbolicInWords<const BN: usize>(
     v.round(safe, rounding, ctxnull)
 }
 
+/// fn of pi g, g = n 10^-k / 2^a in (0, 1/4]: sin pi g, and cos pi g as sin pi (1/2 - g)
+/// (C's trigPi_wBN).
+fn trigPiInWords<const BN: usize>(
+    fn_: WideTrigPi,
+    neg: bool,
+    n: u128,
+    k: i64,
+    a: i64,
+    rounding: Round,
+    ctxnull: Option<&Context>,
+) -> Option<D128> {
+    let g = WideFloat::<BN>::of128(n).pow10(-k).scale(-a);
+    let pi = WideFloat::<BN>::load(&WIDE_PI, 2);
+    let sn = pi.mul(g).sin();
+    let mut v = sn;
+    if fn_ != WideTrigPi::WIDE_SIN_PI {
+        let cs = pi.mul(WideFloat::of(1).scale(-1).sub(g)).sin();
+        v = if fn_ == WideTrigPi::WIDE_COS_PI {
+            cs
+        } else if fn_ == WideTrigPi::WIDE_TAN_PI {
+            sn.div(cs)
+        } else {
+            cs.div(sn)
+        };
+    }
+    v.neg = neg;
+    v.round(64 * BN as i64 - 80, rounding, ctxnull) // WIDE_SAFE
+}
+
+/// x / pi, plus 1/2 if asked, is k + f. Returns f's distance to the nearest integer, whether k
+/// is odd, whether f is above 1/2, and 1/2 less that distance. |x| = c 10^q at least 10^-21.
+/// The 7 words beyond BN cover 126 bits that a distance can lose, 70 for a small x, and c's
+/// 113 (C's turns_wBN).
+fn turns<const BN: usize>(
+    c: u128,
+    q: i64,
+    plusHalf: bool,
+) -> (WideFloat<BN>, bool, bool, WideFloat<BN>) {
+    let mut w = [0u64; WIDE_INV_PI_WORDS + 2];
+    let cw = [c as u64, (c >> 64) as u64];
+    // log2(10) / 64 is below 10 / 192
+    let n = BN
+        + 7
+        + (if q > 0 {
+            (q * 10 / 192 + 1) as usize
+        } else {
+            0
+        });
+    wordsMultiply(&mut w, &WIDE_INV_PI[WIDE_INV_PI_WORDS - n..], n, &cw, 2);
+    let mut q = q;
+    while q < 0 {
+        let t = p10lo(if q > -19 { -q } else { 19 });
+        let mut r: u64 = 0;
+        for i in (0..=n + 1).rev() {
+            (w[i], r) = divideTwoWords(r, w[i], t);
+        }
+        if q > -19 {
+            break;
+        }
+        q += 19;
+    }
+    while q > 0 {
+        // only the lowest word of the integer is kept
+        let t = p10lo(if q < 19 { q } else { 19 });
+        let mut carry: u64 = 0;
+        for wi in w.iter_mut().take(n + 1) {
+            let v = (*wi as u128) * (t as u128) + carry as u128;
+            *wi = v as u64;
+            carry = (v >> 64) as u64;
+        }
+        q -= 19;
+    }
+    if plusHalf {
+        let (s, carry) = add64(w[n - 1], 1u64 << 63, 0);
+        w[n - 1] = s;
+        w[n] = w[n].wrapping_add(carry);
+    }
+    let odd = (w[n] & 1) != 0;
+    let above = (w[n - 1] >> 63) != 0;
+    if above {
+        wordsNegate(&mut w, n);
+    }
+    let d = WideFloat::<BN>::norm(&w, n, 0, false);
+    wordsNegate(&mut w, n);
+    w[n - 1] ^= 1u64 << 63;
+    let toHalf = WideFloat::<BN>::norm(&w, n, 0, false);
+    (d, odd, above, toHalf)
+}
+
+/// sin, cos or tan of x = (-1)^xneg c 10^q: decimal128-c-libbid's trig (C's trig_wBN).
+fn trigInWords<const BN: usize>(
+    fn_: WideTrig,
+    xneg: bool,
+    c: u128,
+    q: i64,
+    rounding: Round,
+    ctxnull: Option<&Context>,
+) -> Option<D128> {
+    let pi = WideFloat::<BN>::load(&WIDE_PI, 2);
+    let (d, odd, above, toHalf) = turns::<BN>(c, q, fn_ == WideTrig::WIDE_COS);
+    let mut v = pi.mul(d).sin();
+    if fn_ == WideTrig::WIDE_TAN {
+        v = v.div(pi.mul(toHalf).sin());
+    }
+    v.neg = match fn_ {
+        WideTrig::WIDE_SIN => xneg != odd,
+        WideTrig::WIDE_COS => odd,
+        WideTrig::WIDE_TAN => xneg != above,
+    };
+    v.round(64 * BN as i64 - 80, rounding, ctxnull) // WIDE_SAFE
+}
+
+/// The angle of the point (xc 10^xq, yc 10^yq), or of (-xc 10^xq, yc 10^yq) if left, in
+/// radians, or divided by pi if pi. Not both are 0. For asin and acos, where one of them is at
+/// most 1 (the other's c and q are not used), the other is the root of 1 less its square,
+/// which is exact for an argument near 1 (C's angle_wBN).
+fn angleInWords<const BN: usize>(
+    fn_: WideArc,
+    pi: bool,
+    neg: bool,
+    left: bool,
+    yc: u128,
+    yq: i64,
+    xc: u128,
+    xq: i64,
+    rounding: Round,
+    ctxnull: Option<&Context>,
+) -> Option<D128> {
+    let mut y = WideFloat::<BN>::of128(yc).pow10(yq);
+    let mut x = WideFloat::<BN>::of128(xc).pow10(xq);
+    let one = WideFloat::<BN>::of(1);
+    if fn_ != WideArc::WIDE_ATAN2 {
+        let a = if fn_ == WideArc::WIDE_ASIN { y } else { x };
+        let c = if fn_ == WideArc::WIDE_ASIN { yc } else { xc };
+        let q = if fn_ == WideArc::WIDE_ASIN { yq } else { xq };
+        let mut less = one.sub(a);
+        if (q <= 0) && (q >= -34) {
+            less = WideFloat::of128(fixedTen(-q).wrapping_sub(c)).pow10(q); // exact, near 1
+        }
+        let root = less.mul(one.add(a)).sqrt();
+        if fn_ == WideArc::WIDE_ASIN {
+            x = root;
+        } else {
+            y = root;
+        }
+    }
+    let d = x.sub(y);
+    let half = WideFloat::<BN>::load(&WIDE_PI, 1);
+    let mut v = if d.neg {
+        half.sub(x.div(y).atan())
+    } else {
+        y.div(x).atan()
+    };
+    if left {
+        v = WideFloat::load(&WIDE_PI, 2).sub(v);
+    }
+    if pi {
+        v = v.div(WideFloat::load(&WIDE_PI, 2));
+    }
+    v.neg = neg;
+    v.round(64 * BN as i64 - 80, rounding, ctxnull) // WIDE_SAFE
+}
+
 /// fn of x = (-1)^neg c 10^q, correctly rounded, with every flag. |x| below 10^5 for sinh
 /// and cosh; not 0, and inside the domain (acosh: x > 1; atanh: |x| < 1); not an exact
 /// result.
@@ -237,6 +466,75 @@ pub(crate) fn widePrecisionHyperbolic(
         return r;
     }
     if let Some(r) = hyperbolicInWords::<12>(fn_, neg, c, q, rounding, ctxnull) {
+        return r;
+    }
+    verify!("12 words round every result", false);
+    D128_QNAN0
+}
+
+/// fn of pi g, g = n 10^-k / 2^a (n nonzero, k at least 1, a 0 or 1) in (0, 1/4], with the
+/// sign neg, correctly rounded, with every flag. Never an exact result (d128_trig_pi.rs takes
+/// those), and for cos, g at least 10^-18 (d128_trig_pi.rs nudges 1 below that).
+pub(crate) fn widePrecisionTrigPi(
+    fn_: WideTrigPi,
+    neg: bool,
+    n: u128,
+    k: i64,
+    a: i64,
+    rounding: Round,
+    ctxnull: Option<&Context>,
+) -> D128 {
+    if let Some(r) = trigPiInWords::<6>(fn_, neg, n, k, a, rounding, ctxnull) {
+        return r;
+    }
+    if let Some(r) = trigPiInWords::<12>(fn_, neg, n, k, a, rounding, ctxnull) {
+        return r;
+    }
+    verify!("12 words round every result", false);
+    D128_QNAN0
+}
+
+/// sin, cos or tan of x = (-1)^xneg c 10^q, c nonzero and |x| at least 10^-21, correctly
+/// rounded, with every flag.
+pub(crate) fn widePrecisionTrig(
+    fn_: WideTrig,
+    xneg: bool,
+    c: u128,
+    q: i64,
+    rounding: Round,
+    ctxnull: Option<&Context>,
+) -> D128 {
+    if let Some(r) = trigInWords::<6>(fn_, xneg, c, q, rounding, ctxnull) {
+        return r;
+    }
+    if let Some(r) = trigInWords::<12>(fn_, xneg, c, q, rounding, ctxnull) {
+        return r;
+    }
+    verify!("12 words round every result", false);
+    D128_QNAN0
+}
+
+/// The angle of the point (x, y), x = (-1)^left xc 10^xq and y = yc 10^yq, in radians, or in
+/// half-revolutions if pi, with the sign neg, correctly rounded, with every flag: atan2 (atan
+/// is atan2(y, 1)); for asin, y = c 10^q is the argument and x the root of 1 - y^2; for acos, x
+/// is |argument| and y the root of 1 - x^2. Not both of x and y are 0; asin and acos of an
+/// argument below 1 in magnitude; never an exact result.
+pub(crate) fn widePrecisionAngle(
+    fn_: WideArc,
+    pi: bool,
+    neg: bool,
+    left: bool,
+    yc: u128,
+    yq: i64,
+    xc: u128,
+    xq: i64,
+    rounding: Round,
+    ctxnull: Option<&Context>,
+) -> D128 {
+    if let Some(r) = angleInWords::<6>(fn_, pi, neg, left, yc, yq, xc, xq, rounding, ctxnull) {
+        return r;
+    }
+    if let Some(r) = angleInWords::<12>(fn_, pi, neg, left, yc, yq, xc, xq, rounding, ctxnull) {
         return r;
     }
     verify!("12 words round every result", false);
