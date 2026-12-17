@@ -13,7 +13,9 @@
 // -floor(Q(x)/2) (IEEE 754-2019 9.2.2), or as near to it as 34 digits allow. 1/sqrt(x) is
 // between 10^-3073 and 10^3089, so it neither overflows nor underflows.
 
-use super::fixed_point_exp_log::{unsigned128DividedBy64, wordsMultiply, wordsToUnsigned128};
+use super::fixed_point_exp_log::{
+    unsigned128DividedBy64, wordsMultiply, wordsSquare, wordsToUnsigned128,
+};
 use super::round05_up::round05Up_finish_ctxnull;
 use super::*;
 use crate::primitive::*;
@@ -126,7 +128,7 @@ fn rSqrtFnz(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     // rem = R - s^2, at most 2s
     let mut sq = [0u64; 8];
     let mut rem = [0u64; 4];
-    wordsMultiply(&mut sq, &s, 4, &s, 4);
+    wordsSquare(&mut sq, &s, 4);
     let mut b: u64 = 0;
     for i in 0..4 {
         (rem[i], b) = sub64(r[i], sq[i], b);

@@ -16,7 +16,7 @@
 
 use super::fixed_point_exp_log::{
     FixedThreeWords, fixedAdd, fixedMultiply, fixedSquare, fixedSubtract, fixedThree,
-    unsigned128DividedBy64, wordsMultiply, wordsShiftRight, wordsToUnsigned128,
+    unsigned128DividedBy64, wordsMultiply, wordsShiftRight, wordsSquare, wordsToUnsigned128,
 };
 use super::round05_up::round05Up_finish_ctxnull;
 use super::*;
@@ -208,7 +208,7 @@ fn rootExact(r: &mut [u64; 3], n: &[u64; 6]) -> bool {
     let mut p = [0u64; 6];
     loop {
         // r is right, or off by one
-        wordsMultiply(&mut p, &r[..], 3, &r[..], 3);
+        wordsSquare(&mut p, &r[..], 3);
         let mut b: u64 = 0;
         let mut e = [0u64; 6];
         let mut any: u64 = 0;
@@ -296,8 +296,8 @@ fn hypotFnzFnz(x: D128, y: D128, rounding: Round, ctxnull: Option<&Context>) -> 
     let v = timesPow10(b, qb - e);
     let mut p = [0u64; 6];
     let mut s = [0u64; 6];
-    wordsMultiply(&mut p, &u, 3, &u, 3);
-    wordsMultiply(&mut s, &v, 3, &v, 3);
+    wordsSquare(&mut p, &u, 3);
+    wordsSquare(&mut s, &v, 3);
     let mut c: u64 = 0;
     for i in 0..6 {
         (s[i], c) = add64(p[i], s[i], c);
