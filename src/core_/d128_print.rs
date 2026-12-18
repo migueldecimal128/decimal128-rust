@@ -2,7 +2,8 @@
 // are the canonical package-boundary values, consistent with the Int-only Core
 // boundary: FORMAT_AUTO, the GDAS to-scientific form (plain when the exponent is <= 0
 // and the adjusted exponent is >= -6, scientific otherwise); FORMAT_EXPONENTIAL;
-// FORMAT_ENGINEERING; and FORMAT_COEFFICIENT_QEXP, the raw coefficient and qExp.
+// FORMAT_ENGINEERING; FORMAT_COEFFICIENT_QEXP, the raw coefficient and qExp; and
+// FORMAT_INTEL_LIBBID, the text of Intel libbid's bid128_to_string.
 //
 // `d128_formatInto` is the caller-buffer entry: it writes the same text as ASCII into a
 // 64-byte buffer and returns its length, on every path, with no allocation. `d128_format`
@@ -27,10 +28,15 @@ pub(crate) const FORMAT_AUTO: i64 = 0;
 pub(crate) const FORMAT_EXPONENTIAL: i64 = 1;
 pub(crate) const FORMAT_ENGINEERING: i64 = 2;
 pub(crate) const FORMAT_COEFFICIENT_QEXP: i64 = 3;
+// bid128_to_string's text: +123E-2, +Inf, +NaN, +SNaN.
+pub(crate) const FORMAT_INTEL_LIBBID: i64 = 4;
 
 const MIN_PLAIN_EXPONENT: i64 = -6;
 
 const SPECIAL_VALUE_STRINGS: [&str; 6] = ["Infinity", "-Infinity", "NaN", "-NaN", "sNaN", "-sNaN"];
+
+// FORMAT_INTEL_LIBBID's non-finite values: a sign always, and no payload.
+const INTEL_LIBBID_SPECIAL_STRINGS: [&str; 6] = ["+Inf", "-Inf", "+NaN", "-NaN", "+SNaN", "-SNaN"];
 
 #[inline(always)]
 fn at(i: i64) -> usize {
@@ -231,6 +237,8 @@ fn d128ToASCII(x: D128, formatStyle: i64, ascii: &mut AsciiBuffer) -> i64 {
             formatStyle,
             ascii,
         )
+    } else if formatStyle == FORMAT_INTEL_LIBBID {
+        toIntelLibbidNonFinite(x, ascii)
     } else {
         toNonFiniteString(x, ascii)
     }
@@ -291,6 +299,9 @@ pub(crate) fn toFiniteString(
     let e_exp = qExp + if digit_len == 0 { 0 } else { digit_len - 1 };
     if formatStyle == FORMAT_COEFFICIENT_QEXP {
         return toCoefficientQExpString(sign, qExp, u128, digit_len, ascii);
+    }
+    if formatStyle == FORMAT_INTEL_LIBBID {
+        return toIntelLibbidString(sign, qExp, u128, digit_len, ascii);
     }
     if formatStyle != FORMAT_EXPONENTIAL {
         if qExp == 0 {
@@ -512,4 +523,38 @@ fn toCoefficientQExpString(
     u64ToASCII(exp_digit_len, q_exp_abs, ascii, i);
     verify!("", i + exp_digit_len == total_len);
     total_len
+}
+
+// FORMAT_INTEL_LIBBID, the text of Intel libbid's bid128_to_string: the coefficient and
+// qExp form with a sign always, + or -.
+fn toIntelLibbidString(
+    sign: bool,
+    qExp: i64,
+    u128: U128,
+    digitLen: i64,
+    ascii: &mut AsciiBuffer,
+) -> i64 {
+    // The unsigned text is written at ascii[0] and moved up one byte for the sign; it is
+    // at most 41 bytes, so it fits the 64-byte buffer.
+    let len = toCoefficientQExpString(false, qExp, u128, digitLen, ascii);
+    ascii.copy_within(0..len as usize, 1);
+    ascii[0] = if sign { ascii_minus } else { ascii_plus };
+    1 + len
+}
+
+// FORMAT_INTEL_LIBBID's infinities and NaNs: +Inf, -Inf, +NaN, -NaN, +SNaN, -SNaN. A NaN's
+// payload is not shown, as bid128_to_string does not show it.
+fn toIntelLibbidNonFinite(x: D128, ascii: &mut AsciiBuffer) -> i64 {
+    let sign_bit = d128_signBit(x);
+    let index: i64 = if d128_isINF(x) {
+        0
+    } else if d128_isNotSNAN(x) {
+        2
+    } else {
+        4
+    };
+    specialToASCII(
+        INTEL_LIBBID_SPECIAL_STRINGS[(index + sign_bit) as usize],
+        ascii,
+    )
 }

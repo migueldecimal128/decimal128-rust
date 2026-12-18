@@ -465,6 +465,7 @@ fn plan(case: &Case, ctx: &DecimalContext, rnd: Rounding) -> Plan {
         "toeng" => un(case, pc, true, DecimalStyle::Engineering, |x| x),
         "toexp" => un(case, pc, true, DecimalStyle::Exponential, |x| x),
         "toraw" => un(case, pc, true, DecimalStyle::CoefficientExponent, |x| x),
+        "tointellibbid" => un(case, pc, true, DecimalStyle::IntelLibbid, |x| x),
 
         // Intel-only conversions (RosettaCoveragePartitionWorkOrder.md Phase 1).
         // Integer operands are raw decimal strings, not the generic decode.
@@ -1163,7 +1164,7 @@ fn flag_letters(f: DecimalFlags) -> String {
 }
 
 fn is_format_op(op: &str) -> bool {
-    matches!(op, "tosci" | "toeng" | "toexp" | "toraw")
+    matches!(op, "tosci" | "toeng" | "toexp" | "toraw" | "tointellibbid")
 }
 
 /// The case's operands decoded as the dispatch decodes Intel operands

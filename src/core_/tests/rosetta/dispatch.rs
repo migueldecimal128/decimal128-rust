@@ -918,6 +918,14 @@ fn dispatch(case: &Case, ctx: &Context) -> Option<(Val, Val, bool)> {
                 false,
             ))
         }
+        "tointellibbid" => {
+            let x = decode_operand(&case.operands[0], case.source, ctx);
+            Some((
+                Val::Str(format_checked(x, FORMAT_INTEL_LIBBID)),
+                Val::Str(case.result.clone()),
+                false,
+            ))
+        }
 
         // Native-only: the NaN-propagating (non-Number) min/max forms.
         "minimum" => {
@@ -1135,6 +1143,7 @@ pub(super) fn arity(op: &str) -> Option<usize> {
         | "toeng"
         | "toexp"
         | "toraw"
+        | "tointellibbid"
         | "logb"
         | "nextplus"
         | "nextminus"

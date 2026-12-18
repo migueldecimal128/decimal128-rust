@@ -151,6 +151,11 @@ fn format_styles() {
     assert_eq!(v.string(DecimalStyle::Automatic), "1500");
     assert_eq!(v.string(DecimalStyle::Exponential), "1.500E+3");
     assert_eq!(v.string(DecimalStyle::CoefficientExponent), "1500E+0");
+    assert_eq!(v.string(DecimalStyle::IntelLibbid), "+1500E+0");
+    assert_eq!(p("-0.050").string(DecimalStyle::IntelLibbid), "-50E-3");
+    assert_eq!(p("-Infinity").string(DecimalStyle::IntelLibbid), "-Inf");
+    assert_eq!(p("NaN12").string(DecimalStyle::IntelLibbid), "+NaN");
+    assert_eq!(p("-sNaN").string(DecimalStyle::IntelLibbid), "-SNaN");
     // Engineering keeps a value within plain range as-is (it only forces an
     // exponent — a multiple of 3 — once out of plain range).
     assert_eq!(v.string(DecimalStyle::Engineering), "1500");

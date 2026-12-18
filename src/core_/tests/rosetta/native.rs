@@ -51,6 +51,7 @@ fn operation_for(name: &str) -> Option<&'static str> {
         "d128_toEngString" => "toeng",
         "d128_toExpString" => "toexp",
         "d128_toRawString" => "toraw",
+        "d128_toIntelLibbidString" => "tointellibbid",
         "d128_isLess_ctx" => "isless",
         "d128_isEqual_ctx" => "isequal",
         "d128_isFinite" => "isfinite",

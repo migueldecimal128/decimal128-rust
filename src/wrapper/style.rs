@@ -17,6 +17,10 @@ pub enum DecimalStyle {
     Engineering = 2,
     /// Raw cohort form, `coefficient * 10^qExp` -- preserves exact internal state.
     CoefficientExponent = 3,
+    /// The text of Intel libbid's `bid128_to_string`: the raw cohort form with a sign always
+    /// (`+123E-2`, `-0E+0`), and `+Inf`, `-Inf`, `+NaN`, `-NaN`, `+SNaN`, `-SNaN` with no NaN
+    /// payload.
+    IntelLibbid = 4,
 }
 
 impl DecimalStyle {
