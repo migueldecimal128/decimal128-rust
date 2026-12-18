@@ -119,55 +119,17 @@ fn sameHighWordOneWord(x: D128, y: D128) -> bool {
     ((xh ^ y.ubdHi64 as u64) | (xh << 15)) == 0
 }
 
-/// For one-word x and y, the order when a zero or the signs decide it: a zero against
-/// a zero is equal, a zero against a nonzero or a negative against a positive goes by
-/// the signs. None when both are nonzero with one sign.
-#[inline(always)]
-fn compareOneWordBySign(x: D128, y: D128) -> Option<i64> {
-    let x_coefficient = x.ubdLo64 as u64;
-    let y_coefficient = y.ubdLo64 as u64;
-    let x_negative = (x.ubdHi64 >> 49) & 1;
-    let y_negative = (y.ubdHi64 >> 49) & 1;
-    if x_coefficient != 0 && y_coefficient != 0 && x_negative == y_negative {
-        return None;
-    }
-    // x's signed sense: -1, 0 or 1; the same for y; their difference's sign orders them.
-    let x_sense = if x_coefficient == 0 {
-        0
-    } else {
-        1 - 2 * x_negative
-    };
-    let y_sense = if y_coefficient == 0 {
-        0
-    } else {
-        1 - 2 * y_negative
-    };
-    Some((x_sense > y_sense) as i64 - (x_sense < y_sense) as i64)
-}
-
-/// The quiet compare past the inline test: one-word operands by the branch-free path,
-/// everything else by the general core. Out of line, like d128_add_slow_tte.
+/// The quiet compare past the inline tests: the pairs that are not both one-word, by
+/// the general core. Out of line, like d128_add_slow_tte.
 #[inline(never)]
 fn comparePartialQuiet754Slow(x: D128, y: D128) -> Comparison754 {
-    if bothOneWord(x, y) {
-        if let Some(order) = compareOneWordBySign(x, y) {
-            return comparisonOfOrder(order);
-        }
-        return comparisonOfOrder(compareOneWord(x, y));
-    }
     comparePartialQuiet754(x, y)
 }
 
-/// The signaling compare past the inline test (a finite one-word pair signals
-/// nothing).
+/// The signaling compare past the inline tests: the pairs that are not both one-word,
+/// by the general core.
 #[inline(never)]
 fn comparePartialSignaling754Slow(x: D128, y: D128) -> Comparison754 {
-    if bothOneWord(x, y) {
-        if let Some(order) = compareOneWordBySign(x, y) {
-            return comparisonOfOrder(order);
-        }
-        return comparisonOfOrder(compareOneWord(x, y));
-    }
     comparePartialSignaling754(x, y)
 }
 
