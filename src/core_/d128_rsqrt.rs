@@ -82,10 +82,9 @@ fn significantWordCount(w: &[u64], n: usize) -> usize {
 /// Whether w (n words) is a multiple of 10^k, k at most 19.
 #[inline(always)]
 fn multipleOfPow10(w: &[u64], n: usize, k: i64) -> bool {
-    let d = p10lo(k);
     let mut rem: u64 = 0;
     for i in (0..n).rev() {
-        rem = unsigned128DividedBy64(wordsToUnsigned128(rem, w[i]), d).1;
+        rem = udiv128_pow10(rem, w[i], k).1;
     }
     rem == 0
 }

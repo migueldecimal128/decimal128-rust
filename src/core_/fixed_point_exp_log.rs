@@ -13,7 +13,7 @@
 // temporary buffers are local arrays.
 
 use super::*;
-use crate::primitive::divRem_q128r64_128x64;
+use crate::primitive::{divRem_q128r64_128x64, udiv128by64_pow10};
 
 use super::elementary_tables::{
     EXP_T1, EXP_T2, EXP_T3, FIXED_FACT, FIXED_INV, FIXED_LN10, FIXED_P10, FIXED_P10_SHIFT, LOG_A1,
@@ -256,6 +256,14 @@ pub(crate) fn unsigned128DividedBy64(a: u128, d: u64) -> (u128, u64) {
     )
 }
 
+/// floor(a / 10^k) and a mod 10^k, k from 0 to 19: C's u128_divPow10, reciprocal
+/// multiplies, no divide.
+#[inline(always)]
+pub(crate) fn unsigned128DividedByPow10(a: u128, k: i64) -> (u128, u64) {
+    let (hi, lo, rem) = udiv128by64_pow10((a >> 64) as u64, a as u64, k);
+    (wordsToUnsigned128(hi, lo), rem)
+}
+
 /// floor((2^128 - 1) / 10^m), m from 1 to 38: 10^-m in 128 fraction bits, low by less
 /// than a bit (C's fixed_unitOverTen)
 #[inline(always)]
@@ -263,10 +271,10 @@ fn fixedUnitOverTen(m: i64) -> u128 {
     let mut a = u128::MAX;
     let mut m = m;
     if m > 19 {
-        a = unsigned128DividedBy64(a, p10lo(19)).0;
+        a = unsigned128DividedByPow10(a, 19).0;
         m -= 19;
     }
-    unsigned128DividedBy64(a, p10lo(m)).0
+    unsigned128DividedByPow10(a, m).0
 }
 
 /// e^x for |x| = o, at most 14200, as y 10^k: y has 188 fraction bits, its error is

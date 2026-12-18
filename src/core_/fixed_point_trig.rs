@@ -22,7 +22,7 @@ use super::elementary_tables::{FIXED_FACT, FIXED_P10, FIXED_P10_SHIFT};
 use super::fixed_point_elementary::{fixedDecimal, fixedNudge, roundFixed};
 use super::fixed_point_exp_log::{
     FixedThreeWords, fixedAdd, fixedLoad, fixedMultiply, fixedSquare, fixedSubtract, fixedTen,
-    fixedThree, unsigned128DividedBy64, wordsDecimal, wordsMultiply, wordsShiftRight,
+    fixedThree, unsigned128DividedByPow10, wordsDecimal, wordsMultiply, wordsShiftRight,
     wordsToUnsigned128,
 };
 use super::fixed_point_trig_tables::{
@@ -262,7 +262,7 @@ pub(crate) fn fixedPointTrigPi(
         let v = FourWordFloat::load(&WIDE_PI, 2)
             .mul(FourWordFloat::of128(n))
             .scale(-a)
-            .divw(100);
+            .divPow10w(2);
         return roundValue(v, 2 - k, 130, neg, rounding, ctxnull);
     }
     let mut o = [0u64; 7];
@@ -386,16 +386,13 @@ fn trigPiOfWords(
 /// c mod 10^k, and whether c / 10^k, rounded down, is odd: k from 1 to 34, c below 10^34.
 pub(crate) fn fixedFractionOfTen(c: u128, k: i64) -> (u128, bool) {
     let t = p10lo(if k < 19 { k } else { 19 });
-    let (q, _) = unsigned128DividedBy64(c, t);
-    let r = (c as u64).wrapping_sub((q as u64).wrapping_mul(t)); // below t, so its low word is all of it
+    let (q, r) = unsigned128DividedByPow10(c, if k < 19 { k } else { 19 });
     if k <= 19 {
         return (r as u128, ((q as u64) & 1) != 0);
     }
-    let u = p10lo(k - 19);
-    let q2 = (q as u64) / u; // q is below 10^15
+    let (q2, r2) = udiv128_pow10(0, q as u64, k - 19); // q is below 10^15
     (
-        (((q as u64).wrapping_sub(q2.wrapping_mul(u)) as u128) * (t as u128))
-            .wrapping_add(r as u128),
+        ((r2 as u128) * (t as u128)).wrapping_add(r as u128),
         (q2 & 1) != 0,
     )
 }

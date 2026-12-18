@@ -15,7 +15,7 @@ use super::invalid_cause::InvalidCause;
 use super::round::Round;
 use super::round05_up::round05Up_finish_ctxnull;
 use super::u256_sqrt::sqrtFloorScaled;
-use crate::primitive::u256DivRem128;
+use crate::primitive::udiv128_pow10;
 use crate::primitive::{RESIDUE_EXACT, U128, U256, isZero_bool_128};
 
 pub(crate) fn d128_sqrt_tte(x: D128) -> D128 {
@@ -92,6 +92,10 @@ fn sqrtMagnitudeFnz_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>)
 /// this holds exactly when its root reduces to <=34 significant digits.
 #[inline(always)]
 fn isMultipleOfPow10_4(s: U256) -> bool {
-    let qr = u256DivRem128(s, U128(10000));
-    isZero_bool_128(qr.remDw0, qr.remDw1)
+    let w = [s.dw0 as u64, s.dw1 as u64, s.dw2 as u64, s.dw3 as u64];
+    let mut rem: u64 = 0;
+    for i in (0..4).rev() {
+        rem = udiv128_pow10(rem, w[i], 4).1;
+    }
+    rem == 0
 }

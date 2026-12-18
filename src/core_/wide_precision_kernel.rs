@@ -339,10 +339,10 @@ fn turns<const BN: usize>(
     wordsMultiply(&mut w, &WIDE_INV_PI[WIDE_INV_PI_WORDS - n..], n, &cw, 2);
     let mut q = q;
     while q < 0 {
-        let t = p10lo(if q > -19 { -q } else { 19 });
+        let t = if q > -19 { -q } else { 19 };
         let mut r: u64 = 0;
         for i in (0..=n + 1).rev() {
-            (w[i], r) = divideTwoWords(r, w[i], t);
+            (w[i], r) = udiv128_pow10(r, w[i], t);
         }
         if q > -19 {
             break;

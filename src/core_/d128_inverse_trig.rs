@@ -16,7 +16,7 @@
 // nudge of y/x, of pi or of pi/2.
 
 use super::fixed_point_elementary::fixedNudge;
-use super::fixed_point_exp_log::{fixedTen, unsigned128DividedBy64};
+use super::fixed_point_exp_log::{fixedTen, unsigned128DividedByPow10};
 use super::fixed_point_trig::{fixedPointAngle, fixedPointArcNearZero, fixedPointArcSinCos};
 use super::fixed_point_trig_tables::{
     TRIG_DEC_3PI_OVER_4_ABOVE_HALF, TRIG_DEC_3PI_OVER_4_C, TRIG_DEC_PI_ABOVE_HALF, TRIG_DEC_PI_C,
@@ -78,8 +78,8 @@ fn quotient(yc: u128, yq: i64, xc: u128, xq: i64) -> (u128, i64, bool) {
     let mut ny: i64 = 0;
     let mut t = yc;
     while t != 0 {
-        let (q, _) = unsigned128DividedBy64(t, 10);
-        digits[ny as usize] = (t as u64).wrapping_sub((q as u64).wrapping_mul(10));
+        let (q, r) = unsigned128DividedByPow10(t, 1);
+        digits[ny as usize] = r;
         t = q;
         ny += 1;
     }

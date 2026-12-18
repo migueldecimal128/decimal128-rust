@@ -16,7 +16,7 @@
 
 use super::fixed_point_exp_log::{
     FixedThreeWords, fixedAdd, fixedMultiply, fixedSquare, fixedSubtract, fixedThree,
-    unsigned128DividedBy64, wordsMultiply, wordsShiftRight, wordsSquare, wordsToUnsigned128,
+    unsigned128DividedByPow10, wordsMultiply, wordsShiftRight, wordsSquare, wordsToUnsigned128,
 };
 use super::round05_up::round05Up_finish_ctxnull;
 use super::*;
@@ -309,7 +309,7 @@ fn hypotFnzFnz(x: D128, y: D128, rounding: Round, ctxnull: Option<&Context>) -> 
         // Back to the exponent 10^low, or as near as 34 digits allow
         let mut z = wordsToUnsigned128(r[1], r[0]);
         while e < low {
-            let (q10, rem) = unsigned128DividedBy64(z, 10);
+            let (q10, rem) = unsigned128DividedByPow10(z, 1);
             if rem != 0 {
                 break;
             }
@@ -321,12 +321,9 @@ fn hypotFnzFnz(x: D128, y: D128, rounding: Round, ctxnull: Option<&Context>) -> 
     let mut sticky: u64 = (!exact) as u64;
     while drop > 0 {
         let step = if drop < 18 { drop } else { 18 };
-        let t = p10lo(step);
         let mut rem: u64 = 0;
         for i in (0..3).rev() {
-            let (quotient, left) = unsigned128DividedBy64(wordsToUnsigned128(rem, r[i]), t);
-            r[i] = quotient as u64;
-            rem = left;
+            (r[i], rem) = udiv128_pow10(rem, r[i], step);
         }
         sticky |= rem;
         e += step;

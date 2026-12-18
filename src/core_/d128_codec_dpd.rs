@@ -123,10 +123,11 @@ pub(crate) fn dpd128Encode(d: D128) -> U128 {
     let bin_lo: i64;
 
     if dlen > 18 {
-        let qr = divRem_q128r64_128x64(coeff.dw0(), coeff.dw1(), TEN_POW_18_U64);
-        bin_lo = qr.remDw0;
-        verify!("", qr.quotDw1 == 0);
-        let mut bin_hi = qr.quotDw0;
+        // The coefficient is below 10^34, so its high word is below 10^18 and the quotient
+        // fits one word.
+        let (q18, rem18) = udiv128_pow10(coeff.dw1() as u64, coeff.dw0() as u64, 18);
+        bin_lo = rem18 as i64;
+        let mut bin_hi = q18 as i64;
         if ucmp_int_64x64(bin_hi, TEN_POW_15_U64) >= 0 {
             let t = udiv_64_64x64(bin_hi, TEN_POW_15_U64);
             bin_hi = bin_hi.wrapping_sub(t.wrapping_mul(TEN_POW_15_U64));

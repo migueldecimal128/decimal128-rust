@@ -147,8 +147,12 @@ fn pownByExactPower(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>)
     let mut exponent = d128_qExp(x);
     // Without trailing zeros, the power has none either, so a power longer than the kept
     // digits is never exact.
-    while c % 10 == 0 {
-        c /= 10;
+    loop {
+        let (high, low, remainder) = udiv128by64_pow10((c >> 64) as u64, c as u64, 1);
+        if remainder != 0 {
+            break;
+        }
+        c = ((high as u128) << 64) | low as u128;
         exponent += 1;
     }
     let count = n.unsigned_abs();

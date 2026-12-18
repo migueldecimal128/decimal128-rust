@@ -249,6 +249,17 @@ impl<const BN: usize> WideFloat<BN> {
         WideFloat::norm(&q, BN + 2, self.e, self.neg)
     }
 
+    /// self / 10^k, k from 0 to 19: divw by 10^k with reciprocal multiplies, no divide
+    #[inline(always)]
+    pub(crate) fn divPow10w(self, k: i64) -> WideFloat<BN> {
+        let mut q = [0u64; WIDE_MOST_WORDS + 2];
+        let mut r: u64 = 0;
+        for i in (0..BN + 2).rev() {
+            (q[i], r) = udiv128_pow10(r, if i >= 2 { self.w[i - 2] } else { 0 }, k);
+        }
+        WideFloat::norm(&q, BN + 2, self.e, self.neg)
+    }
+
     #[inline(always)]
     pub(crate) fn negate(mut self) -> WideFloat<BN> {
         self.neg = !self.neg;
@@ -338,8 +349,12 @@ impl<const BN: usize> WideFloat<BN> {
         let mut n = if j < 0 { -j } else { j };
         if n <= 76 {
             while n > 0 {
-                let t = p10lo(if n < 19 { n } else { 19 });
-                a = if j < 0 { a.divw(t) } else { a.mulw(t) };
+                let t = if n < 19 { n } else { 19 };
+                a = if j < 0 {
+                    a.divPow10w(t)
+                } else {
+                    a.mulw(p10lo(t))
+                };
                 n -= 19;
             }
             return a;

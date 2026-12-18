@@ -669,6 +669,43 @@ fn divideBySmallWord(hi: u64, lo: u64, d: u64) -> (u64, u64) {
     ((qh << 32) | (t / d), t % d)
 }
 
+/// divideFloatByPowerOfTen is divideFloatByWord(a, n, x, 10^k), k from 0 to 19, with
+/// reciprocal multiplies in place of the divides: the same quotient words.
+fn divideFloatByPowerOfTen(
+    a: &mut WordArena,
+    n: usize,
+    x: MultiWordFloat,
+    k: i64,
+) -> MultiWordFloat {
+    if x.wordCount == 0 {
+        return zeroFloat();
+    }
+    let r = arenaTakeWords(a, n);
+    let m = arenaCurrentMark(a);
+    let kw = n.saturating_sub(x.wordCount) + 1;
+    let lq = x.wordCount + kw;
+    let q = arenaTakeWords(a, lq);
+    let st = a.w();
+    let mut rem: u64 = 0;
+    for i in (0..x.wordCount).rev() {
+        (st[q + i + kw], rem) = udiv128_pow10(rem, st[x.words + i], k);
+    }
+    for i in (0..kw).rev() {
+        (st[q + i], rem) = udiv128_pow10(rem, 0, k);
+    }
+    let z = normalizeIntoWords(
+        st,
+        r,
+        n,
+        q,
+        lq,
+        x.binaryExponent - 64 * kw as i64,
+        x.negative,
+    );
+    arenaReleaseToMark(a, m);
+    z
+}
+
 /// divideFloatByWord is Go's mpDivWord.
 fn divideFloatByWord(a: &mut WordArena, n: usize, x: MultiWordFloat, w: u64) -> MultiWordFloat {
     if x.wordCount == 0 {
@@ -851,7 +888,8 @@ fn subtractFloats(
 /// wordReciprocal (Go's reciprocal) returns floor((2^128-1)/d) - 2^64 for d with its top bit set.
 #[inline(always)]
 fn wordReciprocal(d: u64) -> u64 {
-    divide128By64(!d, !0u64, d).0
+    // As C: without the 128/64 divide, by Moller and Granlund's table seed and Newton steps.
+    vReciprocal_64_64_mgNewton(d)
 }
 
 /// divideByReciprocal (Go's divRecip) returns the quotient and remainder of hi*2^64 + lo
@@ -1373,7 +1411,7 @@ fn powerOfTenFloat(a: &mut WordArena, n: usize, e: i64) -> MultiWordFloat {
     if u < 20 {
         if e < 0 {
             let one = floatFromWord(a, n, 1);
-            let q = divideFloatByWord(a, n, one, p10lo(u as i64));
+            let q = divideFloatByPowerOfTen(a, n, one, u as i64);
             return arenaReleaseKeeping(a, m0, q);
         }
         return floatFromWord(a, n, p10lo(u as i64));
@@ -1472,7 +1510,7 @@ fn floatFromDecimal(a: &mut WordArena, n: usize, neg: bool, c: u128, e: i64) -> 
     if e > 0 && e < 20 {
         v = multiplyFloatByWord(a, n, v, p10lo(e));
     } else if e < 0 && -e < 20 {
-        v = divideFloatByWord(a, n, v, p10lo(-e));
+        v = divideFloatByPowerOfTen(a, n, v, -e);
     } else if e > 0 && e <= MAX_EXACT_POWER_OF_TEN {
         let p = exactPowerOfTenFloat(a, e);
         v = multiplyFloats(a, n, v, p);
@@ -2502,8 +2540,8 @@ fn divideUnsigned128ByPowerOfTen(aIn: u128, kIn: i64) -> (u128, bool) {
     let mut exact = true;
     while k > 0 {
         let j = k.min(19);
-        let (q, r) = divideUnsigned128ByWord(a, p10lo(j));
-        a = q;
+        let (hi, lo, r) = udiv128by64_pow10((a >> 64) as u64, a as u64, j);
+        a = ((hi as u128) << 64) | lo as u128;
         exact = exact && r == 0;
         k -= j;
     }
