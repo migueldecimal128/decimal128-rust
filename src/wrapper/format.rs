@@ -38,6 +38,13 @@ impl Decimal128 {
         if let Some(out) = buf.first_chunk_mut::<FORMAT_SCRATCH_LEN>() {
             return Some(d128_formatInto(self.core(), style.code(), out) as usize);
         }
+        self.format_into_short_buffer(style, buf)
+    }
+
+    // format_into for a buffer under 64 bytes: renders into a stack scratch buffer and
+    // copies the text out. Out of line, so the in-place case sets up no frame for it.
+    #[inline(never)]
+    fn format_into_short_buffer(self, style: DecimalStyle, buf: &mut [u8]) -> Option<usize> {
         let mut scratch = [0u8; FORMAT_SCRATCH_LEN];
         let len = d128_formatInto(self.core(), style.code(), &mut scratch) as usize;
         let dst = buf.get_mut(..len)?;

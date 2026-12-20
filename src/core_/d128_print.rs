@@ -202,16 +202,18 @@ fn toDecimalPointString64(s: i64, u: u64, n: i64, f: i64, ascii: &mut AsciiBuffe
 // digits after the point moved up a byte. The stores write exactly the bytes of the
 // result: three single bytes at the start, the middle and the end cover every length up
 // to three, and three 4-byte words at the same places every length from four to ten. A
-// result shorter than four sends the words to a scratch buffer instead. The masks on
-// the offsets change no value. The furthest byte written is out[11].
+// result shorter than four sends the words to a scratch area instead, out[16..28] (in
+// Rust: inside the 64-byte buffer, past the text, so the path needs no stack). The masks
+// on the offsets change no value. The furthest byte written is out[27].
 
 const SHORT_COEFF: u64 = 100000000; // 10^8
 
-// Writes the 4 bytes of `w` to p[off..off + 4], low byte first; off < 8.
+// Writes the 4 bytes of `w` to out[base + off..base + off + 4], low byte first; base is
+// 0 or 16, off < 8.
 #[inline(always)]
-fn storeFour(p: &mut [u8; 16], off: u64, w: u32) {
-    let o = (off & 7) as usize;
-    p[o..o + 4].copy_from_slice(&w.to_le_bytes());
+fn storeFour(out: &mut AsciiBuffer, base: u64, off: u64, w: u32) {
+    let o = ((base & 16) + (off & 7)) as usize;
+    out[o..o + 4].copy_from_slice(&w.to_le_bytes());
 }
 
 // Plain output of c < 10^8 with f = -qExp (0..6) digits after the point, after a sign
@@ -246,16 +248,12 @@ fn toShortString(s: u64, f: u64, c: u64, out: &mut AsciiBuffer) -> i64 {
     out[s as usize] = head as u8;
     out[((s + half) & 7) as usize] = (head >> ((8 * half) & 63)) as u8;
     out[((s + total - 1) & 15) as usize] = (tail >> 56) as u8;
-    let mut scratch = [0u8; 16];
-    let q: &mut [u8; 16] = if total < 4 {
-        &mut scratch
-    } else {
-        out.first_chunk_mut::<16>().unwrap()
-    };
+    // The scratch is out[16..28], past every short result (at most 10 bytes).
+    let q = ((total < 4) as u64) << 4;
     let u = total.wrapping_sub(4) & 7;
-    storeFour(q, s, head as u32);
-    storeFour(q, s + u / 2, (head >> (8 * (u / 2))) as u32);
-    storeFour(q, s + u, (tail >> 32) as u32);
+    storeFour(out, q, s, head as u32);
+    storeFour(out, q, s + u / 2, (head >> (8 * (u / 2))) as u32);
+    storeFour(out, q, s + u, (tail >> 32) as u32);
     (s + total) as i64
 }
 
@@ -269,7 +267,9 @@ pub(crate) fn d128_format(x: D128, formatStyle: i64) -> String {
 /// Writes the text of `x` in `formatStyle` (one of the `FORMAT_*` styles) into `out` as
 /// ASCII bytes and returns how many it wrote. Bytes of `out` past the returned length
 /// may hold scratch; no terminator is written. Never allocates.
-#[inline]
+// Inlined into each entry (format_into, Display, the String entry), which then calls
+// nothing on the short path; the other paths are one call away.
+#[inline(always)]
 pub(crate) fn d128_formatInto(x: D128, formatStyle: i64, out: &mut AsciiBuffer) -> i64 {
     if (formatStyle == FORMAT_AUTO || formatStyle == FORMAT_ENGINEERING) && d128_isFIN(x) {
         let c = d128_u128(x);
