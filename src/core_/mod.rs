@@ -80,6 +80,8 @@ mod integer_parse_print;
 mod invalid_cause;
 mod multi_precision_elementary;
 mod parse_status;
+#[cfg(feature = "std")]
+mod quad_tab;
 mod residue;
 mod round;
 mod round05_up;

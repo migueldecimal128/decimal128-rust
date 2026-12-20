@@ -22,6 +22,7 @@ use super::d128_constants::{
 use super::integer_parse_print::{
     ASCII_BCE, AsciiBuffer, renderTailDigitsBeforeIndex, u64ToASCII, u128ToASCII, uIntToASCII,
 };
+use super::quad_tab::quadTab;
 use crate::primitive::{U128, digitLen_int_32, digitLen_int_128, isZero_bool_128, umulHi_64_64x64};
 
 pub(crate) const FORMAT_AUTO: i64 = 0;
@@ -62,7 +63,6 @@ fn ascii_to_string(ascii: &AsciiBuffer, length: i64) -> String {
 // them, or they lie past the returned length. The furthest byte written is ascii[31].
 // Everything else goes to d128ToASCII.
 
-const LANE_DIGIT_ZEROS: u64 = 0x3030303030303030;
 const LANE_ZERO_POINT_ZEROS: u64 = 0x3030303030302E30; // "0.000000"
 const M_U64_DIV_1E4_LANE: u64 = 0x346DC5D63886594B;
 const M_U64_DIV_1E8_LANE: u64 = 0xABCC77118461CEFD;
@@ -88,16 +88,12 @@ fn umulHiLane(a: u64, b: u64) -> u64 {
     umulHi_64_64x64(a as i64, b as i64) as u64
 }
 
-// v < 1e8 -> its 8 decimal digits as one lane. Splits by 1e4 (multiply-high), then
-// divides every packed group by 100 and by 10 at once (multiply-shift-mask).
+// v < 1e8 -> its 8 decimal digits as one lane: v / 1e4 by multiply-high, then one
+// QUAD_TAB entry for each half.
 #[inline(always)]
 fn render8Lane(v: u64) -> u64 {
     let hi = umulHiLane(v, M_U64_DIV_1E4_LANE) >> 11;
-    let mut x = hi | (v.wrapping_sub(hi.wrapping_mul(10000)) << 32);
-    let y = (x.wrapping_mul(10486) >> 20) & 0x0000007F0000007F;
-    x = y | (x.wrapping_sub(y.wrapping_mul(100)) << 16);
-    let z = (x.wrapping_mul(103) >> 10) & 0x000F000F000F000F;
-    (z | (x.wrapping_sub(z.wrapping_mul(10)) << 8)) | LANE_DIGIT_ZEROS
+    (quadTab(hi) as u64) | ((quadTab(v.wrapping_sub(hi.wrapping_mul(10000))) as u64) << 32)
 }
 
 // Builds only the lanes `u` needs: one below 1e8, two below 1e16, else three.
