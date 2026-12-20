@@ -19,10 +19,8 @@ use super::d128::{
 use super::d128_constants::{
     ascii_E, ascii_N, ascii_a, ascii_dot, ascii_minus, ascii_plus, ascii_s,
 };
-use super::integer_parse_print::{
-    ASCII_BCE, AsciiBuffer, renderTailDigitsBeforeIndex, u64ToASCII, u128ToASCII, uIntToASCII,
-};
-use super::quad_tab::quadTab;
+use super::integer_parse_print::{ASCII_BCE, AsciiBuffer, u128ToASCII};
+use super::quad_tab::{quadTab, storeFour64};
 use crate::primitive::{
     U128, clz_int_64, digitLen_int_32, digitLen_int_128, isZero_bool_128, pow10_128_dw0,
     umulHi_64_64x64,
@@ -453,6 +451,17 @@ fn toDecimalPointString(
     total_len
 }
 
+// Writes the n digits (1 to 4) of an exponent magnitude e < 10^4 to ascii[p..p + n]: one
+// QUAD_TAB entry, its leading zeros shifted out, in one 4-byte store. The store's last
+// 4 - n bytes land past the digits; every caller writes the exponent last, at the end of
+// the string, into the 64-byte buffer (the longest string is 42 bytes), so they are
+// inside it and never read.
+#[inline(always)]
+fn putExponentDigits(ascii: &mut AsciiBuffer, p: i64, e: i64, n: i64) {
+    verify!("", e >= 0 && e < 10000 && n >= 1 && n <= 4);
+    storeFour64(ascii, p, quadTab(e as u64) >> ((8 * (4 - n)) & 31));
+}
+
 fn toExponentialString(
     sign: bool,
     eExp: i64,
@@ -482,7 +491,7 @@ fn toExponentialString(
     let i_e = sign_len + decimal_point_len + printed_digit_len;
     ascii[at(i_e)] = ascii_E;
     ascii[at(i_e + 1)] = exp_sign_byte;
-    renderTailDigitsBeforeIndex(exp_digit_len, e_exp_abs, ascii, total_len);
+    putExponentDigits(ascii, total_len - exp_digit_len, e_exp_abs, exp_digit_len);
     total_len
 }
 
@@ -576,7 +585,7 @@ fn toEngineeringString(
     if adjusted_exp != 0 {
         ascii[at(i)] = ascii_E;
         ascii[at(i + 1)] = exp_sign;
-        uIntToASCII(exp_digit_len, adjusted_exp_abs, ascii, i + 1 + exp_sign_len);
+        putExponentDigits(ascii, i + 1 + exp_sign_len, adjusted_exp_abs, exp_digit_len);
     }
     total_len
 }
@@ -606,7 +615,7 @@ fn toCoefficientQExpString(
     i += 1;
     ascii[at(i)] = exp_sign_byte;
     i += exp_sign_len;
-    u64ToASCII(exp_digit_len, q_exp_abs, ascii, i);
+    putExponentDigits(ascii, i, q_exp_abs, exp_digit_len);
     verify!("", i + exp_digit_len == total_len);
     total_len
 }

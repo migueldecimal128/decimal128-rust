@@ -1,5 +1,7 @@
 // QUAD_TAB[n] is the four ASCII characters of n < 10^4 with leading zeros, the
-// thousands in the low byte. Two entries make the eight-digit lane of the print path.
+// thousands in the low byte. Every digit the library prints comes from it, four at a
+// time: two entries make the eight-digit lane of the print path, and storeQuad writes
+// four digits in one store.
 //
 // In Rust: the table is padded with zeros to 2^14 entries so that an index masked with
 // QUAD_TAB_BCE is provably in bounds (the crate forbids unchecked indexing); for every
@@ -29,4 +31,24 @@ static QUAD_TAB: [u32; QUAD_TAB_LEN] = buildQuadTab();
 pub(crate) fn quadTab(n: u64) -> u32 {
     verify!("", n < 10000);
     QUAD_TAB[(n & QUAD_TAB_BCE) as usize]
+}
+
+// The largest offset a 4-byte store into a 64-byte buffer can take; every printed
+// string is at most 42 bytes, so for in-contract offsets the clamp is a no-op. It lets
+// the slice need no check.
+const STORE4_MAX_OFF: u64 = 60;
+
+/// Writes the 4 bytes of `w` to ascii[off..off + 4], low byte first.
+#[inline(always)]
+pub(crate) fn storeFour64(ascii: &mut [u8; 64], off: i64, w: u32) {
+    verify!("", off >= 0 && off <= 60);
+    let o = (off as u64).min(STORE4_MAX_OFF) as usize;
+    ascii[o..o + 4].copy_from_slice(&w.to_le_bytes());
+}
+
+/// Writes the four digits of n < 10^4 to ascii[off..off + 4], the first at ascii[off],
+/// in one store.
+#[inline(always)]
+pub(crate) fn storeQuad(ascii: &mut [u8; 64], off: i64, n: u64) {
+    storeFour64(ascii, off, quadTab(n));
 }
