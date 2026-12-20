@@ -23,7 +23,10 @@ use super::integer_parse_print::{
     ASCII_BCE, AsciiBuffer, renderTailDigitsBeforeIndex, u64ToASCII, u128ToASCII, uIntToASCII,
 };
 use super::quad_tab::quadTab;
-use crate::primitive::{U128, digitLen_int_32, digitLen_int_128, isZero_bool_128, umulHi_64_64x64};
+use crate::primitive::{
+    U128, clz_int_64, digitLen_int_32, digitLen_int_128, isZero_bool_128, pow10_128_dw0,
+    umulHi_64_64x64,
+};
 
 pub(crate) const FORMAT_AUTO: i64 = 0;
 pub(crate) const FORMAT_EXPONENTIAL: i64 = 1;
@@ -190,6 +193,74 @@ fn toDecimalPointString64(s: i64, u: u64, n: i64, f: i64, ascii: &mut AsciiBuffe
     s + 2 + f
 }
 
+// ---- Short path: coefficient below 10^8, qExp from -6 to 0 ----
+//
+// Every style d128_formatInto takes it for writes these values in plain notation: the
+// digits, with a point inside them or after "0." and zeros. No branch depends on the
+// value. render8Lane gives all eight digits, zeros on the left, the last in the top
+// byte. The tail of the output, its last eight bytes right-aligned, is that lane with
+// the digits before the point moved down a byte to open its place; the head, its first
+// bytes left-aligned, is the lane shifted down past the digits not shown, with the
+// digits after the point moved up a byte. The stores write exactly the bytes of the
+// result: three single bytes at the start, the middle and the end cover every length up
+// to three, and three 4-byte words at the same places every length from four to ten. A
+// result shorter than four sends the words to a scratch buffer instead. The masks on
+// the offsets change no value. The furthest byte written is out[11].
+
+const SHORT_COEFF: u64 = 100000000; // 10^8
+
+// Writes the 4 bytes of `w` to p[off..off + 4], low byte first; off < 8.
+#[inline(always)]
+fn storeFour(p: &mut [u8; 16], off: u64, w: u32) {
+    let o = (off & 7) as usize;
+    p[o..o + 4].copy_from_slice(&w.to_le_bytes());
+}
+
+// Plain output of c < 10^8 with f = -qExp (0..6) digits after the point, after a sign
+// of length s (0 or 1): writes out, returns the length.
+#[inline(always)]
+fn toShortString(s: u64, f: u64, c: u64, out: &mut AsciiBuffer) -> i64 {
+    let w = render8Lane(c);
+    let c1 = c | 1;
+    let t = ((64 - clz_int_64(c1 as i64) as u64) * 1233) >> 12;
+    let n = t + (c1 >= pow10_128_dw0(t as i64) as u64) as u64; // digits, 1 for zero
+    // Digits shown: the significant ones, and zeros up to the units place when the point
+    // is to the left of them (0.05, 0.00).
+    let shown = if n > f + 1 { n } else { f + 1 };
+    let dot = (f + 7) >> 3; // points in the output: 1 if f is not zero
+    let total = shown + dot;
+    let pt = (ascii_dot as u64) * dot;
+
+    // Tail: the fraction digits stay in the top bytes, the point goes below them, the
+    // digits before it move down.
+    let m = !0u64 >> ((8 * f) & 63); // the bytes of the digits before the point
+    let tail = (w & !m) | ((w & m) >> ((8 * dot) & 63)) | (pt << ((8 * (7 - f)) & 63));
+
+    // Head: the shown digits from the bottom byte, the point after the first shown - f
+    // of them, the rest moved up.
+    let hw = w >> ((8 * (8 - shown)) & 63);
+    let before = shown - f;
+    let lm = !0u64 >> (64u64.wrapping_sub(8 * before) & 63);
+    let head = (hw & lm) | ((hw & !lm) << 8) | (pt << ((8 * before) & 63));
+
+    out[0] = ascii_minus; // overwritten by the first digit unless the sign is set
+    let half = total / 2;
+    out[s as usize] = head as u8;
+    out[((s + half) & 7) as usize] = (head >> ((8 * half) & 63)) as u8;
+    out[((s + total - 1) & 15) as usize] = (tail >> 56) as u8;
+    let mut scratch = [0u8; 16];
+    let q: &mut [u8; 16] = if total < 4 {
+        &mut scratch
+    } else {
+        out.first_chunk_mut::<16>().unwrap()
+    };
+    let u = total.wrapping_sub(4) & 7;
+    storeFour(q, s, head as u32);
+    storeFour(q, s + u / 2, (head >> (8 * (u / 2))) as u32);
+    storeFour(q, s + u, (tail >> 32) as u32);
+    (s + total) as i64
+}
+
 /// Renders `x` as text in `formatStyle`, one of the `FORMAT_*` styles.
 pub(crate) fn d128_format(x: D128, formatStyle: i64) -> String {
     let mut ascii: AsciiBuffer = [0; 64];
@@ -202,6 +273,25 @@ pub(crate) fn d128_format(x: D128, formatStyle: i64) -> String {
 /// may hold scratch; no terminator is written. Never allocates.
 #[inline]
 pub(crate) fn d128_formatInto(x: D128, formatStyle: i64, out: &mut AsciiBuffer) -> i64 {
+    if (formatStyle == FORMAT_AUTO || formatStyle == FORMAT_ENGINEERING) && d128_isFIN(x) {
+        let c = d128_u128(x);
+        let qExp = d128_qExp(x);
+        if c.dw1() == 0
+            && (c.dw0() as u64) < SHORT_COEFF
+            && ((qExp - MIN_PLAIN_EXPONENT) as u64) <= (-MIN_PLAIN_EXPONENT) as u64
+        {
+            let s = d128_signFlag(x) as u64;
+            return toShortString(s, qExp.wrapping_neg() as u64, c.dw0() as u64, out);
+        }
+    }
+    formatPastShortPath(x, formatStyle, out)
+}
+
+// d128_formatInto's paths past the short one, in their own frame: d128_formatInto
+// reaches them by a tail call, so the short path does not set up the frame (and save
+// the registers) that these need.
+#[inline(never)]
+pub(crate) fn formatPastShortPath(x: D128, formatStyle: i64, out: &mut AsciiBuffer) -> i64 {
     if (formatStyle == FORMAT_AUTO || formatStyle == FORMAT_ENGINEERING) && d128_isFIN(x) {
         let c = d128_u128(x);
         if c.dw1() == 0 {
