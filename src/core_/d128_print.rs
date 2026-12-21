@@ -238,6 +238,32 @@ fn toShortString(s: u64, f: u64, c: u64, out: &mut AsciiBuffer) -> i64 {
     (s + total) as i64
 }
 
+// ---- Two-lane integer path: coefficient from 10^8 to below 10^16, qExp 0 ----
+//
+// Every style d128_formatInto takes it for writes these integers in plain notation. The
+// coefficient splits into hi = c / 10^8 (1 to 8 digits, by multiply-high) and lo, its
+// last eight digits; render8Lane gives each as one lane of eight ASCII digits. The hi
+// lane, shifted down past its leading zeros, is stored at out[s]; the lo lane, always
+// eight digits, is stored right after hi's digits, over the zero bytes the first store
+// left past them. Two 8-byte stores (storeLane); no branch depends on the value. The
+// furthest byte written is out[16].
+
+const TWO_LANE_COEFF: u64 = LANE_1E8 * LANE_1E8; // 10^16
+
+// Integer output of 10^8 <= c < 10^16 after a sign of length s (0 or 1): writes out,
+// returns the length.
+#[inline(always)]
+fn toTwoLaneIntegerString(s: u64, c: u64, out: &mut AsciiBuffer) -> i64 {
+    let hi = umulHiLane(c, M_U64_DIV_1E8_LANE) >> 26;
+    let lo = c - hi * LANE_1E8;
+    let t = ((64 - clz_int_64(hi as i64) as u64) * 1233) >> 12;
+    let nh = t + (hi >= pow10_128_dw0(t as i64) as u64) as u64; // hi's digits, 1 to 8
+    out[0] = ascii_minus; // overwritten by the first digit unless the sign is set
+    storeLane(out, s as i64, render8Lane(hi) >> ((8 * (8 - nh)) & 63));
+    storeLane(out, (s + nh) as i64, render8Lane(lo));
+    (s + nh + 8) as i64
+}
+
 /// Renders `x` as text in `formatStyle`, one of the `FORMAT_*` styles.
 pub(crate) fn d128_format(x: D128, formatStyle: i64) -> String {
     let mut ascii: AsciiBuffer = [0; 64];
@@ -249,7 +275,8 @@ pub(crate) fn d128_format(x: D128, formatStyle: i64) -> String {
 /// ASCII bytes and returns how many it wrote. Bytes of `out` past the returned length
 /// may hold scratch; no terminator is written. Never allocates.
 // Inlined into each entry (format_into, Display, the String entry), which then calls
-// nothing on the short path; the other paths are one call away.
+// nothing on the short path and the two-lane integer path; the other paths are one call
+// away.
 #[inline(always)]
 pub(crate) fn d128_formatInto(x: D128, formatStyle: i64, out: &mut AsciiBuffer) -> i64 {
     if (formatStyle == FORMAT_AUTO || formatStyle == FORMAT_ENGINEERING) && d128_isFIN(x) {
@@ -261,6 +288,10 @@ pub(crate) fn d128_formatInto(x: D128, formatStyle: i64, out: &mut AsciiBuffer) 
         {
             let s = d128_signFlag(x) as u64;
             return toShortString(s, qExp.wrapping_neg() as u64, c.dw0() as u64, out);
+        }
+        if c.dw1() == 0 && qExp == 0 && (c.dw0() as u64) < TWO_LANE_COEFF {
+            let s = d128_signFlag(x) as u64;
+            return toTwoLaneIntegerString(s, c.dw0() as u64, out);
         }
     }
     formatPastShortPath(x, formatStyle, out)
