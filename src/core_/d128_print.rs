@@ -13,8 +13,8 @@
 // In Rust: the module is gated on std (the String entry needs alloc).
 
 use super::d128::{
-    D128, d128_isFIN, d128_isINF, d128_isNotSNAN, d128_nanPayload, d128_qExp, d128_signBit,
-    d128_signFlag, d128_u128,
+    D128, d128_isFIN, d128_isINF, d128_isNotSNAN, d128_nanPayload, d128_qExp, d128_qExpAndSignBit,
+    d128_signBit, d128_signFlag, d128_u128,
 };
 use super::d128_constants::{
     ascii_E, ascii_N, ascii_a, ascii_dot, ascii_minus, ascii_plus, ascii_s,
@@ -280,7 +280,9 @@ pub(crate) fn d128_format(x: D128, formatStyle: i64) -> String {
 // away.
 #[inline(always)]
 pub(crate) fn d128_formatInto(x: D128, formatStyle: i64, out: &mut AsciiBuffer) -> i64 {
-    if (formatStyle == FORMAT_AUTO || formatStyle == FORMAT_ENGINEERING) && d128_isFIN(x) {
+    // No finite test: a non-finite value has NON_FINITE_BIAS in its coefficient's high
+    // bits (and a qExp above the finite range), so both fast-path tests reject it.
+    if formatStyle == FORMAT_AUTO || formatStyle == FORMAT_ENGINEERING {
         let c = d128_u128(x);
         let qExp = d128_qExp(x);
         if c.dw1() == 0
@@ -290,9 +292,12 @@ pub(crate) fn d128_formatInto(x: D128, formatStyle: i64, out: &mut AsciiBuffer) 
             let s = d128_signFlag(x) as u64;
             return toShortString(s, qExp.wrapping_neg() as u64, c.dw0() as u64, out);
         }
-        if c.dw1() == 0 && qExp == 0 && (c.dw0() as u64) < TWO_LANE_COEFF {
-            let s = d128_signFlag(x) as u64;
-            return toTwoLaneIntegerString(s, c.dw0() as u64, out);
+        // qExp and the sign bit together: at most 1 exactly when qExp is 0, and then the
+        // sign's length. Taking s from this test lets the compiler see s <= 1, so the
+        // second store's offset needs no mask.
+        let qExpAndSign = d128_qExpAndSignBit(x) as u64;
+        if c.dw1() == 0 && qExpAndSign <= 1 && (c.dw0() as u64) < TWO_LANE_COEFF {
+            return toTwoLaneIntegerString(qExpAndSign, c.dw0() as u64, out);
         }
     }
     formatPastShortPath(x, formatStyle, out)
