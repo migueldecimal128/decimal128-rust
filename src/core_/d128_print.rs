@@ -196,25 +196,19 @@ fn toDecimalPointString64(s: i64, u: u64, n: i64, f: i64, ascii: &mut AsciiBuffe
 // Every style d128_formatInto takes it for writes these values in plain notation: the
 // digits, with a point inside them or after "0." and zeros. No branch depends on the
 // value. render8Lane gives all eight digits, zeros on the left, the last in the top
-// byte. The tail of the output, its last eight bytes right-aligned, is that lane with
-// the digits before the point moved down a byte to open its place; the head, its first
-// bytes left-aligned, is the lane shifted down past the digits not shown, with the
-// digits after the point moved up a byte. The stores write exactly the bytes of the
-// result: three single bytes at the start, the middle and the end cover every length up
-// to three, and three 4-byte words at the same places every length from four to ten. A
-// result shorter than four sends the words to a scratch area instead, out[16..28] (in
-// Rust: inside the 64-byte buffer, past the text, so the path needs no stack). The masks
-// on the offsets change no value. The furthest byte written is out[27].
+// byte. The head of the output, its first bytes left-aligned, is the lane shifted down
+// past the digits not shown, with the digits after the point moved up a byte. The head
+// word holds eight bytes: up to eight ASCII digits, or the point and up to seven. One
+// 8-byte store (storeLane) writes it at out[s]; the sign, at out[0], only moves where it
+// lands. The point goes inside the digits, so with eight digits shown it pushes the last
+// digit off the top of the word, and one byte store writes the last digit again (the
+// lane's top byte). The head's bytes past the result are scratch inside the 64 bytes of
+// out, so the path needs no stack. This replaced exact-length stores (three bytes and
+// three 4-byte words of head and tail, with a scratch area out[16..28] for results
+// shorter than four). The masks on the offsets change no value. The furthest byte
+// written is out[9].
 
 const SHORT_COEFF: u64 = 100000000; // 10^8
-
-// Writes the 4 bytes of `w` to out[base + off..base + off + 4], low byte first; base is
-// 0 or 16, off < 8.
-#[inline(always)]
-fn storeFour(out: &mut AsciiBuffer, base: u64, off: u64, w: u32) {
-    let o = ((base & 16) + (off & 7)) as usize;
-    out[o..o + 4].copy_from_slice(&w.to_le_bytes());
-}
 
 // Plain output of c < 10^8 with f = -qExp (0..6) digits after the point, after a sign
 // of length s (0 or 1): writes out, returns the length.
@@ -231,11 +225,6 @@ fn toShortString(s: u64, f: u64, c: u64, out: &mut AsciiBuffer) -> i64 {
     let total = shown + dot;
     let pt = (ascii_dot as u64) * dot;
 
-    // Tail: the fraction digits stay in the top bytes, the point goes below them, the
-    // digits before it move down.
-    let m = !0u64 >> ((8 * f) & 63); // the bytes of the digits before the point
-    let tail = (w & !m) | ((w & m) >> ((8 * dot) & 63)) | (pt << ((8 * (7 - f)) & 63));
-
     // Head: the shown digits from the bottom byte, the point after the first shown - f
     // of them, the rest moved up.
     let hw = w >> ((8 * (8 - shown)) & 63);
@@ -244,16 +233,8 @@ fn toShortString(s: u64, f: u64, c: u64, out: &mut AsciiBuffer) -> i64 {
     let head = (hw & lm) | ((hw & !lm) << 8) | (pt << ((8 * before) & 63));
 
     out[0] = ascii_minus; // overwritten by the first digit unless the sign is set
-    let half = total / 2;
-    out[s as usize] = head as u8;
-    out[((s + half) & 7) as usize] = (head >> ((8 * half) & 63)) as u8;
-    out[((s + total - 1) & 15) as usize] = (tail >> 56) as u8;
-    // The scratch is out[16..28], past every short result (at most 10 bytes).
-    let q = ((total < 4) as u64) << 4;
-    let u = total.wrapping_sub(4) & 7;
-    storeFour(out, q, s, head as u32);
-    storeFour(out, q, s + u / 2, (head >> (8 * (u / 2))) as u32);
-    storeFour(out, q, s + u, (tail >> 32) as u32);
+    storeLane(out, s as i64, head);
+    out[((s + total - 1) & 15) as usize] = (w >> 56) as u8;
     (s + total) as i64
 }
 
