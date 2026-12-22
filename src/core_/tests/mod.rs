@@ -25,7 +25,7 @@ mod nan_paren_payload;
 mod non_finite_payload;
 mod parse_residual;
 #[cfg(feature = "std")]
-mod print_short_path;
+mod print_eight_digit_path;
 mod quantize_coarser;
 #[cfg(feature = "std")]
 mod result_digest;

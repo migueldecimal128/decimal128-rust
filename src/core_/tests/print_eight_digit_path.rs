@@ -1,5 +1,5 @@
-// d128_formatInto's short path (a coefficient below 10^8, qExp -6 to 0, the auto and
-// engineering styles) against the paths it stands in front of: formatPastShortPath,
+// d128_formatInto's 8-digit path (a coefficient below 10^8, qExp -6 to 0, the auto and
+// engineering styles) against the paths it stands in front of: renderDecimalGeneral,
 // the path these values took before, and toFiniteString, the general writer. Text and
 // length, over every coefficient below 200000 at every qExp from -6 to 0, both signs;
 // the edges of each power of ten up to 10^9 and random coefficients below 10^8 and
@@ -18,7 +18,7 @@ fn check(sign: bool, qExp: i64, c: u64) {
         let mut old: AsciiBuffer = [0; 64];
         let mut general: AsciiBuffer = [0; 64];
         let n = d128_formatInto(x, style, &mut got) as usize;
-        let n_old = formatPastShortPath(x, style, &mut old) as usize;
+        let n_old = renderDecimalGeneral(x, style, &mut old) as usize;
         general[0] = ascii_minus;
         let n_general = toFiniteString(sign, qExp, U128(c as u128), style, &mut general) as usize;
         let text = core::str::from_utf8(&got[..n]).unwrap();
@@ -26,7 +26,7 @@ fn check(sign: bool, qExp: i64, c: u64) {
         assert_eq!(
             &got[..n],
             &old[..n_old],
-            "vs formatPastShortPath: {}",
+            "vs renderDecimalGeneral: {}",
             ctx()
         );
         // toFiniteString writes no digit for a zero integer (its callers catch that case).
@@ -46,7 +46,7 @@ fn check(sign: bool, qExp: i64, c: u64) {
 }
 
 #[test]
-fn short_path_every_coefficient_below_200000() {
+fn eight_digit_path_every_coefficient_below_200000() {
     for c in 0..200_000u64 {
         for qExp in -6..=0 {
             check(false, qExp, c);
@@ -56,7 +56,7 @@ fn short_path_every_coefficient_below_200000() {
 }
 
 #[test]
-fn short_path_edges_and_random() {
+fn eight_digit_path_edges_and_random() {
     let mut cs = Vec::new();
     let mut p = 1u64;
     for _ in 0..=9 {

@@ -1,17 +1,18 @@
-// QUAD_TAB[n] is the four ASCII characters of n < 10^4 with leading zeros, the
-// thousands in the low byte. Every digit the library prints comes from it, four at a
-// time: two entries make the eight-digit lane of the print path, and storeQuad writes
-// four digits in one store.
+// ASCII_4_DIGIT_TABLE[n] is the four ASCII digits of n < 10^4 with leading zeros,
+// the thousands in the low byte (go-decimal's quadTab). Every digit the library prints
+// comes from it, four at a time: two entries make the eight ASCII digits of the print
+// path's ascii8Digits, and storeAscii4Digits writes four digits in one store.
 //
 // In Rust: the table is padded with zeros to 2^14 entries so that an index masked with
-// QUAD_TAB_BCE is provably in bounds (the crate forbids unchecked indexing); for every
-// in-contract n < 10^4 the mask is a no-op. Built once, at compile time.
+// ASCII_4_DIGIT_TABLE_BCE is provably in bounds (the crate forbids unchecked
+// indexing); for every in-contract n < 10^4 the mask is a no-op. Built once, at
+// compile time.
 
-const QUAD_TAB_LEN: usize = 1 << 14;
-const QUAD_TAB_BCE: u64 = (QUAD_TAB_LEN - 1) as u64;
+const ASCII_4_DIGIT_TABLE_LEN: usize = 1 << 14;
+const ASCII_4_DIGIT_TABLE_BCE: u64 = (ASCII_4_DIGIT_TABLE_LEN - 1) as u64;
 
-const fn buildQuadTab() -> [u32; QUAD_TAB_LEN] {
-    let mut t = [0u32; QUAD_TAB_LEN];
+const fn buildAscii4DigitTable() -> [u32; ASCII_4_DIGIT_TABLE_LEN] {
+    let mut t = [0u32; ASCII_4_DIGIT_TABLE_LEN];
     let mut n = 0;
     while n < 10000 {
         let a = (n / 1000) as u32;
@@ -24,13 +25,13 @@ const fn buildQuadTab() -> [u32; QUAD_TAB_LEN] {
     t
 }
 
-static QUAD_TAB: [u32; QUAD_TAB_LEN] = buildQuadTab();
+static ASCII_4_DIGIT_TABLE: [u32; ASCII_4_DIGIT_TABLE_LEN] = buildAscii4DigitTable();
 
 /// The four ASCII digits of n < 10^4, the first in the low byte.
 #[inline(always)]
-pub(crate) fn quadTab(n: u64) -> u32 {
+pub(crate) fn ascii4Digits(n: u64) -> u32 {
     verify!("", n < 10000);
-    QUAD_TAB[(n & QUAD_TAB_BCE) as usize]
+    ASCII_4_DIGIT_TABLE[(n & ASCII_4_DIGIT_TABLE_BCE) as usize]
 }
 
 // The largest offset a 4-byte store into a 64-byte buffer can take; every printed
@@ -49,6 +50,6 @@ pub(crate) fn storeFour64(ascii: &mut [u8; 64], off: i64, w: u32) {
 /// Writes the four digits of n < 10^4 to ascii[off..off + 4], the first at ascii[off],
 /// in one store.
 #[inline(always)]
-pub(crate) fn storeQuad(ascii: &mut [u8; 64], off: i64, n: u64) {
-    storeFour64(ascii, off, quadTab(n));
+pub(crate) fn storeAscii4Digits(ascii: &mut [u8; 64], off: i64, n: u64) {
+    storeFour64(ascii, off, ascii4Digits(n));
 }

@@ -22,6 +22,7 @@
     clippy::manual_rotate
 )]
 
+mod ascii_4_digits;
 #[cfg(feature = "std")]
 mod basic_finance;
 mod bexp_minmax;
@@ -80,7 +81,6 @@ mod integer_parse_print;
 mod invalid_cause;
 mod multi_precision_elementary;
 mod parse_status;
-mod quad_tab;
 mod residue;
 mod round;
 mod round05_up;

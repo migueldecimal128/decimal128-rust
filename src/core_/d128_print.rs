@@ -12,6 +12,7 @@
 //
 // In Rust: the module is gated on std (the String entry needs alloc).
 
+use super::ascii_4_digits::{ascii4Digits, storeFour64};
 use super::d128::{
     D128, d128_isFIN, d128_isINF, d128_isNotSNAN, d128_nanPayload, d128_qExp, d128_qExpAndSignBit,
     d128_signBit, d128_signFlag, d128_u128,
@@ -19,8 +20,7 @@ use super::d128::{
 use super::d128_constants::{
     ascii_E, ascii_N, ascii_a, ascii_dot, ascii_minus, ascii_plus, ascii_s,
 };
-use super::integer_parse_print::{ASCII_BCE, AsciiBuffer, u128ToASCII};
-use super::quad_tab::{quadTab, storeFour64};
+use super::integer_parse_print::{ASCII_BCE, AsciiBuffer, renderU128};
 use crate::primitive::{
     U128, clz_int_64, digitLen_int_32, digitLen_int_128, isZero_bool_128, pow10_128_dw0,
     umulHi_64_64x64,
@@ -45,7 +45,7 @@ fn at(i: i64) -> usize {
     (i & ASCII_BCE) as usize
 }
 
-fn ascii_to_string(ascii: &AsciiBuffer, length: i64) -> String {
+fn stringifyAscii(ascii: &AsciiBuffer, length: i64) -> String {
     core::str::from_utf8(&ascii[..length as usize])
         .unwrap_or("")
         .to_string()
@@ -62,12 +62,12 @@ fn ascii_to_string(ascii: &AsciiBuffer, length: i64) -> String {
 // string is a funnel shift across two lanes, so nothing is read back from memory. Each
 // store may write up to 7 bytes past the characters it owns; a later store covers
 // them, or they lie past the returned length. The furthest byte written is ascii[31].
-// Everything else goes to d128ToASCII.
+// Everything else goes to renderDecimalFull.
 
 const LANE_ZERO_POINT_ZEROS: u64 = 0x3030303030302E30; // "0.000000"
 const M_U64_DIV_1E4_LANE: u64 = 0x346DC5D63886594B;
 const M_U64_DIV_1E8_LANE: u64 = 0xABCC77118461CEFD;
-const LANE_1E8: u64 = 100000000;
+const U64_1E8: u64 = 100000000;
 // Every store offset is at most 31; the mask states it so the 8-byte slice needs no check.
 const LANE_STORE_BCE: i64 = 0x1F;
 
@@ -90,11 +90,12 @@ fn umulHiLane(a: u64, b: u64) -> u64 {
 }
 
 // v < 1e8 -> its 8 decimal digits as one lane: v / 1e4 by multiply-high, then one
-// QUAD_TAB entry for each half.
+// ASCII_4_DIGIT_TABLE entry for each half.
 #[inline(always)]
-fn render8Lane(v: u64) -> u64 {
+fn ascii8Digits(v: u64) -> u64 {
     let hi = umulHiLane(v, M_U64_DIV_1E4_LANE) >> 11;
-    (quadTab(hi) as u64) | ((quadTab(v.wrapping_sub(hi.wrapping_mul(10000))) as u64) << 32)
+    (ascii4Digits(hi) as u64)
+        | ((ascii4Digits(v.wrapping_sub(hi.wrapping_mul(10000))) as u64) << 32)
 }
 
 // Builds only the lanes `u` needs: one below 1e8, two below 1e16, else three.
@@ -105,18 +106,18 @@ fn u64ToLanes(u: u64) -> Lanes64 {
         l1: 0,
         l2: 0,
     };
-    if u < LANE_1E8 {
-        r.l2 = render8Lane(u);
-    } else if u < LANE_1E8 * LANE_1E8 {
+    if u < U64_1E8 {
+        r.l2 = ascii8Digits(u);
+    } else if u < U64_1E8 * U64_1E8 {
         let q1 = umulHiLane(u, M_U64_DIV_1E8_LANE) >> 26;
-        r.l2 = render8Lane(u - q1 * LANE_1E8);
-        r.l1 = render8Lane(q1);
+        r.l2 = ascii8Digits(u - q1 * U64_1E8);
+        r.l1 = ascii8Digits(q1);
     } else {
         let q1 = umulHiLane(u, M_U64_DIV_1E8_LANE) >> 26;
-        r.l2 = render8Lane(u - q1 * LANE_1E8);
+        r.l2 = ascii8Digits(u - q1 * U64_1E8);
         let q2 = umulHiLane(q1, M_U64_DIV_1E8_LANE) >> 26;
-        r.l1 = render8Lane(q1 - q2 * LANE_1E8);
-        r.l0 = render8Lane(q2);
+        r.l1 = ascii8Digits(q1 - q2 * U64_1E8);
+        r.l0 = ascii8Digits(q2);
     }
     r
 }
@@ -144,7 +145,7 @@ fn laneWindow(lanes: &Lanes64, p: i64) -> u64 {
 }
 
 // Integer output of coefficient u (sign length s) into ascii; returns the length.
-fn toIntegerString64(s: i64, u: u64, ascii: &mut AsciiBuffer) -> i64 {
+fn renderIntegerU64(s: i64, u: u64, ascii: &mut AsciiBuffer) -> i64 {
     let mut n = digitLen_int_128(u as i64, 0);
     if n == 0 {
         n = 1;
@@ -161,7 +162,7 @@ fn toIntegerString64(s: i64, u: u64, ascii: &mut AsciiBuffer) -> i64 {
 
 // Decimal-point output of an n-digit coefficient u with f digits after the point
 // (f - n <= 5; f <= 6 when n is 0) into ascii; returns the length.
-fn toDecimalPointString64(s: i64, u: u64, n: i64, f: i64, ascii: &mut AsciiBuffer) -> i64 {
+fn renderDecimalU64(s: i64, u: u64, n: i64, f: i64, ascii: &mut AsciiBuffer) -> i64 {
     let lanes = u64ToLanes(u);
     let p = 24 - n;
     if n > f {
@@ -191,11 +192,11 @@ fn toDecimalPointString64(s: i64, u: u64, n: i64, f: i64, ascii: &mut AsciiBuffe
     s + 2 + f
 }
 
-// ---- Short path: coefficient below 10^8, qExp from -6 to 0 ----
+// ---- 8-digit path: coefficient below 10^8, qExp from -6 to 0 ----
 //
 // Every style d128_formatInto takes it for writes these values in plain notation: the
 // digits, with a point inside them or after "0." and zeros. No branch depends on the
-// value. render8Lane gives all eight digits as ASCII digits, zeros on the left, the last
+// value. ascii8Digits gives all eight digits as ASCII digits, zeros on the left, the last
 // in the top byte. Two overlapping 8-byte stores (storeLane) write the result. The first,
 // at out[s], is the shown digits, contiguous: the lane shifted down past the digits not
 // shown. The second, at the point's place, is the point followed by the f digits after
@@ -207,16 +208,14 @@ fn toDecimalPointString64(s: i64, u: u64, n: i64, f: i64, ascii: &mut AsciiBuffe
 //
 // This replaced building the result in one register (the digits after the point moved up
 // a byte by masks, the point ORed in, and a byte store for the last digit when the point
-// pushed it off the word), 2.9 -> 2.5 ns on the short rows into the buffer; that had
+// pushed it off the word), 2.9 -> 2.5 ns on the 8-digit rows into the buffer; that had
 // replaced exact-length stores with a scratch area, 4.1 -> 2.9 ns (M3 Pro).
-
-const SHORT_COEFF: u64 = 100000000; // 10^8
 
 // Plain output of c < 10^8 with f = -qExp (0..6) digits after the point, after a sign
 // of length s (0 or 1): writes out, returns the length.
 #[inline(always)]
-fn toShortString(s: u64, f: u64, c: u64, out: &mut AsciiBuffer) -> i64 {
-    let w = render8Lane(c);
+fn renderDecimal8Digits(s: u64, f: u64, c: u64, out: &mut AsciiBuffer) -> i64 {
+    let w = ascii8Digits(c);
     let c1 = c | 1;
     let t = ((64 - clz_int_64(c1 as i64) as u64) * 1233) >> 12;
     let n = t + (c1 >= pow10_128_dw0(t as i64) as u64) as u64; // digits, 1 for zero
@@ -239,29 +238,29 @@ fn toShortString(s: u64, f: u64, c: u64, out: &mut AsciiBuffer) -> i64 {
     (s + total) as i64
 }
 
-// ---- Two-lane integer path: coefficient from 10^8 to below 10^16, qExp 0 ----
+// ---- 16-digit integer path: coefficient from 10^8 to below 10^16, qExp 0 ----
 //
 // Every style d128_formatInto takes it for writes these integers in plain notation. The
 // coefficient splits into hi = c / 10^8 (1 to 8 digits, by multiply-high) and lo, its
-// last eight digits; render8Lane gives each as one lane of eight ASCII digits. The hi
+// last eight digits; ascii8Digits gives each as one lane of eight ASCII digits. The hi
 // lane, shifted down past its leading zeros, is stored at out[s]; the lo lane, always
 // eight digits, is stored right after hi's digits, over the zero bytes the first store
 // left past them. Two 8-byte stores (storeLane); no branch depends on the value. The
 // furthest byte written is out[16].
 
-const TWO_LANE_COEFF: u64 = LANE_1E8 * LANE_1E8; // 10^16
+const U64_1E16: u64 = U64_1E8 * U64_1E8; // 10^16
 
 // Integer output of 10^8 <= c < 10^16 after a sign of length s (0 or 1): writes out,
 // returns the length.
 #[inline(always)]
-fn toTwoLaneIntegerString(s: u64, c: u64, out: &mut AsciiBuffer) -> i64 {
+fn renderInteger16Digits(s: u64, c: u64, out: &mut AsciiBuffer) -> i64 {
     let hi = umulHiLane(c, M_U64_DIV_1E8_LANE) >> 26;
-    let lo = c - hi * LANE_1E8;
+    let lo = c - hi * U64_1E8;
     let t = ((64 - clz_int_64(hi as i64) as u64) * 1233) >> 12;
     let nh = t + (hi >= pow10_128_dw0(t as i64) as u64) as u64; // hi's digits, 1 to 8
     out[0] = ascii_minus; // overwritten by the first digit unless the sign is set
-    storeLane(out, s as i64, render8Lane(hi) >> ((8 * (8 - nh)) & 63));
-    storeLane(out, (s + nh) as i64, render8Lane(lo));
+    storeLane(out, s as i64, ascii8Digits(hi) >> ((8 * (8 - nh)) & 63));
+    storeLane(out, (s + nh) as i64, ascii8Digits(lo));
     (s + nh + 8) as i64
 }
 
@@ -269,15 +268,14 @@ fn toTwoLaneIntegerString(s: u64, c: u64, out: &mut AsciiBuffer) -> i64 {
 pub(crate) fn d128_format(x: D128, formatStyle: i64) -> String {
     let mut ascii: AsciiBuffer = [0; 64];
     let len = d128_formatInto(x, formatStyle, &mut ascii);
-    ascii_to_string(&ascii, len)
+    stringifyAscii(&ascii, len)
 }
 
 /// Writes the text of `x` in `formatStyle` (one of the `FORMAT_*` styles) into `out` as
 /// ASCII bytes and returns how many it wrote. Bytes of `out` past the returned length
 /// may hold scratch; no terminator is written. Never allocates.
 // Inlined into each entry (format_into, Display, the String entry), which then calls
-// nothing on the short path and the two-lane integer path; the other paths are one call
-// away.
+// nothing on the 8-digit and 16-digit integer paths; the other paths are one call away.
 #[inline(always)]
 pub(crate) fn d128_formatInto(x: D128, formatStyle: i64, out: &mut AsciiBuffer) -> i64 {
     // No finite test: a non-finite value has NON_FINITE_BIAS in its coefficient's high
@@ -286,28 +284,28 @@ pub(crate) fn d128_formatInto(x: D128, formatStyle: i64, out: &mut AsciiBuffer) 
         let c = d128_u128(x);
         let qExp = d128_qExp(x);
         if c.dw1() == 0
-            && (c.dw0() as u64) < SHORT_COEFF
+            && (c.dw0() as u64) < U64_1E8
             && ((qExp - MIN_PLAIN_EXPONENT) as u64) <= (-MIN_PLAIN_EXPONENT) as u64
         {
             let s = d128_signFlag(x) as u64;
-            return toShortString(s, qExp.wrapping_neg() as u64, c.dw0() as u64, out);
+            return renderDecimal8Digits(s, qExp.wrapping_neg() as u64, c.dw0() as u64, out);
         }
         // qExp and the sign bit together: at most 1 exactly when qExp is 0, and then the
         // sign's length. Taking s from this test lets the compiler see s <= 1, so the
         // second store's offset needs no mask.
         let qExpAndSign = d128_qExpAndSignBit(x) as u64;
-        if c.dw1() == 0 && qExpAndSign <= 1 && (c.dw0() as u64) < TWO_LANE_COEFF {
-            return toTwoLaneIntegerString(qExpAndSign, c.dw0() as u64, out);
+        if c.dw1() == 0 && qExpAndSign <= 1 && (c.dw0() as u64) < U64_1E16 {
+            return renderInteger16Digits(qExpAndSign, c.dw0() as u64, out);
         }
     }
-    formatPastShortPath(x, formatStyle, out)
+    renderDecimalGeneral(x, formatStyle, out)
 }
 
-// d128_formatInto's paths past the short one, in their own frame: d128_formatInto
-// reaches them by a tail call, so the short path does not set up the frame (and save
-// the registers) that these need.
+// d128_formatInto's paths past the 8-digit and 16-digit integer paths, in their own
+// frame: d128_formatInto reaches them by a tail call, so the two digit paths do not set
+// up the frame (and save the registers) that these need.
 #[inline(never)]
-pub(crate) fn formatPastShortPath(x: D128, formatStyle: i64, out: &mut AsciiBuffer) -> i64 {
+pub(crate) fn renderDecimalGeneral(x: D128, formatStyle: i64, out: &mut AsciiBuffer) -> i64 {
     if (formatStyle == FORMAT_AUTO || formatStyle == FORMAT_ENGINEERING) && d128_isFIN(x) {
         let c = d128_u128(x);
         if c.dw1() == 0 {
@@ -315,20 +313,20 @@ pub(crate) fn formatPastShortPath(x: D128, formatStyle: i64, out: &mut AsciiBuff
             out[0] = ascii_minus;
             let qExp = d128_qExp(x);
             if qExp == 0 {
-                return toIntegerString64(s, c.dw0() as u64, out);
+                return renderIntegerU64(s, c.dw0() as u64, out);
             }
             let n = digitLen_int_128(c.dw0(), 0);
             let eExp = qExp + if n == 0 { 0 } else { n - 1 };
             if qExp < 0 && eExp >= MIN_PLAIN_EXPONENT {
-                return toDecimalPointString64(s, c.dw0() as u64, n, -qExp, out);
+                return renderDecimalU64(s, c.dw0() as u64, n, -qExp, out);
             }
         }
     }
-    d128ToASCII(x, formatStyle, out)
+    renderDecimalFull(x, formatStyle, out)
 }
 
 #[inline(never)]
-fn d128ToASCII(x: D128, formatStyle: i64, ascii: &mut AsciiBuffer) -> i64 {
+fn renderDecimalFull(x: D128, formatStyle: i64, ascii: &mut AsciiBuffer) -> i64 {
     // a minus sign is always written; routines overwrite it for non-negatives.
     ascii[0] = ascii_minus;
     if d128_isFIN(x) {
@@ -386,7 +384,7 @@ fn toNonFiniteString(x: D128, ascii: &mut AsciiBuffer) -> i64 {
     ascii[at(i)] = ascii_N;
     i += 1;
 
-    u128ToASCII(digit_len, nan_payload, ascii, i);
+    renderU128(digit_len, nan_payload, ascii, i);
     total_len
 }
 
@@ -425,7 +423,7 @@ fn toIntegerString(sign: bool, u128: U128, ascii: &mut AsciiBuffer) -> i64 {
     if sign {
         ascii[0] = ascii_minus;
     }
-    u128ToASCII(digit_len, u128, ascii, sign_len);
+    renderU128(digit_len, u128, ascii, sign_len);
     sign_len + digit_len
 }
 
@@ -453,12 +451,12 @@ fn toDecimalPointString(
             ascii[at(idx)] = b'0';
             idx += 1;
         }
-        u128ToASCII(digitLen, u128, ascii, sign_len + leading_zero_count + 1);
+        renderU128(digitLen, u128, ascii, sign_len + leading_zero_count + 1);
         return total_len;
     }
 
     // leading_zero_count == 0
-    u128ToASCII(digitLen, u128, ascii, sign_len);
+    renderU128(digitLen, u128, ascii, sign_len);
     let i_dot = total_len - digits_right_of_decimal - 1;
     let mut i = total_len - 1;
     while i > i_dot {
@@ -470,14 +468,14 @@ fn toDecimalPointString(
 }
 
 // Writes the n digits (1 to 4) of an exponent magnitude e < 10^4 to ascii[p..p + n]: one
-// QUAD_TAB entry, its leading zeros shifted out, in one 4-byte store. The store's last
-// 4 - n bytes land past the digits; every caller writes the exponent last, at the end of
-// the string, into the 64-byte buffer (the longest string is 42 bytes), so they are
-// inside it and never read.
+// ASCII_4_DIGIT_TABLE entry, its leading zeros shifted out, in one 4-byte store. The
+// store's last 4 - n bytes land past the digits; every caller writes the exponent last,
+// at the end of the string, into the 64-byte buffer (the longest string is 42 bytes),
+// so they are inside it and never read.
 #[inline(always)]
-fn putExponentDigits(ascii: &mut AsciiBuffer, p: i64, e: i64, n: i64) {
+fn renderExponentDigits(ascii: &mut AsciiBuffer, p: i64, e: i64, n: i64) {
     verify!("", e >= 0 && e < 10000 && n >= 1 && n <= 4);
-    storeFour64(ascii, p, quadTab(e as u64) >> ((8 * (4 - n)) & 31));
+    storeFour64(ascii, p, ascii4Digits(e as u64) >> ((8 * (4 - n)) & 31));
 }
 
 fn toExponentialString(
@@ -501,7 +499,7 @@ fn toExponentialString(
     if sign {
         ascii[0] = ascii_minus;
     }
-    u128ToASCII(printed_digit_len, u128, ascii, sign_len + decimal_point_len);
+    renderU128(printed_digit_len, u128, ascii, sign_len + decimal_point_len);
     if decimal_point_len > 0 {
         ascii[at(sign_len)] = ascii[at(sign_len + 1)];
         ascii[at(sign_len + 1)] = ascii_dot;
@@ -509,7 +507,7 @@ fn toExponentialString(
     let i_e = sign_len + decimal_point_len + printed_digit_len;
     ascii[at(i_e)] = ascii_E;
     ascii[at(i_e + 1)] = exp_sign_byte;
-    putExponentDigits(ascii, total_len - exp_digit_len, e_exp_abs, exp_digit_len);
+    renderExponentDigits(ascii, total_len - exp_digit_len, e_exp_abs, exp_digit_len);
     total_len
 }
 
@@ -580,7 +578,7 @@ fn toEngineeringString(
         let decimal_point_len = (digitLen > left_of_radix_point_count) as i64;
         let exp_align_zero_count = (1 + fnz_exp_adjustment - digitLen).clamp(0, 2);
 
-        u128ToASCII(digitLen, u128, ascii, sign_len + decimal_point_len);
+        renderU128(digitLen, u128, ascii, sign_len + decimal_point_len);
 
         if exp_align_zero_count >= 1 {
             let start_zero_idx = sign_len + decimal_point_len + digitLen;
@@ -603,7 +601,7 @@ fn toEngineeringString(
     if adjusted_exp != 0 {
         ascii[at(i)] = ascii_E;
         ascii[at(i + 1)] = exp_sign;
-        putExponentDigits(ascii, i + 1 + exp_sign_len, adjusted_exp_abs, exp_digit_len);
+        renderExponentDigits(ascii, i + 1 + exp_sign_len, adjusted_exp_abs, exp_digit_len);
     }
     total_len
 }
@@ -627,13 +625,13 @@ fn toCoefficientQExpString(
         ascii[0] = ascii_minus;
     }
     let mut i = sign_len;
-    u128ToASCII(printed_digit_len, u128, ascii, sign_len);
+    renderU128(printed_digit_len, u128, ascii, sign_len);
     i += printed_digit_len;
     ascii[at(i)] = ascii_E;
     i += 1;
     ascii[at(i)] = exp_sign_byte;
     i += exp_sign_len;
-    putExponentDigits(ascii, i, q_exp_abs, exp_digit_len);
+    renderExponentDigits(ascii, i, q_exp_abs, exp_digit_len);
     verify!("", i + exp_digit_len == total_len);
     total_len
 }

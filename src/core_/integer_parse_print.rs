@@ -1,14 +1,13 @@
 // Integer-to-ASCII rendering for the print routines: 64- and 128-bit magnitudes via
 // reciprocal-multiply division, 8 digits at a time, then the tail; the digits come
-// from QUAD_TAB, four at a time. Print-only,
-// despite the name. The magic constants divide by powers of 10; dwords are signed
-// i64, and sign-bit-set constants are written from the unsigned value they
-// represent.
+// from ASCII_4_DIGIT_TABLE, four at a time. Print-only, despite the name. The magic
+// constants divide by powers of 10; dwords are signed i64, and sign-bit-set constants
+// are written from the unsigned value they represent.
 //
 // In Rust: renders into a fixed 64-byte buffer with no String allocation here; the
 // print layer turns the buffer into a String.
 
-use super::quad_tab::storeQuad;
+use super::ascii_4_digits::storeAscii4Digits;
 use crate::primitive::{U128, hi32_64, umulHi_64_64x64, ushr_64_64};
 
 pub(crate) type AsciiBuffer = [u8; 64];
@@ -55,7 +54,7 @@ pub(crate) fn u64ToASCII(digitPrintCount: i64, value: i64, ascii: &mut AsciiBuff
 /// Render the low `digitPrintCount` decimal digits of `value` into `ascii`
 /// starting at `off`. Returns `digitPrintCount`.
 #[inline(never)]
-pub(crate) fn u128ToASCII(digitPrintCount: i64, value: U128, ascii: &mut AsciiBuffer, off: i64) {
+pub(crate) fn renderU128(digitPrintCount: i64, value: U128, ascii: &mut AsciiBuffer, off: i64) {
     let mut hi = value.dw1();
     let mut lo = value.dw0();
     let mut ich = off + digitPrintCount;
@@ -92,13 +91,14 @@ pub(crate) fn u128ToASCII(digitPrintCount: i64, value: U128, ascii: &mut AsciiBu
     }
 }
 
-// Writes the 8 digits of dw < 1e8 to ascii[offMaxx - 8 .. offMaxx - 1]: two QUAD_TAB stores.
+// Writes the 8 digits of dw < 1e8 to ascii[offMaxx - 8 .. offMaxx - 1]: two
+// storeAscii4Digits stores.
 #[inline(never)]
 fn render8DigitsBeforeIndex(dw: i64, ascii: &mut AsciiBuffer, offMaxx: i64) {
     let abcd = ushr_64_64(umulHi_64_64x64(dw, M_U64_DIV_1E4), S_U64_DIV_1E4_HI);
     let efgh = dw.wrapping_sub(abcd.wrapping_mul(10000));
-    storeQuad(ascii, offMaxx - 8, abcd as u64);
-    storeQuad(ascii, offMaxx - 4, efgh as u64);
+    storeAscii4Digits(ascii, offMaxx - 8, abcd as u64);
+    storeAscii4Digits(ascii, offMaxx - 4, efgh as u64);
 }
 
 #[inline(never)]
@@ -117,7 +117,7 @@ pub(crate) fn renderTailDigitsBeforeIndex(
         let t0 = ushr_64_64(umulHi_64_64x64(t, M_U64_DIV_1E4), S_U64_DIV_1E4_HI);
         let abcd = t.wrapping_sub(t0.wrapping_mul(10000));
         t = t0;
-        storeQuad(ascii, ib - 4, abcd as u64);
+        storeAscii4Digits(ascii, ib - 4, abcd as u64);
         ib -= 4;
         remaining_digit_count -= 4;
     }
