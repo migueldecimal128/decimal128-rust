@@ -13,6 +13,7 @@
 // or a row of this runner and source never run, is a mismatch too.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::io::Write;
 
 use super::shared::{self, PORT};
 
@@ -27,6 +28,28 @@ pub(super) struct Report {
     skipped: u64,
     failed: u64,
     failures: Vec<String>,
+}
+
+/// Print one report line. With ROSETTA_REPORT_DIR set (CI), the line is
+/// appended to <dir>/<port>-<runner>-<source>.txt instead of going to stdout:
+/// opened, written whole and closed, so that tests in parallel never split a
+/// line. The CI step prints the totals and problems from those files.
+fn emit(runner: &str, source: &str, line: &str) {
+    let line = format!("{line}\n");
+    if let Some(dir) = std::env::var_os("ROSETTA_REPORT_DIR").filter(|d| !d.is_empty()) {
+        let path = std::path::Path::new(&dir).join(format!("{PORT}-{runner}-{source}.txt"));
+        let opened = std::fs::OpenOptions::new()
+            .append(true)
+            .create(true)
+            .open(&path);
+        if let Ok(mut f) = opened {
+            if f.write_all(line.as_bytes()).is_ok() {
+                return;
+            }
+        }
+        eprintln!("rosetta: cannot append to {}", path.display());
+    }
+    print!("{line}");
 }
 
 fn counts(c: u64, p: u64, s: u64, f: u64) -> String {
@@ -63,11 +86,15 @@ impl Report {
         failures: &[String],
     ) {
         let c = passed + skipped + failed;
-        println!(
-            "ROSETTA {PORT} {} {} {file} {}",
+        emit(
             self.runner,
             self.source,
-            counts(c, passed, skipped, failed)
+            &format!(
+                "ROSETTA {PORT} {} {} {file} {}",
+                self.runner,
+                self.source,
+                counts(c, passed, skipped, failed)
+            ),
         );
         self.cases += c;
         self.passed += passed;
@@ -100,16 +127,24 @@ impl Report {
     /// Print the source total and its skip reasons; every expected row of this
     /// runner and source must have been reported.
     pub(super) fn finish(&mut self) {
-        println!(
-            "ROSETTA {PORT} {} {} TOTAL {}",
+        emit(
             self.runner,
             self.source,
-            counts(self.cases, self.passed, self.skipped, self.failed)
+            &format!(
+                "ROSETTA {PORT} {} {} TOTAL {}",
+                self.runner,
+                self.source,
+                counts(self.cases, self.passed, self.skipped, self.failed)
+            ),
         );
         for (tag, n) in &self.skip_reasons {
-            println!(
-                "ROSETTA-SKIP {PORT} {} {} {n} {tag}",
-                self.runner, self.source
+            emit(
+                self.runner,
+                self.source,
+                &format!(
+                    "ROSETTA-SKIP {PORT} {} {} {n} {tag}",
+                    self.runner, self.source
+                ),
             );
         }
         let reported = self.reported.clone();
@@ -147,9 +182,13 @@ impl Report {
     /// The selection verdict: no file/row mismatches (no cases need have run).
     pub(super) fn assert_rows_match(&self) {
         for m in &self.mismatches {
-            println!(
-                "ROSETTA-MISMATCH {PORT} {} {} {m}",
-                self.runner, self.source
+            emit(
+                self.runner,
+                self.source,
+                &format!(
+                    "ROSETTA-MISMATCH {PORT} {} {} {m}",
+                    self.runner, self.source
+                ),
             );
         }
         assert!(
@@ -164,9 +203,13 @@ impl Report {
     /// The test-side verdict: cases ran, no failures, no count mismatches.
     pub(super) fn assert_clean(&self) {
         for m in &self.mismatches {
-            println!(
-                "ROSETTA-MISMATCH {PORT} {} {} {m}",
-                self.runner, self.source
+            emit(
+                self.runner,
+                self.source,
+                &format!(
+                    "ROSETTA-MISMATCH {PORT} {} {} {m}",
+                    self.runner, self.source
+                ),
             );
         }
         assert!(

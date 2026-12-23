@@ -36,9 +36,31 @@ jobs:
         run: cargo build --no-default-features --verbose
 
       - name: Test (default features)
-        run: cargo test --verbose
+        env:
+          ROSETTA_REPORT_DIR: ${{ github.workspace }}/rosetta-report/test
+        shell: bash
+        run: |
+          mkdir -p "$ROSETTA_REPORT_DIR"
+          cargo test --verbose
 
       - name: Test (verify feature on)
         # The verify run repeats the suite with assertions armed; the Cairo
         # vectors (8.9M cases) already ran in the default test above.
-        run: cargo test --features verify --verbose -- --skip cairo
+        env:
+          ROSETTA_REPORT_DIR: ${{ github.workspace }}/rosetta-report/verify
+        shell: bash
+        run: |
+          mkdir -p "$ROSETTA_REPORT_DIR"
+          cargo test --features verify --verbose -- --skip cairo
+
+      - name: Rosetta totals
+        if: always()
+        shell: bash
+        run: bash .github/rosetta-totals.sh
+      - name: Upload Rosetta reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rosetta-report-test
+          path: rosetta-report/
+          if-no-files-found: ignore
