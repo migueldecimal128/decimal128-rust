@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 // ASCII_4_DIGIT_TABLE[n] is the four ASCII digits of n < 10^4 with leading zeros,
-// the thousands in the low byte (go-decimal's quadTab). Every digit the library prints
+// the thousands in the low byte (go-decimal's ascii4DigitTable). Every digit the library prints
 // comes from it, four at a time: two entries make the eight ASCII digits of the print
 // path's ascii8Digits, and storeAscii4Digits writes four digits in one store.
 //
