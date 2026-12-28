@@ -27,7 +27,7 @@ use super::*;
 use crate::primitive::*;
 
 /// The most words of any BN, for the temporary arrays.
-const BASE2_FLOAT_MOST_WORDS: usize = 12;
+const BASE2_FLOAT_MOST_WORD_COUNT: usize = 12;
 
 /// (-1)^neg * 0.w * 2^e, w least significant word first (C's Base2Float).
 #[derive(Clone, Copy)]
@@ -197,14 +197,14 @@ impl<const BN: usize> Base2Float<BN> {
 
     #[inline(always)]
     pub(crate) fn of(v: i64) -> Base2Float<BN> {
-        let mut w = [0u64; BASE2_FLOAT_MOST_WORDS + 1];
+        let mut w = [0u64; BASE2_FLOAT_MOST_WORD_COUNT + 1];
         w[BN] = v.unsigned_abs();
         Base2Float::norm(&w, BN + 1, 64, v < 0)
     }
 
     #[inline(always)]
     pub(crate) fn of128(c: u128) -> Base2Float<BN> {
-        let mut w = [0u64; BASE2_FLOAT_MOST_WORDS + 1];
+        let mut w = [0u64; BASE2_FLOAT_MOST_WORD_COUNT + 1];
         w[BN] = (c >> 64) as u64;
         w[BN - 1] = c as u64;
         Base2Float::norm(&w, BN + 1, 128, false)
@@ -224,7 +224,7 @@ impl<const BN: usize> Base2Float<BN> {
 
     #[inline(always)]
     pub(crate) fn mul(self, b: Base2Float<BN>) -> Base2Float<BN> {
-        let mut p = [0u64; 2 * BASE2_FLOAT_MOST_WORDS];
+        let mut p = [0u64; 2 * BASE2_FLOAT_MOST_WORD_COUNT];
         wordsMultiply(&mut p, &self.w, BN, &b.w, BN);
         Base2Float::norm(&p, 2 * BN, self.e + b.e, self.neg != b.neg)
     }
@@ -232,21 +232,21 @@ impl<const BN: usize> Base2Float<BN> {
     /// self^2, the same as self.mul(self): the exact square, normalized (C's W(sqr)).
     #[inline(always)]
     pub(crate) fn sqr(self) -> Base2Float<BN> {
-        let mut p = [0u64; 2 * BASE2_FLOAT_MOST_WORDS];
+        let mut p = [0u64; 2 * BASE2_FLOAT_MOST_WORD_COUNT];
         wordsSquare(&mut p, &self.w, BN);
         Base2Float::norm(&p, 2 * BN, 2 * self.e, false)
     }
 
     #[inline(always)]
     pub(crate) fn mulw(self, m: u64) -> Base2Float<BN> {
-        let mut p = [0u64; BASE2_FLOAT_MOST_WORDS + 1];
+        let mut p = [0u64; BASE2_FLOAT_MOST_WORD_COUNT + 1];
         wordsMultiply(&mut p, &[m], 1, &self.w, BN);
         Base2Float::norm(&p, BN + 1, self.e + 64, self.neg)
     }
 
     #[inline(always)]
     pub(crate) fn divw(self, d: u64) -> Base2Float<BN> {
-        let mut q = [0u64; BASE2_FLOAT_MOST_WORDS + 2];
+        let mut q = [0u64; BASE2_FLOAT_MOST_WORD_COUNT + 2];
         let mut r: u64 = 0;
         for i in (0..BN + 2).rev() {
             (q[i], r) = divideTwoWords(r, if i >= 2 { self.w[i - 2] } else { 0 }, d);
@@ -257,7 +257,7 @@ impl<const BN: usize> Base2Float<BN> {
     /// self / 10^k, k from 0 to 19: divw by 10^k with reciprocal multiplies, no divide
     #[inline(always)]
     pub(crate) fn divPow10w(self, k: i64) -> Base2Float<BN> {
-        let mut q = [0u64; BASE2_FLOAT_MOST_WORDS + 2];
+        let mut q = [0u64; BASE2_FLOAT_MOST_WORD_COUNT + 2];
         let mut r: u64 = 0;
         for i in (0..BN + 2).rev() {
             (q[i], r) = udiv128_pow10(r, if i >= 2 { self.w[i - 2] } else { 0 }, k);
@@ -288,9 +288,9 @@ impl<const BN: usize> Base2Float<BN> {
         if a.e - b.e > 64 * (BN as i64 + 1) {
             return a;
         }
-        let mut x = [0u64; BASE2_FLOAT_MOST_WORDS + 2];
-        let mut y = [0u64; BASE2_FLOAT_MOST_WORDS + 2];
-        let mut z = [0u64; BASE2_FLOAT_MOST_WORDS + 2];
+        let mut x = [0u64; BASE2_FLOAT_MOST_WORD_COUNT + 2];
+        let mut y = [0u64; BASE2_FLOAT_MOST_WORD_COUNT + 2];
+        let mut z = [0u64; BASE2_FLOAT_MOST_WORD_COUNT + 2];
         x[1..BN + 1].copy_from_slice(&a.w);
         y[1..BN + 1].copy_from_slice(&b.w);
         wordsShiftRight(&mut z, BN + 2, &y, BN + 2, a.e - b.e);
