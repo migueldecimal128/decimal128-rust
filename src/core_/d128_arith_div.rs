@@ -59,9 +59,9 @@ pub(crate) fn d128_divide_tte(x: D128, y: D128) -> D128 {
     // the test of g.
     if xhi == 0 {
         let tb = b.trailing_zeros() as i64;
-        let (fb, g) = fives_64(b >> tb);
+        let (fb, g) = factorsOf5_64(b >> tb);
         if a % g == 0 {
-            let fa = fivesUpTo_128(a, 0, fb);
+            let fa = factorsOf5UpTo_128(a, 0, fb);
             let j = (tb - a.trailing_zeros() as i64).max(fb - fa).max(0);
             if j <= 19 {
                 let (hi, lo) = mul64(a, pow10_128_dw0(j) as u64);
@@ -176,12 +176,12 @@ pub(crate) fn d128_divide_tte(x: D128, y: D128) -> D128 {
         // power for which b divides x * 10^j (see the one-word test above): one exact
         // division by 10^(k - j).
         let tb = b.trailing_zeros() as i64;
-        let (fb, _) = fives_64(b >> tb);
+        let (fb, _) = factorsOf5_64(b >> tb);
         let mut tx = a.trailing_zeros() as i64;
         if a == 0 {
             tx = 64 + xhi.trailing_zeros() as i64;
         }
-        let j = (tb - tx).max(fb - fivesUpTo_128(a, xhi, fb)).max(0);
+        let j = (tb - tx).max(fb - factorsOf5UpTo_128(a, xhi, fb)).max(0);
         (q0, q1) = divExactPow10_128(q0, q1, k - j);
         e = exp - j;
     } else if rem == 0 && b & 1 == 0 {
@@ -307,8 +307,8 @@ fn divideSlow_tte(x: D128, y: D128) -> D128 {
             yol = yhi >> (ty - 64);
             yoh = 0;
         }
-        let fy = fivesUpTo_128(yol, yoh, 64);
-        let j = (ty - tx).max(fy - fivesUpTo_128(a, xhi, fy)).max(0);
+        let fy = factorsOf5UpTo_128(yol, yoh, 64);
+        let j = (ty - tx).max(fy - factorsOf5UpTo_128(a, xhi, fy)).max(0);
         (q0, q1) = divExactPow10_128(q0, q1, k - j);
         e2 = exp - j;
     } else if (rem_lo | rem_hi) == 0 && b & 1 == 0 {
@@ -331,11 +331,11 @@ fn digitLen_word(c: u64) -> i64 {
     t + 1 - b as i64
 }
 
-/// fives_64 returns how many times 5 divides n (n != 0) and n without those factors. n
+/// factorsOf5_64 returns how many times 5 divides n (n != 0) and n without those factors. n
 /// is a multiple of 5 exactly when n times the inverse of 5 modulo 2^64 is at most
 /// floor((2^64 - 1) / 5), and that product is then n / 5.
 #[inline(always)]
-fn fives_64(mut n: u64) -> (i64, u64) {
+fn factorsOf5_64(mut n: u64) -> (i64, u64) {
     let mut c = 0;
     loop {
         let m = n.wrapping_mul(0xCCCC_CCCC_CCCC_CCCD);
@@ -347,10 +347,10 @@ fn fives_64(mut n: u64) -> (i64, u64) {
     }
 }
 
-/// fivesUpTo_128 returns how many times 5 divides (hi:lo), which is not zero, up to
-/// limit: the 128-bit form of fives_64's test.
+/// factorsOf5UpTo_128 returns how many times 5 divides (hi:lo), which is not zero, up to
+/// limit: the 128-bit form of factorsOf5_64's test.
 #[inline(always)]
-fn fivesUpTo_128(mut lo: u64, mut hi: u64, limit: i64) -> i64 {
+fn factorsOf5UpTo_128(mut lo: u64, mut hi: u64, limit: i64) -> i64 {
     let mut c = 0;
     while c < limit {
         // m = (hi:lo) * (2^128 inverse of 5), modulo 2^128.
