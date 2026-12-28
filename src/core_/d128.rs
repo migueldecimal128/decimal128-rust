@@ -215,7 +215,7 @@ pub(crate) fn d128_isCanonical(_x: D128) -> bool {
 }
 
 #[inline(always)]
-pub(crate) fn bothFinite(x: D128, y: D128) -> bool {
+pub(crate) fn d128_bothFinite(x: D128, y: D128) -> bool {
     d128_isFIN(x) && d128_isFIN(y)
 }
 

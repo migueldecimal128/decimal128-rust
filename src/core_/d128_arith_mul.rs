@@ -49,7 +49,7 @@ pub(crate) fn d128_multiply_tte(x: D128, y: D128) -> D128 {
 /// GoUbdKernelGapWorkOrder.md L1.
 #[inline(never)]
 pub(crate) fn d128_multiply_slow_tte(x: D128, y: D128) -> D128 {
-    if !bothFinite(x, y) {
+    if !d128_bothFinite(x, y) {
         return d128_multiply_slow_rnd_ctxnull(x, y, Round::ROUND_TIES_TO_EVEN, None);
     }
     let sign_bit = (x.ubdHi64 ^ y.ubdHi64) & (1 << 49); // the product's sign, at bit 49
@@ -217,7 +217,7 @@ pub(crate) fn d128_multiply_slow_rnd_ctxnull(
     {
         return D128::from_sign_qexp_coeff(prod_sign_flag, prod_q_exp, U128(prod.lo()));
     }
-    if bothFinite(x, y) {
+    if d128_bothFinite(x, y) {
         // Reuse the product computed above (no recompute) and round.
         return finalize_256_ctxnull(
             prod_sign_flag,

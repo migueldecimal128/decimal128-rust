@@ -158,7 +158,7 @@ pub(crate) fn addSub_rest_tte(x: D128, y: D128, is_sub: bool) -> D128 {
         y.ubdHi64
     };
     'slow: {
-        if !bothFinite(x, y) {
+        if !d128_bothFinite(x, y) {
             break 'slow;
         }
         // Coefficients of up to two words, exponents close enough that the one with

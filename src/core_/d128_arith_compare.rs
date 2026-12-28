@@ -15,7 +15,7 @@ use crate::primitive::*;
 /// Signaling NaNs do not signal under `Quiet` (flags discarded).
 #[inline(always)]
 fn comparePartialQuiet754(x: D128, y: D128) -> Comparison754 {
-    if bothFinite(x, y) {
+    if d128_bothFinite(x, y) {
         return compareFinFin(x, y);
     }
     if d128_isNAN(x) || d128_isNAN(y) {
@@ -28,7 +28,7 @@ fn comparePartialQuiet754(x: D128, y: D128) -> Comparison754 {
 /// invalid on any NaN (quiet or signaling). Under `Quiet`, signaling is a no-op.
 #[inline(always)]
 fn comparePartialSignaling754(x: D128, y: D128) -> Comparison754 {
-    if bothFinite(x, y) {
+    if d128_bothFinite(x, y) {
         return compareFinFin(x, y);
     }
     if d128_isNAN(x) || d128_isNAN(y) {
@@ -373,7 +373,7 @@ pub(crate) fn d128_isLessUnorderedSignaling(x: D128, y: D128) -> bool {
 }
 
 fn compareFinFin(x: D128, y: D128) -> Comparison754 {
-    verify!("", bothFinite(x, y));
+    verify!("", d128_bothFinite(x, y));
     if d128_isZER(x) {
         if d128_isZER(y) {
             return Comparison754::EQ;
@@ -438,7 +438,7 @@ fn compareNonFinite(x: D128, y: D128) -> Comparison754 {
 // MARK: - Context-aware tri-state cores
 
 fn comparePartialQuiet754_ctx(x: D128, y: D128, ctx: &Context) -> Comparison754 {
-    if bothFinite(x, y) {
+    if d128_bothFinite(x, y) {
         return compareFinFin(x, y);
     }
     if d128_isNAN(x) || d128_isNAN(y) {
@@ -455,7 +455,7 @@ fn comparePartialQuiet754_ctx(x: D128, y: D128, ctx: &Context) -> Comparison754 
 }
 
 fn comparePartialSignaling754_ctx(x: D128, y: D128, ctx: &Context) -> Comparison754 {
-    if bothFinite(x, y) {
+    if d128_bothFinite(x, y) {
         return compareFinFin(x, y);
     }
     if d128_isNAN(x) || d128_isNAN(y) {

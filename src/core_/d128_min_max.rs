@@ -115,7 +115,7 @@ fn propagateNAN(x: D128, y: D128) -> D128 {
 /// Treats +0 == -0. Cohort differences yield 0.
 fn compareNumericSigned(x: D128, y: D128) -> i64 {
     verify!("", !d128_isNAN(x) && !d128_isNAN(y));
-    if bothFinite(x, y) {
+    if d128_bothFinite(x, y) {
         if d128_isZER(x) && d128_isZER(y) {
             return 0;
         }

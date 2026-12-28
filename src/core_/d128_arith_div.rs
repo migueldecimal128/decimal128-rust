@@ -29,7 +29,7 @@ use crate::primitive::*;
 ///     routine on arm64.
 pub(crate) fn d128_divide_tte(x: D128, y: D128) -> D128 {
     let (a, xhi, b) = (x.ubdLo64 as u64, d128_hi49(x) as u64, y.ubdLo64 as u64);
-    if !bothFinite(x, y) || d128_hi49(y) != 0 || b == 0 || (a | xhi) == 0 {
+    if !d128_bothFinite(x, y) || d128_hi49(y) != 0 || b == 0 || (a | xhi) == 0 {
         return divideSlow_tte(x, y);
     }
     let sign_bit = (x.ubdHi64 ^ y.ubdHi64) & (1 << 49); // the quotient's sign, at bit 49
@@ -208,7 +208,7 @@ fn divideSlow_tte(x: D128, y: D128) -> D128 {
         y.ubdLo64 as u64,
         d128_hi49(y) as u64,
     );
-    if !bothFinite(x, y) || yhi == 0 || (a | xhi) == 0 {
+    if !d128_bothFinite(x, y) || yhi == 0 || (a | xhi) == 0 {
         return d128_divide_rnd_ctxnull(x, y, Round::ROUND_TIES_TO_EVEN, None);
     }
     let sign_bit = (x.ubdHi64 ^ y.ubdHi64) & (1 << 49);
@@ -426,7 +426,7 @@ pub(crate) fn d128_divide_rnd_ctxnull(
         return round05Up_finish_ctxnull(t, &tz, ctxnull);
     }
     let result_sign = d128_signFlag(x) != d128_signFlag(y);
-    if bothFinite(x, y) {
+    if d128_bothFinite(x, y) {
         if d128_isNotZER(x) && d128_isNotZER(y) {
             return divFnzFnz_rnd_ctx(x, y, result_sign, rounding, ctxnull);
         }
@@ -474,7 +474,7 @@ pub(crate) fn d128_remainderTrunc_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
 }
 
 pub(crate) fn d128_remainderTrunc_ctxnull(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
-    if bothFinite(x, y) {
+    if d128_bothFinite(x, y) {
         if d128_isNotZER(x) && d128_isNotZER(y) {
             return remainderTruncFnzFnz(x, y);
         }
@@ -509,7 +509,7 @@ pub(crate) fn d128_remainderNear_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
 }
 
 pub(crate) fn d128_remainderNear_ctxnull(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
-    if bothFinite(x, y) {
+    if d128_bothFinite(x, y) {
         if d128_isNotZER(x) && d128_isNotZER(y) {
             return remainderNearFnzFnz(x, y);
         }
@@ -536,7 +536,7 @@ pub(crate) fn d128_remainderNear_ctxnull(x: D128, y: D128, ctxnull: Option<&Cont
 }
 
 pub(crate) fn d128_divideInteger_ctxnull(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
-    if bothFinite(x, y) {
+    if d128_bothFinite(x, y) {
         if d128_isNotZER(x) && d128_isNotZER(y) {
             return divIntFnzFnz_rnd_ctx(x, y, ctxnull);
         }

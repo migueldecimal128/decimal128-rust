@@ -71,7 +71,12 @@ pub(crate) fn d128_fma_tte(x: D128, y: D128, a: D128) -> D128 {
         d128_hi49(y) as u64,
     );
     let (al, ah) = (a.ubdLo64 as u64, d128_hi49(a) as u64);
-    if !bothFinite(x, y) || !d128_isFIN(a) || (xl | xh) == 0 || (yl | yh) == 0 || (al | ah) == 0 {
+    if !d128_bothFinite(x, y)
+        || !d128_isFIN(a)
+        || (xl | xh) == 0
+        || (yl | yh) == 0
+        || (al | ah) == 0
+    {
         return d128_fma_rnd_ctxnull(x, y, a, Round::ROUND_TIES_TO_EVEN, None);
     }
     // The product, four words.
