@@ -37,7 +37,7 @@ pub(crate) fn d128_divide_tte(x: D128, y: D128) -> D128 {
     }
     let sign_bit = (x.ubdHi64 ^ y.ubdHi64) & (1 << 49); // the quotient's sign, at bit 49
     let exp = d128_qExp(x) - d128_qExp(y); // the preferred exponent
-    let db = digitLen_word(b);
+    let db = digitLen_u64(b);
 
     if b == pow10_128_dw0(db - 1) as u64 {
         // A power of ten.
@@ -85,7 +85,7 @@ pub(crate) fn d128_divide_tte(x: D128, y: D128) -> D128 {
     if xhi == 0 {
         // One-word dividend: whichever coefficient is shorter is scaled by the
         // difference in digits, the other by 10^0.
-        let e = db - digitLen_word(a);
+        let e = db - digitLen_u64(a);
         let (ea, eb) = (e.max(0), (-e).max(0));
         let (ah, al) = mul64(a, pow10_128_dw0(ea) as u64);
         let (bh, bl) = mul64(b, pow10_128_dw0(eb) as u64);
@@ -324,11 +324,11 @@ fn divideSlow_tte(x: D128, y: D128) -> D128 {
     D128::new(q0 as i64, (e2 << 50) | sign_bit | q1 as i64)
 }
 
-/// digitLen_word is the number of decimal digits of c (0 for 0): the estimate from the
+/// digitLen_u64 is the number of decimal digits of c (0 for 0): the estimate from the
 /// bit length is the count or one short, and it is short exactly when c - 10^t does
 /// not borrow.
 #[inline(always)]
-fn digitLen_word(c: u64) -> i64 {
+fn digitLen_u64(c: u64) -> i64 {
     let t = (bitLen_u64(c) * 1233) >> 12;
     let (_, b) = sub64(c, pow10_128_dw0(t) as u64, 0);
     t + 1 - b as i64

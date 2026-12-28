@@ -1017,12 +1017,12 @@ fn divideFloats(
     z
 }
 
-/// shiftWordStringLeft sets shifted to words shifted left by shift bits (shift < 64), both of
+/// shiftU64StringLeft sets shifted to words shifted left by shift bits (shift < 64), both of
 /// the same length, and returns the bits shifted out of the top word. The bits from the
 /// word below come from a shift by 64 - shift done in two steps, which gives 0 for shift
 /// 0; the slices keep the loop free of bounds checks.
 #[inline(always)]
-fn shiftWordStringLeft(shifted: &mut [u64], words: &[u64], shift: u32) -> u64 {
+fn shiftU64StringLeft(shifted: &mut [u64], words: &[u64], shift: u32) -> u64 {
     let mut below: u64 = 0;
     for (s, &w) in shifted.iter_mut().zip(words) {
         *s = (w << shift) | ((below >> 1) >> (63 - shift));
@@ -1031,15 +1031,15 @@ fn shiftWordStringLeft(shifted: &mut [u64], words: &[u64], shift: u32) -> u64 {
     (below >> 1) >> (63 - shift)
 }
 
-/// The most words divideWordStrings takes in its dividend or its divisor.
-pub(crate) const WORD_STRING_MAX_WORDS: usize = 24;
+/// The most words divideU64Strings takes in its dividend or its divisor.
+pub(crate) const U64_STRING_MAX_COUNT: usize = 24;
 
-/// divideWordStrings sets quotient to floor(dividend / divisor), where both are
+/// divideU64Strings sets quotient to floor(dividend / divisor), where both are
 /// unsigned integers stored as words, least significant first, and returns whether the
 /// remainder is nonzero. divisor's top word is not zero, divisorCount <= dividendCount
-/// <= WORD_STRING_MAX_WORDS, and quotient has room for dividendCount - divisorCount + 2
+/// <= U64_STRING_MAX_COUNT, and quotient has room for dividendCount - divisorCount + 2
 /// words, the top ones zero.
-pub(crate) fn divideWordStrings(
+pub(crate) fn divideU64Strings(
     quotient: &mut [u64],
     dividend: &[u64],
     dividendCount: usize,
@@ -1071,15 +1071,15 @@ pub(crate) fn divideWordStrings(
     }
     // Knuth's algorithm D (divideWords) on the operands shifted so that the divisor's top
     // bit is set, with a zero word on top of the dividend.
-    let mut shiftedDivisor = [0u64; WORD_STRING_MAX_WORDS];
-    let mut shiftedDividend = [0u64; WORD_STRING_MAX_WORDS + 2];
+    let mut shiftedDivisor = [0u64; U64_STRING_MAX_COUNT];
+    let mut shiftedDividend = [0u64; U64_STRING_MAX_COUNT + 2];
     let shift = leadingZeros64(divisor[divisorCount - 1]);
-    shiftWordStringLeft(
+    shiftU64StringLeft(
         &mut shiftedDivisor[..divisorCount],
         &divisor[..divisorCount],
         shift,
     );
-    shiftedDividend[dividendCount] = shiftWordStringLeft(
+    shiftedDividend[dividendCount] = shiftU64StringLeft(
         &mut shiftedDividend[..dividendCount],
         &dividend[..dividendCount],
         shift,

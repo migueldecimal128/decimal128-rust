@@ -46,17 +46,17 @@ fn cmp754Signaling(x: D128, y: D128) -> Comparison754 {
 /// Whether x and y are both finite with one-word coefficients: their high words hold
 /// only the exponent and the sign. An infinity or a NaN has bits set there.
 #[inline(always)]
-fn bothOneWord(x: D128, y: D128) -> bool {
+fn both_coeff64(x: D128, y: D128) -> bool {
     ((x.ubdHi64 | y.ubdHi64) & ((1i64 << 49) - 1)) == 0
 }
 
-/// `cmpOneWord` (Go's ubdCmpWord) returns -1, 0 or 1 as x is below, equal to or
-/// above y, for x and y that pass `bothOneWord`. The coefficient of the operand with
+/// `cmp_coeff64` (Go's ubdCmpWord) returns -1, 0 or 1 as x is below, equal to or
+/// above y, for x and y that pass `both_coeff64`. The coefficient of the operand with
 /// the larger exponent is scaled by 10^gap, gap capped at 19 (a larger gap with a
 /// nonzero coefficient decides by itself), and compared with the other after one
 /// 64-by-64-bit multiply; the result is chosen without branches.
 #[inline(always)]
-fn cmpOneWord(x: D128, y: D128) -> i64 {
+fn cmp_coeff64(x: D128, y: D128) -> i64 {
     let x_coefficient = x.ubdLo64 as u64;
     let y_coefficient = y.ubdLo64 as u64;
     // The sign that counts: a zero is not negative.
@@ -138,28 +138,28 @@ fn cmp754SignalingSlow(x: D128, y: D128) -> Comparison754 {
 
 /// The quiet core for the entries without a context: inline, the same sign and exponent
 /// with one-word coefficients, then any other pair of one-word coefficients
-/// (cmpOneWord); every other pair goes to cmp754QuietSlow. Taking the
+/// (cmp_coeff64); every other pair goes to cmp754QuietSlow. Taking the
 /// second one-word case inline keeps a call off it (in decimal128-c it cost POWER9
 /// taxi_trips and tax_preparation time).
 #[inline(always)]
-fn cmp754QuietWithWordPath(x: D128, y: D128) -> Comparison754 {
+fn cmp754QuietWithCoeff64Path(x: D128, y: D128) -> Comparison754 {
     if sameHi64_coeff64(x, y) {
         return comparisonOfOrder(cmp_sameHi64(x, y));
     }
-    if bothOneWord(x, y) {
-        return comparisonOfOrder(cmpOneWord(x, y));
+    if both_coeff64(x, y) {
+        return comparisonOfOrder(cmp_coeff64(x, y));
     }
     cmp754QuietSlow(x, y)
 }
 
 /// The signaling core for the entries without a context, as the quiet one.
 #[inline(always)]
-fn cmp754SignalingWithWordPath(x: D128, y: D128) -> Comparison754 {
+fn cmp754SignalingWithCoeff64Path(x: D128, y: D128) -> Comparison754 {
     if sameHi64_coeff64(x, y) {
         return comparisonOfOrder(cmp_sameHi64(x, y));
     }
-    if bothOneWord(x, y) {
-        return comparisonOfOrder(cmpOneWord(x, y));
+    if both_coeff64(x, y) {
+        return comparisonOfOrder(cmp_coeff64(x, y));
     }
     cmp754SignalingSlow(x, y)
 }
@@ -170,14 +170,14 @@ fn cmp754SignalingWithWordPath(x: D128, y: D128) -> Comparison754 {
 /// `CMP754_UNORDERED`.
 #[inline(always)]
 pub(crate) fn d128_cmp754Quiet(x: D128, y: D128) -> i64 {
-    cmp754QuietWithWordPath(x, y).rawValue()
+    cmp754QuietWithCoeff64Path(x, y).rawValue()
 }
 
 /// IEEE 754 signaling compare. As `d128_cmp754Quiet`, but signals invalid on any
 /// NaN. Returns a `CMP754_*` code.
 #[inline(always)]
 pub(crate) fn d128_cmp754Signaling(x: D128, y: D128) -> i64 {
-    cmp754SignalingWithWordPath(x, y).rawValue()
+    cmp754SignalingWithCoeff64Path(x, y).rawValue()
 }
 
 // MARK: - Magnitude compare (FNZ vs FNZ)
@@ -260,60 +260,60 @@ fn eExpFnz(qExp: i64, digitLen: i64) -> i64 {
 
 #[inline(always)]
 pub(crate) fn d128_isEqual(x: D128, y: D128) -> bool {
-    cmp754QuietWithWordPath(x, y) == Comparison754::EQ
+    cmp754QuietWithCoeff64Path(x, y) == Comparison754::EQ
 }
 #[inline(always)]
 pub(crate) fn d128_isNotEqual(x: D128, y: D128) -> bool {
-    cmp754QuietWithWordPath(x, y) != Comparison754::EQ
+    cmp754QuietWithCoeff64Path(x, y) != Comparison754::EQ
 }
 #[inline(always)]
 pub(crate) fn d128_isLess(x: D128, y: D128) -> bool {
-    cmp754QuietWithWordPath(x, y) == Comparison754::LT
+    cmp754QuietWithCoeff64Path(x, y) == Comparison754::LT
 }
 #[inline(always)]
 pub(crate) fn d128_isLessEqual(x: D128, y: D128) -> bool {
-    let r = cmp754QuietWithWordPath(x, y);
+    let r = cmp754QuietWithCoeff64Path(x, y);
     r == Comparison754::LT || r == Comparison754::EQ
 }
 #[inline(always)]
 pub(crate) fn d128_isGreater(x: D128, y: D128) -> bool {
-    cmp754QuietWithWordPath(x, y) == Comparison754::GT
+    cmp754QuietWithCoeff64Path(x, y) == Comparison754::GT
 }
 #[inline(always)]
 pub(crate) fn d128_isGreaterEqual(x: D128, y: D128) -> bool {
-    let r = cmp754QuietWithWordPath(x, y);
+    let r = cmp754QuietWithCoeff64Path(x, y);
     r == Comparison754::GT || r == Comparison754::EQ
 }
 #[inline(always)]
 pub(crate) fn d128_isUnordered(x: D128, y: D128) -> bool {
-    cmp754QuietWithWordPath(x, y) == Comparison754::UNORDERED
+    cmp754QuietWithCoeff64Path(x, y) == Comparison754::UNORDERED
 }
 #[inline(always)]
 pub(crate) fn d128_isOrdered(x: D128, y: D128) -> bool {
-    cmp754QuietWithWordPath(x, y) != Comparison754::UNORDERED
+    cmp754QuietWithCoeff64Path(x, y) != Comparison754::UNORDERED
 }
 /// `not(x > y)` -- true when `x <= y` or unordered. Distinct from
 /// `isLessEqual` because NaN cases differ: this returns true on
 /// unordered, the other false.
 #[inline(always)]
 pub(crate) fn d128_isNotGreater(x: D128, y: D128) -> bool {
-    cmp754QuietWithWordPath(x, y) != Comparison754::GT
+    cmp754QuietWithCoeff64Path(x, y) != Comparison754::GT
 }
 /// `not(x < y)` -- true when `x >= y` or unordered.
 #[inline(always)]
 pub(crate) fn d128_isNotLess(x: D128, y: D128) -> bool {
-    cmp754QuietWithWordPath(x, y) != Comparison754::LT
+    cmp754QuietWithCoeff64Path(x, y) != Comparison754::LT
 }
 /// True when `x > y` or unordered.
 #[inline(always)]
 pub(crate) fn d128_isGreaterUnordered(x: D128, y: D128) -> bool {
-    let r = cmp754QuietWithWordPath(x, y);
+    let r = cmp754QuietWithCoeff64Path(x, y);
     r == Comparison754::GT || r == Comparison754::UNORDERED
 }
 /// True when `x < y` or unordered.
 #[inline(always)]
 pub(crate) fn d128_isLessUnordered(x: D128, y: D128) -> bool {
-    let r = cmp754QuietWithWordPath(x, y);
+    let r = cmp754QuietWithCoeff64Path(x, y);
     r == Comparison754::LT || r == Comparison754::UNORDERED
 }
 
@@ -321,57 +321,57 @@ pub(crate) fn d128_isLessUnordered(x: D128, y: D128) -> bool {
 
 #[inline(always)]
 pub(crate) fn d128_isEqualSignaling(x: D128, y: D128) -> bool {
-    cmp754SignalingWithWordPath(x, y) == Comparison754::EQ
+    cmp754SignalingWithCoeff64Path(x, y) == Comparison754::EQ
 }
 
 #[inline(always)]
 pub(crate) fn d128_isNotEqualSignaling(x: D128, y: D128) -> bool {
-    cmp754SignalingWithWordPath(x, y) != Comparison754::EQ
+    cmp754SignalingWithCoeff64Path(x, y) != Comparison754::EQ
 }
 #[inline(always)]
 pub(crate) fn d128_isLessSignaling(x: D128, y: D128) -> bool {
-    cmp754SignalingWithWordPath(x, y) == Comparison754::LT
+    cmp754SignalingWithCoeff64Path(x, y) == Comparison754::LT
 }
 #[inline(always)]
 pub(crate) fn d128_isLessEqualSignaling(x: D128, y: D128) -> bool {
-    let r = cmp754SignalingWithWordPath(x, y);
+    let r = cmp754SignalingWithCoeff64Path(x, y);
     r == Comparison754::LT || r == Comparison754::EQ
 }
 #[inline(always)]
 pub(crate) fn d128_isGreaterSignaling(x: D128, y: D128) -> bool {
-    cmp754SignalingWithWordPath(x, y) == Comparison754::GT
+    cmp754SignalingWithCoeff64Path(x, y) == Comparison754::GT
 }
 #[inline(always)]
 pub(crate) fn d128_isGreaterEqualSignaling(x: D128, y: D128) -> bool {
-    let r = cmp754SignalingWithWordPath(x, y);
+    let r = cmp754SignalingWithCoeff64Path(x, y);
     r == Comparison754::GT || r == Comparison754::EQ
 }
 
 #[inline(always)]
 pub(crate) fn d128_isUnorderedSignaling(x: D128, y: D128) -> bool {
-    cmp754SignalingWithWordPath(x, y) == Comparison754::UNORDERED
+    cmp754SignalingWithCoeff64Path(x, y) == Comparison754::UNORDERED
 }
 
 #[inline(always)]
 pub(crate) fn d128_isOrderedSignaling(x: D128, y: D128) -> bool {
-    cmp754SignalingWithWordPath(x, y) != Comparison754::UNORDERED
+    cmp754SignalingWithCoeff64Path(x, y) != Comparison754::UNORDERED
 }
 #[inline(always)]
 pub(crate) fn d128_isNotGreaterSignaling(x: D128, y: D128) -> bool {
-    cmp754SignalingWithWordPath(x, y) != Comparison754::GT
+    cmp754SignalingWithCoeff64Path(x, y) != Comparison754::GT
 }
 #[inline(always)]
 pub(crate) fn d128_isNotLessSignaling(x: D128, y: D128) -> bool {
-    cmp754SignalingWithWordPath(x, y) != Comparison754::LT
+    cmp754SignalingWithCoeff64Path(x, y) != Comparison754::LT
 }
 #[inline(always)]
 pub(crate) fn d128_isGreaterUnorderedSignaling(x: D128, y: D128) -> bool {
-    let r = cmp754SignalingWithWordPath(x, y);
+    let r = cmp754SignalingWithCoeff64Path(x, y);
     r == Comparison754::GT || r == Comparison754::UNORDERED
 }
 #[inline(always)]
 pub(crate) fn d128_isLessUnorderedSignaling(x: D128, y: D128) -> bool {
-    let r = cmp754SignalingWithWordPath(x, y);
+    let r = cmp754SignalingWithCoeff64Path(x, y);
     r == Comparison754::LT || r == Comparison754::UNORDERED
 }
 

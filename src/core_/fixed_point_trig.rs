@@ -272,12 +272,12 @@ pub(crate) fn fixedPointTrigPi(
     }
     let mut o = [0u64; 7];
     let sh = ofDecimal_u64Array(&mut o, n, -k) + a; // g = o / 2^sh, o at least 2^255
-    trigPiOfWords(fn_, neg, &o, 7, sh, 250, rounding, ctxnull)
+    trigPiOfU64Array(fn_, neg, &o, 7, sh, 250, rounding, ctxnull)
 }
 
 /// fn of pi g, g = o / 2^sh in (0, 1/4], o of no words (at most 10) and at least 2^255, its
 /// relative error below 2^-rel.
-fn trigPiOfWords(
+fn trigPiOfU64Array(
     fn_: TrigPiFunction,
     neg: bool,
     o: &[u64],
@@ -470,14 +470,14 @@ fn trigPiOfFraction(
     let mut o = [0u64; 9];
     shr_u64Array(&mut a4, 4, g, 10, bits - 256); // the top 256 bits, low by below 2^-255 of them
     if k == 0 {
-        return trigPiOfWords(fn_, neg, &a4, 4, 768 + a - bits, rel, rounding, ctxnull);
+        return trigPiOfU64Array(fn_, neg, &a4, 4, 768 + a - bits, rel, rounding, ctxnull);
     }
     let j = ((15 + k) >> 4) as usize;
     let m = p10lo(16 * j as i64 - k);
     let mut t5 = [0u64; 5];
     mul_u64Array(&mut t5, &a4, 4, &[m], 1);
     mul_u64Array(&mut o, &t5, 5, &FIXED_P10[j], 4);
-    trigPiOfWords(
+    trigPiOfU64Array(
         fn_,
         neg,
         &o,

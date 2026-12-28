@@ -21,14 +21,14 @@ use crate::primitive::*;
 
 /// The exact path keeps c^|n| whole when it fits in this many bits (16 words).
 const EXACT_POWER_MAX_BITS: u64 = 1024;
-const EXACT_POWER_MAX_WORDS: usize = (EXACT_POWER_MAX_BITS / 64) as usize;
+const EXACT_POWER_MAX_U64_COUNT: usize = (EXACT_POWER_MAX_BITS / 64) as usize;
 
 /// The digits the exact path hands to the rounding: the format's 34 and 3 more, as the
 /// multiple-precision path does, so a nonzero remainder below them only needs to be
 /// marked (RESIDUE_LT_HALF), never compared with a half.
 const EXACT_POWER_KEPT_DIGITS: i64 = 37;
 
-fn trimmedWordCount(words: &[u64]) -> usize {
+fn trimmedU64Count(words: &[u64]) -> usize {
     let mut count = words.len();
     while count > 0 && words[count - 1] == 0 {
         count -= 1;
@@ -36,19 +36,19 @@ fn trimmedWordCount(words: &[u64]) -> usize {
     count
 }
 
-fn wordStringBitLength(words: &[u64]) -> i64 {
+fn u64StringBitLength(words: &[u64]) -> i64 {
     match words.last() {
         None => 0,
         Some(&top) => 64 * (words.len() as i64 - 1) + bitLen_u64(top),
     }
 }
 
-/// multiplyWordStrings sets product[..a.len() + b.len()] to a * b, for a nonempty a,
+/// multiplyU64Strings sets product[..a.len() + b.len()] to a * b, for a nonempty a,
 /// and returns its word count without leading zero words. The first row is stored, not
 /// added, so product needs no clearing; each later row adds into its own subslice, so
 /// the word loops carry no bounds checks. A word times a word plus two words fits in
 /// 128 bits.
-fn multiplyWordStrings(product: &mut [u64], a: &[u64], b: &[u64]) -> usize {
+fn multiplyU64Strings(product: &mut [u64], a: &[u64], b: &[u64]) -> usize {
     let product = &mut product[..a.len() + b.len()];
     for (i, &ai) in a.iter().enumerate() {
         let (row, above) = product[i..].split_at_mut(b.len());
@@ -68,12 +68,12 @@ fn multiplyWordStrings(product: &mut [u64], a: &[u64], b: &[u64]) -> usize {
         }
         above[0] = carry;
     }
-    trimmedWordCount(product)
+    trimmedU64Count(product)
 }
 
-/// multiplyWordStringBySmall multiplies words[..count] (room for one more word) by factor
+/// multiplyU64StringBySmall multiplies words[..count] (room for one more word) by factor
 /// in place and returns the new count.
-fn multiplyWordStringBySmall(words: &mut [u64], count: usize, factor: u64) -> usize {
+fn multiplyU64StringBySmall(words: &mut [u64], count: usize, factor: u64) -> usize {
     let (low, top) = words[..count + 1].split_at_mut(count);
     let mut carry: u64 = 0;
     for w in low.iter_mut() {
@@ -85,22 +85,22 @@ fn multiplyWordStringBySmall(words: &mut [u64], count: usize, factor: u64) -> us
     if carry != 0 {
         count + 1
     } else {
-        trimmedWordCount(low)
+        trimmedU64Count(low)
     }
 }
 
-/// powerOfTenWords sets words (room for WORD_STRING_MAX_WORDS) to 10^digits and returns
+/// powerOfTenU64String sets words (room for U64_STRING_MAX_COUNT) to 10^digits and returns
 /// its word count.
-fn powerOfTenWords(words: &mut [u64], digitsIn: i64) -> usize {
+fn powerOfTenU64String(words: &mut [u64], digitsIn: i64) -> usize {
     let mut digits = digitsIn;
     words[0] = 1;
     let mut count = 1;
     while digits >= 19 {
-        count = multiplyWordStringBySmall(words, count, p10lo(19));
+        count = multiplyU64StringBySmall(words, count, p10lo(19));
         digits -= 19;
     }
     if digits > 0 {
-        count = multiplyWordStringBySmall(words, count, p10lo(digits));
+        count = multiplyU64StringBySmall(words, count, p10lo(digits));
     }
     count
 }
@@ -109,29 +109,29 @@ fn powerOfTenWords(words: &mut [u64], digitsIn: i64) -> usize {
 /// buffers[k][..words], as (k, words). The caller has checked that the power fits in
 /// EXACT_POWER_MAX_BITS; the two buffers take turns as the product.
 fn exactCoefficientPower(
-    buffers: &mut [[u64; 2 * EXACT_POWER_MAX_WORDS]; 2],
+    buffers: &mut [[u64; 2 * EXACT_POWER_MAX_U64_COUNT]; 2],
     coefficient: &[u64],
     count: u64,
 ) -> (usize, usize) {
     let [first, second] = buffers;
     let (mut current, mut next) = (first, second);
     current[..coefficient.len()].copy_from_slice(coefficient);
-    let mut currentWords = coefficient.len();
+    let mut currentU64Count = coefficient.len();
     let mut inSecond = false;
     let mut bit = bitLen_u64(count) - 2;
     while bit >= 0 {
-        let square = &current[..currentWords];
-        currentWords = multiplyWordStrings(next, square, square);
+        let square = &current[..currentU64Count];
+        currentU64Count = multiplyU64Strings(next, square, square);
         core::mem::swap(&mut current, &mut next);
         inSecond = !inSecond;
         if ((count >> bit) & 1) != 0 {
-            currentWords = multiplyWordStrings(next, &current[..currentWords], coefficient);
+            currentU64Count = multiplyU64Strings(next, &current[..currentU64Count], coefficient);
             core::mem::swap(&mut current, &mut next);
             inSecond = !inSecond;
         }
         bit -= 1;
     }
-    (inSecond as usize, currentWords)
+    (inSecond as usize, currentU64Count)
 }
 
 /// decimalDigitsAtMost returns a lower bound on the number of decimal digits of a
@@ -159,7 +159,7 @@ fn pownByExactPower(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>)
         exponent += 1;
     }
     let count = n.unsigned_abs();
-    let coefficientWords = if (c >> 64) != 0 { 2 } else { 1 };
+    let coefficientU64Count = if (c >> 64) != 0 { 2 } else { 1 };
     let coefficientBits = 128 - c.leading_zeros() as u64;
     if count > EXACT_POWER_MAX_BITS || coefficientBits * count > EXACT_POWER_MAX_BITS {
         return None;
@@ -171,14 +171,14 @@ fn pownByExactPower(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>)
     }
     let negative = d128_signFlag(x) && (n & 1) != 0;
     let coefficient = [c as u64, (c >> 64) as u64];
-    let mut buffers = [[0u64; 2 * EXACT_POWER_MAX_WORDS]; 2];
-    let (which, powerWords) =
-        exactCoefficientPower(&mut buffers, &coefficient[..coefficientWords], count);
-    let power = &buffers[which][..powerWords];
-    let powerBits = wordStringBitLength(power);
+    let mut buffers = [[0u64; 2 * EXACT_POWER_MAX_U64_COUNT]; 2];
+    let (which, powerU64Count) =
+        exactCoefficientPower(&mut buffers, &coefficient[..coefficientU64Count], count);
+    let power = &buffers[which][..powerU64Count];
+    let powerBits = u64StringBitLength(power);
     let powerExponent = exponent * count as i64;
-    let mut kept = [0u64; WORD_STRING_MAX_WORDS + 2]; // dividend words - divisor words + 2
-    let mut ten = [0u64; WORD_STRING_MAX_WORDS];
+    let mut kept = [0u64; U64_STRING_MAX_COUNT + 2]; // dividend words - divisor words + 2
+    let mut ten = [0u64; U64_STRING_MAX_COUNT];
     let remainderNonzero: bool;
     let keptExponent: i64;
     if n > 0 {
@@ -187,15 +187,15 @@ fn pownByExactPower(x: D128, n: i64, rounding: Round, ctxnull: Option<&Context>)
         }
         // Drop all but the first 37 or 38 digits: power / 10^dropped.
         let dropped = decimalDigitsAtMost(powerBits) - EXACT_POWER_KEPT_DIGITS;
-        let tenWords = powerOfTenWords(&mut ten, dropped);
-        remainderNonzero = divideWordStrings(&mut kept, power, powerWords, &ten, tenWords);
+        let tenU64Count = powerOfTenU64String(&mut ten, dropped);
+        remainderNonzero = divideU64Strings(&mut kept, power, powerU64Count, &ten, tenU64Count);
         keptExponent = powerExponent + dropped;
     } else {
         // 1 / (power * 10^powerExponent) = (10^scale / power) * 10^(-scale - powerExponent),
         // with scale such that the quotient has 36 or 37 digits.
         let scale = decimalDigitsAtMost(powerBits) + EXACT_POWER_KEPT_DIGITS - 1;
-        let tenWords = powerOfTenWords(&mut ten, scale);
-        remainderNonzero = divideWordStrings(&mut kept, &ten, tenWords, power, powerWords);
+        let tenU64Count = powerOfTenU64String(&mut ten, scale);
+        remainderNonzero = divideU64Strings(&mut kept, &ten, tenU64Count, power, powerU64Count);
         keptExponent = -scale - powerExponent;
     }
     if !remainderNonzero {

@@ -74,7 +74,7 @@ pub(crate) fn d128_rSqrt_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&
 
 /// The number of words of w[0 .. n) up to its top nonzero one. (C's wordCount)
 #[inline(always)]
-fn significantWordCount(w: &[u64], n: usize) -> usize {
+fn significantU64Count(w: &[u64], n: usize) -> usize {
     let mut n = n;
     while (n > 1) && (w[n - 1] == 0) {
         n -= 1;
@@ -113,11 +113,11 @@ fn rSqrtFnz(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     let (b0, b1, b2, b3) = pow10_4(m2);
     let mut n = [0u64; 8];
     mul_u64Array(&mut n, &[a0, a1, a2, a3], 4, &[b0, b1, b2, b3], 4);
-    let nn = significantWordCount(&n, 8);
-    let nc = significantWordCount(&c, 2);
+    let nn = significantU64Count(&n, 8);
+    let nc = significantU64Count(&c, 2);
     // R = floor(N / c), below 10^76 < 2^253, and whether anything is left over.
-    let mut quotient = [0u64; WORD_STRING_MAX_WORDS];
-    let fraction = divideWordStrings(&mut quotient, &n, nn, &c, nc);
+    let mut quotient = [0u64; U64_STRING_MAX_COUNT];
+    let fraction = divideU64Strings(&mut quotient, &n, nn, &c, nc);
     let r = [quotient[0], quotient[1], quotient[2], quotient[3]];
     let bigR = U256 {
         dw0: r[0] as i64,

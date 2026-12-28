@@ -140,7 +140,7 @@ fn quantize_coarser_matches_general() {
     let mut rng = SplitMix64(0x9E37_79B9_7F4A_7C15);
     let mut cases = 0;
     let mut coarser = 0;
-    let mut one_word = 0;
+    let mut coeff64_branch = 0;
     let mut low_bound = 0;
     let mut word_d19 = 0;
     for _ in 0..600000 {
@@ -211,7 +211,7 @@ fn quantize_coarser_matches_general() {
             coarser += 1;
         }
         if c <= u64::MAX as u128 && (qy - qx).abs() <= 19 {
-            one_word += 1;
+            coeff64_branch += 1;
             if (-6147..=-6139).contains(&qy) {
                 low_bound += 1;
             }
@@ -288,9 +288,9 @@ fn quantize_coarser_matches_general() {
     assert!(
         cases >= 200_000
             && coarser * 7 > cases / 4
-            && one_word * 7 > cases / 4
+            && coeff64_branch * 7 > cases / 4
             && low_bound > 10_000
             && word_d19 > 1_000,
-        "cases {cases}, coarser {coarser}, one word {one_word}, near -6143 {low_bound}, d = 19 below -6143 {word_d19}"
+        "cases {cases}, coarser {coarser}, one word {coeff64_branch}, near -6143 {low_bound}, d = 19 below -6143 {word_d19}"
     );
 }
