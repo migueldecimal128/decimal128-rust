@@ -22,7 +22,7 @@
 
 #[cfg(not(feature = "std"))]
 use super::d128_hypot::sqrtDoubleInWholeNumbers;
-use super::fixed_point_exp_log::{wordsMultiply, wordsNegate, wordsShiftRight, wordsSquare};
+use super::fixed_point_exp_log::{mul_u64Array, neg_u64Array, shr_u64Array, sqr_u64Array};
 use super::*;
 use crate::primitive::*;
 
@@ -225,7 +225,7 @@ impl<const BN: usize> Base2Float<BN> {
     #[inline(always)]
     pub(crate) fn mul(self, b: Base2Float<BN>) -> Base2Float<BN> {
         let mut p = [0u64; 2 * BASE2_FLOAT_MOST_WORD_COUNT];
-        wordsMultiply(&mut p, &self.w, BN, &b.w, BN);
+        mul_u64Array(&mut p, &self.w, BN, &b.w, BN);
         Base2Float::norm(&p, 2 * BN, self.e + b.e, self.neg != b.neg)
     }
 
@@ -233,14 +233,14 @@ impl<const BN: usize> Base2Float<BN> {
     #[inline(always)]
     pub(crate) fn sqr(self) -> Base2Float<BN> {
         let mut p = [0u64; 2 * BASE2_FLOAT_MOST_WORD_COUNT];
-        wordsSquare(&mut p, &self.w, BN);
+        sqr_u64Array(&mut p, &self.w, BN);
         Base2Float::norm(&p, 2 * BN, 2 * self.e, false)
     }
 
     #[inline(always)]
     pub(crate) fn mulw(self, m: u64) -> Base2Float<BN> {
         let mut p = [0u64; BASE2_FLOAT_MOST_WORD_COUNT + 1];
-        wordsMultiply(&mut p, &[m], 1, &self.w, BN);
+        mul_u64Array(&mut p, &[m], 1, &self.w, BN);
         Base2Float::norm(&p, BN + 1, self.e + 64, self.neg)
     }
 
@@ -293,7 +293,7 @@ impl<const BN: usize> Base2Float<BN> {
         let mut z = [0u64; BASE2_FLOAT_MOST_WORD_COUNT + 2];
         x[1..BN + 1].copy_from_slice(&a.w);
         y[1..BN + 1].copy_from_slice(&b.w);
-        wordsShiftRight(&mut z, BN + 2, &y, BN + 2, a.e - b.e);
+        shr_u64Array(&mut z, BN + 2, &y, BN + 2, a.e - b.e);
         let mut c: u64 = 0;
         if a.neg == b.neg {
             for i in 0..BN + 2 {
@@ -305,7 +305,7 @@ impl<const BN: usize> Base2Float<BN> {
             (x[i], c) = sub64(x[i], z[i], c);
         }
         if c != 0 {
-            wordsNegate(&mut x, BN + 2);
+            neg_u64Array(&mut x, BN + 2);
         }
         Base2Float::norm(&x, BN + 2, a.e + 64, a.neg != (c != 0))
     }

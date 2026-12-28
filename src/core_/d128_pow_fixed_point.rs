@@ -18,8 +18,9 @@ use crate::primitive::*;
 
 use super::elementary_tables::{FIXED_LN2, FIXED_LN10, FIXED_P10, FIXED_P10_SHIFT};
 use super::fixed_point_exp_log::{
-    addMultiple, expFixed, fixedTen, lnCore, lnNear1, wordsMultiply, wordsNegate, wordsShiftRight,
+    addMultiple, expFixed, lnCore, lnNear1, mul_u64Array, neg_u64Array, shr_u64Array,
 };
+use super::multi_precision_elementary::powerOfTen128;
 
 /// The least exponent in POWERS_OF_TEN_DOUBLE.
 const POWERS_OF_TEN_DOUBLE_LEAST: i64 = -83;
@@ -75,7 +76,7 @@ pub(crate) fn d128_powFixedPoint(
     let mut shift: i64 = 192;
     let lneg: bool;
     let unit: u128 = if (q <= 0) && (q >= -34) {
-        fixedTen(-q)
+        powerOfTen128(-q)
     } else {
         0
     };
@@ -95,7 +96,7 @@ pub(crate) fn d128_powFixedPoint(
         lnCore(&mut v, &mut m);
         lneg = (m[3] as i64) < 0;
         if lneg {
-            wordsNegate(&mut m, 4);
+            neg_u64Array(&mut m, 4);
         }
     }
     let neg = lneg != yneg;
@@ -122,23 +123,23 @@ pub(crate) fn d128_powFixedPoint(
     let mut o = [0u64; 5];
     let ycw = [yc as u64, (yc >> 64) as u64];
     p[0] = 0; // 64 more fraction bits
-    wordsMultiply(&mut p[1..], &m, 4, &ycw, 2);
+    mul_u64Array(&mut p[1..], &m, 4, &ycw, 2);
     shift += 64;
     if yq >= 0 {
         let (t0, t1, t2, t3) = pow10_4(yq);
-        wordsMultiply(&mut w, &p, 7, &[t0, t1, t2, t3], 4);
+        mul_u64Array(&mut w, &p, 7, &[t0, t1, t2, t3], 4);
     } else {
         let j = (15 - yq) >> 4;
         let tens = p10lo(16 * j + yq);
-        wordsMultiply(&mut w, &p, 7, &[tens], 1);
+        mul_u64Array(&mut w, &p, 7, &[tens], 1);
         // The lowest word is 0, and the highest too: m yc < 2^240 2^113, and 10^15 more fits.
         let mut s = [0u64; 7];
         s.copy_from_slice(&w[1..8]);
         shift -= 64;
-        wordsMultiply(&mut w, &s, 7, &FIXED_P10[j as usize], 4);
+        mul_u64Array(&mut w, &s, 7, &FIXED_P10[j as usize], 4);
         shift += FIXED_P10_SHIFT[j as usize] as i64;
     }
-    wordsShiftRight(&mut o, 5, &w, 11, shift - 256);
+    shr_u64Array(&mut o, 5, &w, 11, shift - 256);
 
     let (z, aboveHalf, e10) = expFixed(&mut o, neg, 0, false, 42)?;
     // The fraction after z is neither 0 nor a half (expFixed), so the residue is one of

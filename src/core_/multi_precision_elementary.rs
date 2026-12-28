@@ -1099,7 +1099,7 @@ pub(crate) fn divideWordStrings(
 
 /// powerOfTen128 (Go's pow10U) returns 10^k, for k in [0, 38].
 #[inline(always)]
-fn powerOfTen128(k: i64) -> u128 {
+pub(crate) fn powerOfTen128(k: i64) -> u128 {
     ((p10hi(k) as u128) << 64) | p10lo(k) as u128
 }
 

@@ -25,8 +25,9 @@ use super::base2_float_kernel::HyperbolicFunction;
 use super::elementary_tables::{FIXED_LN2, FIXED_LN10};
 use super::fixed_point_elementary::{fixedDecimal, fixedNudge, roundFixed};
 use super::fixed_point_exp_log::{
-    FixedThreeWords, addMultiple, expCore, expFixed, fixedTen, lnCore, toFixed,
+    Fixed192, addMultiple, expCore, expFixed, lnCore, ofDecimal_fixed64_256,
 };
+use super::multi_precision_elementary::powerOfTen128;
 use super::*;
 use crate::primitive::*;
 
@@ -42,7 +43,7 @@ fn decimalValue(c: u128, q: i64) -> Base2Float256 {
 
 /// y 10^k from expCore: y has 188 fraction bits.
 #[inline(always)]
-fn expValue(y: FixedThreeWords, k: i64) -> Base2Float256 {
+fn expValue(y: Fixed192, k: i64) -> Base2Float256 {
     let w = [0, 0, y.w0, y.w1, y.w2];
     Base2Float256::norm(&w, 5, 4, false).pow10(k)
 }
@@ -216,7 +217,7 @@ fn expBased(
     ctxnull: Option<&Context>,
 ) -> Option<D128> {
     let mut o = [0u64; 5];
-    toFixed(&mut o, c, q); // |x|, below 10^5 here, and at least 10^-20
+    ofDecimal_fixed64_256(&mut o, c, q); // |x|, below 10^5 here, and at least 10^-20
     if (o[4] == 0) && ((o[3] >> 48) == 0) {
         // below 2^-16
         return nearZero(fn_, neg, decimalValue(c, q), rounding, ctxnull);
@@ -294,7 +295,7 @@ fn lnBased(
     }
     // |x - 1|, exactly when q is from -34 to 0
     let mut less = if (q <= 0) && (q >= -34) {
-        let ten = fixedTen(-q);
+        let ten = powerOfTen128(-q);
         decimalValue(ten.abs_diff(c), q)
     } else {
         x.sub(one)

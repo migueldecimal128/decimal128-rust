@@ -18,8 +18,8 @@
 // without it (the crate is no_std without libm).
 
 use super::fixed_point_exp_log::{
-    FixedThreeWords, fixedAdd, fixedMultiply, fixedSquare, fixedSubtract, fixedThree,
-    unsignedDividePow10, wordsMultiply, wordsShiftRight, wordsSquare, wordsToUnsigned128,
+    Fixed192, add_fixed192, divPow10_q128r64_128, fixedThree, mul_fixed192, mul_u64Array,
+    pack_128_64x64, shr_u64Array, sqr_fixed192, sqr_u64Array, sub_fixed192,
 };
 use super::round05_up::round05Up_finish_ctxnull;
 use super::*;
@@ -90,7 +90,7 @@ fn hypotSpecial(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
     let mut padded = c;
     if pad > 0 {
         let t = timesPow10(padded, pad);
-        padded = wordsToUnsigned128(t[1], t[0]);
+        padded = pack_128_64x64(t[1], t[0]);
     }
     D128::from_sign_qexp_coeff(false, q - pad, U128(padded))
 }
@@ -100,7 +100,7 @@ fn hypotSpecial(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
 fn timesPow10(c: u128, k: i64) -> [u64; 4] {
     let (t0, t1, t2, t3) = pow10_4(k);
     let mut p = [0u64; 6];
-    wordsMultiply(
+    mul_u64Array(
         &mut p,
         &[t0, t1, t2, t3],
         4,
@@ -192,27 +192,27 @@ fn rootExact(r: &mut [u64; 3], n: &[u64; 6]) -> bool {
     );
     let quarter = fixedThree(0, 0, 1u64 << 62);
     for _ in 0..2 {
-        let u = fixedMultiply(fixedSquare(q), a); // near 1/4
+        let u = mul_fixed192(sqr_fixed192(q), a); // near 1/4
         let low = u.w2 < quarter.w2;
-        let mut t: FixedThreeWords = if low {
-            fixedSubtract(quarter, u)
+        let mut t: Fixed192 = if low {
+            sub_fixed192(quarter, u)
         } else {
-            fixedSubtract(u, quarter)
+            sub_fixed192(u, quarter)
         };
-        t = fixedMultiply(t, q);
-        t = fixedAdd(t, t).0;
+        t = mul_fixed192(t, q);
+        t = add_fixed192(t, t).0;
         q = if low {
-            fixedAdd(q, t).0
+            add_fixed192(q, t).0
         } else {
-            fixedSubtract(q, t)
+            sub_fixed192(q, t)
         };
     }
-    let s = fixedMultiply(a, q); // sqrt(a) / 2, low by a few last bits
-    wordsShiftRight(r, 3, &[s.w0, s.w1, s.w2], 3, sh / 2 - 1);
+    let s = mul_fixed192(a, q); // sqrt(a) / 2, low by a few last bits
+    shr_u64Array(r, 3, &[s.w0, s.w1, s.w2], 3, sh / 2 - 1);
     let mut p = [0u64; 6];
     loop {
         // r is right, or off by one
-        wordsSquare(&mut p, &r[..], 3);
+        sqr_u64Array(&mut p, &r[..], 3);
         let mut b: u64 = 0;
         let mut e = [0u64; 6];
         let mut any: u64 = 0;
@@ -283,7 +283,7 @@ fn hypotFnzFnz(x: D128, y: D128, rounding: Round, ctxnull: Option<&Context>) -> 
         let k = 34 - (sa - qa);
         let t = timesPow10(a, k);
         return hypotResult(
-            wordsToUnsigned128(t[1], t[0]),
+            pack_128_64x64(t[1], t[0]),
             qa - k,
             RESIDUE_LT_HALF,
             rounding,
@@ -300,8 +300,8 @@ fn hypotFnzFnz(x: D128, y: D128, rounding: Round, ctxnull: Option<&Context>) -> 
     let v = timesPow10(b, qb - e);
     let mut p = [0u64; 6];
     let mut s = [0u64; 6];
-    wordsSquare(&mut p, &u, 3);
-    wordsSquare(&mut s, &v, 3);
+    sqr_u64Array(&mut p, &u, 3);
+    sqr_u64Array(&mut s, &v, 3);
     let mut c: u64 = 0;
     for i in 0..6 {
         (s[i], c) = add64(p[i], s[i], c);
@@ -311,9 +311,9 @@ fn hypotFnzFnz(x: D128, y: D128, rounding: Round, ctxnull: Option<&Context>) -> 
     let mut drop = sa - e - 36; // the root has sa - e or sa - e + 1 digits; keep 36 or 37
     if exact && (drop == 0) {
         // Back to the exponent 10^low, or as near as 34 digits allow
-        let mut z = wordsToUnsigned128(r[1], r[0]);
+        let mut z = pack_128_64x64(r[1], r[0]);
         while e < low {
-            let (q10, rem) = unsignedDividePow10(z, 1);
+            let (q10, rem) = divPow10_q128r64_128(z, 1);
             if rem != 0 {
                 break;
             }
@@ -334,7 +334,7 @@ fn hypotFnzFnz(x: D128, y: D128, rounding: Round, ctxnull: Option<&Context>) -> 
         drop -= 18;
     }
     hypotResult(
-        wordsToUnsigned128(r[1], r[0]),
+        pack_128_64x64(r[1], r[0]),
         e,
         if sticky != 0 {
             RESIDUE_LT_HALF

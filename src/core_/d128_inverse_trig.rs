@@ -20,13 +20,14 @@
 
 use super::base2_float_kernel::{ArcFunction, base2FloatAngle};
 use super::fixed_point_elementary::fixedNudge;
-use super::fixed_point_exp_log::{fixedTen, unsignedDividePow10};
+use super::fixed_point_exp_log::divPow10_q128r64_128;
 use super::fixed_point_trig::{fixedPointAngle, fixedPointArcNearZero, fixedPointArcSinCos};
 use super::fixed_point_trig_tables::{
     TRIG_DEC_3PI_OVER_4_ABOVE_HALF, TRIG_DEC_3PI_OVER_4_C, TRIG_DEC_PI_ABOVE_HALF, TRIG_DEC_PI_C,
     TRIG_DEC_PI_OVER_2_ABOVE_HALF, TRIG_DEC_PI_OVER_2_C, TRIG_DEC_PI_OVER_4_ABOVE_HALF,
     TRIG_DEC_PI_OVER_4_C,
 };
+use super::multi_precision_elementary::powerOfTen128;
 use super::round05_up::round05Up_finish_ctxnull;
 use super::*;
 use crate::primitive::*;
@@ -81,14 +82,14 @@ fn quotient(yc: u128, yq: i64, xc: u128, xq: i64) -> (u128, i64, bool) {
     let mut ny: i64 = 0;
     let mut t = yc;
     while t != 0 {
-        let (q, r) = unsignedDividePow10(t, 1);
+        let (q, r) = divPow10_q128r64_128(t, 1);
         digits[ny as usize] = r;
         t = q;
         ny += 1;
     }
     let mut z: u128 = 0;
     let mut r: u128 = 0;
-    let limit = fixedTen(35);
+    let limit = powerOfTen128(35);
     let mut e = yq - xq;
     let mut i = ny - 1;
     loop {
@@ -251,7 +252,7 @@ fn arcTangent(pi: bool, x: D128, rounding: Round, ctxnull: Option<&Context>) -> 
     let c = d128_u128(x).0;
     let q = d128_qExp(x);
     let n = digitLen_u128(c as u64, (c >> 64) as u64);
-    if pi && (q + n == 1) && (q <= 0) && (c == fixedTen(n - 1)) {
+    if pi && (q + n == 1) && (q <= 0) && (c == powerOfTen128(n - 1)) {
         return exact(neg, 25, -2, ctxnull); // atanPi(+-1)
     }
     if !pi && (q + n <= -20) {
@@ -300,7 +301,7 @@ fn arcSineCosine(
     let sci = q + n;
     if sci >= 1 {
         // |x| at least 1
-        if (sci > 1) || (q > 0) || (fixedTen(n - 1) < c) {
+        if (sci > 1) || (q > 0) || (powerOfTen128(n - 1) < c) {
             return ctxSignalInvalidOperation_ctxnull(
                 ctxnull,
                 InvalidCause::OUTSIDE_DOMAIN,

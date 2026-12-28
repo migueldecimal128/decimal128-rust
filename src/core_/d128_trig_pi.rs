@@ -17,8 +17,8 @@
 
 use super::base2_float_kernel::{TrigPiFunction, base2FloatTrigPi};
 use super::fixed_point_elementary::fixedNudge;
-use super::fixed_point_exp_log::fixedTen;
 use super::fixed_point_trig::{fixedFractionOfTen, fixedPointTrigPi};
+use super::multi_precision_elementary::powerOfTen128;
 use super::round05_up::round05Up_finish_ctxnull;
 use super::*;
 use crate::primitive::*;
@@ -100,7 +100,7 @@ fn trigPi(fn_: TrigPiFunction, x: D128, rounding: Round, ctxnull: Option<&Contex
         );
     }
     // |x| = m + lo / 10^k, m odd or even
-    let d = fixedTen(k);
+    let d = powerOfTen128(k);
     let (mut lo, odd) = fixedFractionOfTen(c, k);
     if lo == 0 {
         if fn_ == TrigPiFunction::TRIG_PI_FUNCTION_COS {

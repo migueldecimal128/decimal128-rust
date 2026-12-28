@@ -22,9 +22,8 @@ use super::base2_float_arithmetic::{
 use super::base2_float_tables::{
     BASE2_FLOAT_INV_PI, BASE2_FLOAT_INV_PI_WORDS, BASE2_FLOAT_LN2, BASE2_FLOAT_PI,
 };
-use super::fixed_point_exp_log::{
-    fixedTen, wordsMultiply, wordsNegate, wordsShiftRight, wordsToUnsigned128,
-};
+use super::fixed_point_exp_log::{mul_u64Array, neg_u64Array, pack_128_64x64, shr_u64Array};
+use super::multi_precision_elementary::powerOfTen128;
 use super::*;
 use crate::primitive::*;
 
@@ -176,13 +175,13 @@ impl<const BN: usize> Base2Float<BN> {
             a[..BN].copy_from_slice(&y.w);
             // the value is a / 2^(64 BN - y.e): the integer, and the 256 bits below it
             let shift = 64 * BN as i64 - y.e - 256;
-            wordsShiftRight(&mut o, 6, &a, BN, if shift < 0 { 0 } else { shift });
-            let z = wordsToUnsigned128(o[5], o[4]);
-            if z >= fixedTen(34) {
+            shr_u64Array(&mut o, 6, &a, BN, if shift < 0 { 0 } else { shift });
+            let z = pack_128_64x64(o[5], o[4]);
+            if z >= powerOfTen128(34) {
                 d += 1;
                 continue;
             }
-            if z < fixedTen(33) {
+            if z < powerOfTen128(33) {
                 d -= 1;
                 continue;
             }
@@ -266,7 +265,7 @@ fn hyperbolicInWords<const BN: usize>(
     } else {
         // |x - 1| exactly, for x near 1
         let unit: u128 = if (q <= 0) && (q >= -34) {
-            fixedTen(-q)
+            powerOfTen128(-q)
         } else {
             0
         };
@@ -342,7 +341,7 @@ fn turns<const BN: usize>(
         } else {
             0
         });
-    wordsMultiply(
+    mul_u64Array(
         &mut w,
         &BASE2_FLOAT_INV_PI[BASE2_FLOAT_INV_PI_WORDS - n..],
         n,
@@ -380,10 +379,10 @@ fn turns<const BN: usize>(
     let odd = (w[n] & 1) != 0;
     let above = (w[n - 1] >> 63) != 0;
     if above {
-        wordsNegate(&mut w, n);
+        neg_u64Array(&mut w, n);
     }
     let d = Base2Float::<BN>::norm(&w, n, 0, false);
-    wordsNegate(&mut w, n);
+    neg_u64Array(&mut w, n);
     w[n - 1] ^= 1u64 << 63;
     let toHalf = Base2Float::<BN>::norm(&w, n, 0, false);
     (d, odd, above, toHalf)
@@ -449,7 +448,7 @@ fn angleInWords<const BN: usize>(
         };
         let mut less = one.sub(a);
         if (q <= 0) && (q >= -34) {
-            less = Base2Float::of128(fixedTen(-q).wrapping_sub(c)).pow10(q); // exact, near 1
+            less = Base2Float::of128(powerOfTen128(-q).wrapping_sub(c)).pow10(q); // exact, near 1
         }
         let root = less.mul(one.add(a)).sqrt();
         if fn_ == ArcFunction::ARC_FUNCTION_ASIN {

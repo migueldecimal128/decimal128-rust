@@ -39,10 +39,11 @@ use super::elementary_tables::{
     FIXED_P10_SHIFT,
 };
 use super::fixed_point_exp_log::{
-    addMultiple, expCore, expFixed, fixedAdd, fixedLoad, fixedMultiply, fixedSubtract, fixedTen,
-    fixedThree, lnCore, lnNear1, toFixed, unsignedDividePow10, wordsDecimal, wordsMultiply,
-    wordsNegate, wordsShiftRight, wordsToUnsigned128,
+    add_fixed192, addMultiple, divPow10_q128r64_128, expCore, expFixed, fixedThree, lnCore,
+    lnNear1, load_fixed192, mul_fixed192, mul_u64Array, neg_u64Array, ofDecimal_fixed64_256,
+    ofDecimal_u64Array, pack_128_64x64, shr_u64Array, sub_fixed192,
 };
+use super::multi_precision_elementary::powerOfTen128;
 
 // The bases of the logarithms. They are the values d128_logp1_expm1.rs's LOGP1_BASE_* use.
 pub(crate) const FIXED_POINT_BASE_E: i64 = 0;
@@ -75,12 +76,12 @@ pub(crate) fn fixedDecimal(
         }
         let (t0, t1, t2, t3) = pow10_4(33 - d);
         // and 64 more fraction bits, so that sh + 64 >= 256
-        wordsMultiply(&mut p[1..], m, n, &[t0, t1, t2, t3], 4);
-        wordsShiftRight(&mut o, 7, &p, n + 5, sh - 192);
-        z = wordsToUnsigned128(o[5], o[4]);
-        if (o[6] != 0) || (z >= fixedTen(34)) {
+        mul_u64Array(&mut p[1..], m, n, &[t0, t1, t2, t3], 4);
+        shr_u64Array(&mut o, 7, &p, n + 5, sh - 192);
+        z = pack_128_64x64(o[5], o[4]);
+        if (o[6] != 0) || (z >= powerOfTen128(34)) {
             d += 1;
-        } else if z < fixedTen(33) {
+        } else if z < powerOfTen128(33) {
             d -= 1;
         } else {
             break;
@@ -162,8 +163,8 @@ pub(crate) fn fixedNudge(
         return roundFixed(neg, c, false, q, rounding, ctxnull);
     }
     // 10^33 less a little is 10^34 - 1 tenths and a little
-    if c == fixedTen(33) {
-        c = fixedTen(34);
+    if c == powerOfTen128(33) {
+        c = powerOfTen128(34);
         q -= 1;
     }
     roundFixed(neg, c - 1, true, q, rounding, ctxnull)
@@ -225,7 +226,7 @@ fn wholeNumber(c: u128, q: i64) -> Option<u64> {
     let mut k = -q;
     while k > 0 {
         let step = if k < 19 { k } else { 19 };
-        let (quotient, r) = unsignedDividePow10(c, step);
+        let (quotient, r) = divPow10_q128r64_128(c, step);
         if r != 0 {
             return None;
         }
@@ -242,7 +243,7 @@ pub(crate) fn fixedPointExp(x: D128, rounding: Round, ctxnull: Option<&Context>)
         return None;
     }
     let mut o = [0u64; 5];
-    toFixed(&mut o, a.c, a.q);
+    ofDecimal_fixed64_256(&mut o, a.c, a.q);
     if o[4] > 14200 {
         return None;
     }
@@ -276,28 +277,28 @@ pub(crate) fn fixedPointExp10(x: D128, rounding: Round, ctxnull: Option<&Context
             return Some(D128::from_sign_qexp_coeff(
                 false,
                 n - zeros,
-                U128(fixedTen(zeros)),
+                U128(powerOfTen128(zeros)),
             ));
         }
     }
     let mut o = [0u64; 5];
     let mut p = [0u64; 9];
-    toFixed(&mut o, a.c, a.q);
+    ofDecimal_fixed64_256(&mut o, a.c, a.q);
     // x = n + the fraction, which is then at least 0
     let mut n = o[4] as i64;
     if a.neg {
         n = -n - ((o[0] | o[1] | o[2] | o[3]) != 0) as i64;
-        wordsNegate(&mut o, 4);
+        neg_u64Array(&mut o, 4);
     }
     if (n > 6144) || (n < -6144) {
         return None;
     }
     // Times ln 10. The error is below 2^-240.
-    wordsMultiply(&mut p, &o, 4, &FIXED_LN10, 4);
+    mul_u64Array(&mut p, &o, 4, &FIXED_LN10, 4);
     let mut carry: u64 = 0;
     for i in 0..4 {
         // FIXED_LN10 is ln 10 - 2
-        let t = wordsToUnsigned128(o[i] >> 63, o[i] << 1) + p[i + 4] as u128 + carry as u128;
+        let t = pack_128_64x64(o[i] >> 63, o[i] << 1) + p[i + 4] as u128 + carry as u128;
         p[i + 4] = t as u64;
         carry = (t >> 64) as u64;
     }
@@ -312,7 +313,7 @@ pub(crate) fn fixedPointExp10(x: D128, rounding: Round, ctxnull: Option<&Context
 #[inline(always)]
 fn timesLn2(o: &mut [u64; 5]) {
     let mut p = [0u64; 9];
-    wordsMultiply(&mut p, o, 5, &FIXED_LN2, 4);
+    mul_u64Array(&mut p, o, 5, &FIXED_LN2, 4);
     o.copy_from_slice(&p[4..9]);
 }
 
@@ -325,7 +326,7 @@ pub(crate) fn fixedPointExp2(x: D128, rounding: Round, ctxnull: Option<&Context>
     }
     // |x| ln 2. It is low by less than 2^-240.
     let mut o = [0u64; 5];
-    toFixed(&mut o, a.c, a.q);
+    ofDecimal_fixed64_256(&mut o, a.c, a.q);
     timesLn2(&mut o);
     if o[4] > 14200 {
         return None;
@@ -341,11 +342,11 @@ pub(crate) fn fixedPointExp2(x: D128, rounding: Round, ctxnull: Option<&Context>
 #[inline(always)]
 fn timesLn10(o: &mut [u64; 5]) {
     let mut p = [0u64; 9];
-    wordsMultiply(&mut p, o, 5, &FIXED_LN10, 4);
+    mul_u64Array(&mut p, o, 5, &FIXED_LN10, 4);
     let mut carry: u64 = 0;
     for i in 0..5 {
         // FIXED_LN10 is ln 10 - 2; the integer word stays below 2^15
-        let t = wordsToUnsigned128(o[i] >> 63, o[i] << 1) + p[i + 4] as u128 + carry as u128;
+        let t = pack_128_64x64(o[i] >> 63, o[i] << 1) + p[i + 4] as u128 + carry as u128;
         o[i] = t as u64;
         carry = (t >> 64) as u64;
     }
@@ -370,26 +371,26 @@ fn expMinusOneNear0(
     let cut = 64 * top as i64 + bitLen_u64(p[top]) - 192;
     // |u| = z / 2^(192 + g), and the same as a fraction
     let mut zw = [0u64; 3];
-    wordsShiftRight(&mut zw, 3, p, n, cut);
+    shr_u64Array(&mut zw, 3, p, n, cut);
     let g = sh - cut - 192;
     let mut fw = [0u64; 3];
-    wordsShiftRight(&mut fw, 3, &zw, 3, g);
+    shr_u64Array(&mut fw, 3, &zw, 3, g);
     let z = fixedThree(zw[0], zw[1], zw[2]);
     let f = fixedThree(fw[0], fw[1], fw[2]);
-    let mut h = fixedLoad(&FIXED_FACT[13]);
+    let mut h = load_fixed192(&FIXED_FACT[13]);
     for k in (2..=12).rev() {
-        let t = fixedMultiply(h, f);
+        let t = mul_fixed192(h, f);
         h = if neg {
-            fixedSubtract(fixedLoad(&FIXED_FACT[k]), t)
+            sub_fixed192(load_fixed192(&FIXED_FACT[k]), t)
         } else {
-            fixedAdd(fixedLoad(&FIXED_FACT[k]), t).0
+            add_fixed192(load_fixed192(&FIXED_FACT[k]), t).0
         };
     }
-    let t = fixedMultiply(z, fixedMultiply(f, h));
+    let t = mul_fixed192(z, mul_fixed192(f, h));
     let (y, carry) = if neg {
-        (fixedSubtract(z, t), 0)
+        (sub_fixed192(z, t), 0)
     } else {
-        fixedAdd(z, t)
+        add_fixed192(z, t)
     };
     let m = [y.w0, y.w1, y.w2, carry];
     fixedRound(&m, 4, 192 + g, guess, neg, 70, rounding, ctxnull)
@@ -407,7 +408,7 @@ pub(crate) fn fixedPointExpMinusOne(
         return None;
     }
     let mut o = [0u64; 5];
-    toFixed(&mut o, a.c, a.q);
+    ofDecimal_fixed64_256(&mut o, a.c, a.q);
     if base == FIXED_POINT_BASE_10 {
         timesLn10(&mut o);
     }
@@ -419,7 +420,7 @@ pub(crate) fn fixedPointExpMinusOne(
         // for 2^x - 1 and 10^x - 1, |u| = |x| ln base = p (ln base) / 2^(sh + 256),
         // FIXED_LN2 being ln 2 and FIXED_LN10 ln 10 - 2.
         let mut p = [0u64; 12];
-        let sh = wordsDecimal(&mut p, a.c, a.q);
+        let sh = ofDecimal_u64Array(&mut p, a.c, a.q);
         if base == FIXED_POINT_BASE_E {
             return expMinusOneNear0(a.neg, &p, 7, sh, a.sci, rounding, ctxnull);
         }
@@ -429,7 +430,7 @@ pub(crate) fn fixedPointExpMinusOne(
             ln[4] = 2;
         }
         let mut w = [0u64; 12];
-        wordsMultiply(&mut w, &p, 7, &ln, 5);
+        mul_u64Array(&mut w, &p, 7, &ln, 5);
         return expMinusOneNear0(a.neg, &w, 12, sh + 256, a.sci, rounding, ctxnull);
     }
     if if a.neg { o[4] >= 85 } else { o[4] >= 77 } {
@@ -437,7 +438,7 @@ pub(crate) fn fixedPointExpMinusOne(
             // e^-85 < 10^-36: -1 and less than a half unit above it
             return Some(roundFixed(
                 true,
-                fixedTen(34) - 1,
+                powerOfTen128(34) - 1,
                 true,
                 -34,
                 rounding,
@@ -458,11 +459,11 @@ pub(crate) fn fixedPointExpMinusOne(
     if k >= 0 {
         let ten = [p10lo(k), p10hi(k)];
         let mut w = [0u64; 5];
-        wordsMultiply(&mut w, &[y.w0, y.w1, y.w2], 3, &ten, 2);
+        mul_u64Array(&mut w, &[y.w0, y.w1, y.w2], 3, &ten, 2);
         for i in 0..6 {
             m[i] = (if i < 5 { w[i] << 4 } else { 0 }) | (if i > 0 { w[i - 1] >> 60 } else { 0 });
         }
-        let whole = wordsToUnsigned128(m[4], m[3]).wrapping_sub(1);
+        let whole = pack_128_64x64(m[4], m[3]).wrapping_sub(1);
         m[3] = whole as u64;
         m[4] = (whole >> 64) as u64;
         guess = if k > 0 {
@@ -477,9 +478,9 @@ pub(crate) fn fixedPointExpMinusOne(
         let unit = p10lo(16 * j + k);
         let mut scaled = [0u64; 4];
         let mut w = [0u64; 8];
-        wordsMultiply(&mut scaled, &[y.w0, y.w1, y.w2], 3, &[unit], 1);
-        wordsMultiply(&mut w, &scaled, 4, &FIXED_P10[j as usize], 4);
-        wordsShiftRight(
+        mul_u64Array(&mut scaled, &[y.w0, y.w1, y.w2], 3, &[unit], 1);
+        mul_u64Array(&mut w, &scaled, 4, &FIXED_P10[j as usize], 4);
+        shr_u64Array(
             &mut m,
             3,
             &w,
@@ -501,7 +502,7 @@ pub(crate) fn fixedPointExpMinusOne(
 #[inline(always)]
 fn divideByLn2(s: &mut [u64; 4]) {
     let mut p = [0u64; 8];
-    wordsMultiply(&mut p, s, 4, &FIXED_INVLN2_511[4..], 4);
+    mul_u64Array(&mut p, s, 4, &FIXED_INVLN2_511[4..], 4);
     s.copy_from_slice(&p[4..8]);
 }
 
@@ -509,7 +510,7 @@ fn divideByLn2(s: &mut [u64; 4]) {
 #[inline(always)]
 fn divideByLn10(s: &mut [u64; 4]) {
     let mut p = [0u64; 8];
-    wordsMultiply(&mut p, s, 4, &FIXED_INVLN10_512[4..], 4);
+    mul_u64Array(&mut p, s, 4, &FIXED_INVLN10_512[4..], 4);
     s.copy_from_slice(&p[4..8]);
 }
 
@@ -588,7 +589,7 @@ fn roundLog(
 ) -> Option<D128> {
     let neg = (s[3] as i64) < 0;
     if neg {
-        wordsNegate(s, 4);
+        neg_u64Array(s, 4);
     }
     divideByLnBase(s, base);
     fixedRound(s, 4, 192, firstDigit(s), neg, 58, rounding, ctxnull)
@@ -603,7 +604,7 @@ pub(crate) fn fixedPointLog(
 ) -> Option<D128> {
     let a = fixedOperand(x);
     if (a.q <= 0) && (a.q >= -34) {
-        let one = fixedTen(-a.q);
+        let one = powerOfTen128(-a.q);
         let below = a.c < one;
         let d = if below { one - a.c } else { a.c - one };
         if d == 0 {
@@ -647,7 +648,7 @@ pub(crate) fn fixedPointLogOnePlus(
         return logNear1(base, a.c, q, a.neg, rounding, ctxnull);
     }
     if q < 0 {
-        let mut one = fixedTen(-q);
+        let mut one = powerOfTen128(-q);
         if a.c < (one >> 16) {
             return logNear1(base, a.c, q, a.neg, rounding, ctxnull);
         }
@@ -663,7 +664,7 @@ pub(crate) fn fixedPointLogOnePlus(
         // and beyond that, 1 is too small to matter
         let (t0, t1, t2, t3) = pow10_4(q);
         let cw = [a.c as u64, (a.c >> 64) as u64];
-        wordsMultiply(&mut w, &cw, 2, &[t0, t1, t2, t3], 4);
+        mul_u64Array(&mut w, &cw, 2, &[t0, t1, t2, t3], 4);
         let mut b: u64 = 1;
         for word in w.iter_mut().take(3) {
             (*word, b) = add64(*word, 0, b);
@@ -678,7 +679,7 @@ pub(crate) fn fixedPointLogOnePlus(
     let e = 64 * top as i64 + bitLen_u64(w[top]) - 1;
     let mut v = [0u64; 3];
     let wide = [0, 0, 0, w[0], w[1], w[2]];
-    wordsShiftRight(&mut v, 3, &wide, 6, e);
+    shr_u64Array(&mut v, 3, &wide, 6, e);
     let mut s = [0u64; 4];
     addMultiple(&mut s, &FIXED_LN10, 2, q);
     addMultiple(&mut s, &FIXED_LN2, 0, e);

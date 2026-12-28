@@ -16,8 +16,8 @@
 
 use super::base2_float_kernel::{HyperbolicFunction, base2FloatHyperbolic};
 use super::fixed_point_elementary::fixedNudge;
-use super::fixed_point_exp_log::fixedTen;
 use super::fixed_point_hyperbolic::fixedPointHyperbolic;
+use super::multi_precision_elementary::powerOfTen128;
 use super::round05_up::round05Up_finish_ctxnull;
 use super::*;
 use crate::primitive::*;
@@ -76,7 +76,7 @@ fn hyperbolic(
     if (fn_ == HyperbolicFunction::HYPERBOLIC_FUNCTION_ACOSH)
         || (fn_ == HyperbolicFunction::HYPERBOLIC_FUNCTION_ATANH)
     {
-        let one = (q + n == 1) && (c == fixedTen(n - 1));
+        let one = (q + n == 1) && (c == powerOfTen128(n - 1));
         let below = q + n < 1;
         if one && (fn_ == HyperbolicFunction::HYPERBOLIC_FUNCTION_ATANH) {
             return ctxSignalDivByZero_ctxnull(ctxnull, neg);

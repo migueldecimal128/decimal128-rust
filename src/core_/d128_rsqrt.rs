@@ -17,7 +17,7 @@
 // between 10^-3073 and 10^3089, so it neither overflows nor underflows.
 
 use super::fixed_point_exp_log::{
-    unsigned128DividedBy64, wordsMultiply, wordsSquare, wordsToUnsigned128,
+    mul_u64Array, pack_128_64x64, sqr_u64Array, unsigned128DividedBy64,
 };
 use super::round05_up::round05Up_finish_ctxnull;
 use super::*;
@@ -112,7 +112,7 @@ fn rSqrtFnz(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     let (a0, a1, a2, a3) = pow10_4(m1);
     let (b0, b1, b2, b3) = pow10_4(m2);
     let mut n = [0u64; 8];
-    wordsMultiply(&mut n, &[a0, a1, a2, a3], 4, &[b0, b1, b2, b3], 4);
+    mul_u64Array(&mut n, &[a0, a1, a2, a3], 4, &[b0, b1, b2, b3], 4);
     let nn = significantWordCount(&n, 8);
     let nc = significantWordCount(&c, 2);
     // R = floor(N / c), below 10^76 < 2^253, and whether anything is left over.
@@ -130,7 +130,7 @@ fn rSqrtFnz(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     // rem = R - s^2, at most 2s
     let mut sq = [0u64; 8];
     let mut rem = [0u64; 4];
-    wordsSquare(&mut sq, &s, 4);
+    sqr_u64Array(&mut sq, &s, 4);
     let mut b: u64 = 0;
     for i in 0..4 {
         (rem[i], b) = sub64(r[i], sq[i], b);
@@ -159,11 +159,11 @@ fn rSqrtFnz(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     } else {
         // N mod c = N - R c, below c < 2^117; 4 (N mod c) against c.
         let mut rc = [0u64; 6];
-        wordsMultiply(&mut rc, &r, 4, &c, 2);
+        mul_u64Array(&mut rc, &r, 4, &c, 2);
         let (left0, b) = sub64(n[0], rc[0], 0);
         let (left1, _) = sub64(n[1], rc[1], b);
-        let four = wordsToUnsigned128(left1, left0) << 2;
-        let cc = wordsToUnsigned128(c[1], c[0]);
+        let four = pack_128_64x64(left1, left0) << 2;
+        let cc = pack_128_64x64(c[1], c[0]);
         if four < cc {
             RESIDUE_LT_HALF
         } else if cc < four {
