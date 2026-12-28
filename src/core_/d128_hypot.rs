@@ -19,7 +19,7 @@
 
 use super::fixed_point_exp_log::{
     FixedThreeWords, fixedAdd, fixedMultiply, fixedSquare, fixedSubtract, fixedThree,
-    unsigned128DividedByPow10, wordsMultiply, wordsShiftRight, wordsSquare, wordsToUnsigned128,
+    unsignedDividePow10, wordsMultiply, wordsShiftRight, wordsSquare, wordsToUnsigned128,
 };
 use super::round05_up::round05Up_finish_ctxnull;
 use super::*;
@@ -313,7 +313,7 @@ fn hypotFnzFnz(x: D128, y: D128, rounding: Round, ctxnull: Option<&Context>) -> 
         // Back to the exponent 10^low, or as near as 34 digits allow
         let mut z = wordsToUnsigned128(r[1], r[0]);
         while e < low {
-            let (q10, rem) = unsigned128DividedByPow10(z, 1);
+            let (q10, rem) = unsignedDividePow10(z, 1);
             if rem != 0 {
                 break;
             }

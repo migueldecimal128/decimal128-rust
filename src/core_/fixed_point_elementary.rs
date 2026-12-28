@@ -40,7 +40,7 @@ use super::elementary_tables::{
 };
 use super::fixed_point_exp_log::{
     addMultiple, expCore, expFixed, fixedAdd, fixedLoad, fixedMultiply, fixedSubtract, fixedTen,
-    fixedThree, lnCore, lnNear1, toFixed, unsigned128DividedByPow10, wordsDecimal, wordsMultiply,
+    fixedThree, lnCore, lnNear1, toFixed, unsignedDividePow10, wordsDecimal, wordsMultiply,
     wordsNegate, wordsShiftRight, wordsToUnsigned128,
 };
 
@@ -225,7 +225,7 @@ fn wholeNumber(c: u128, q: i64) -> Option<u64> {
     let mut k = -q;
     while k > 0 {
         let step = if k < 19 { k } else { 19 };
-        let (quotient, r) = unsigned128DividedByPow10(c, step);
+        let (quotient, r) = unsignedDividePow10(c, step);
         if r != 0 {
             return None;
         }

@@ -20,7 +20,7 @@
 
 use super::base2_float_kernel::{ArcFunction, base2FloatAngle};
 use super::fixed_point_elementary::fixedNudge;
-use super::fixed_point_exp_log::{fixedTen, unsigned128DividedByPow10};
+use super::fixed_point_exp_log::{fixedTen, unsignedDividePow10};
 use super::fixed_point_trig::{fixedPointAngle, fixedPointArcNearZero, fixedPointArcSinCos};
 use super::fixed_point_trig_tables::{
     TRIG_DEC_3PI_OVER_4_ABOVE_HALF, TRIG_DEC_3PI_OVER_4_C, TRIG_DEC_PI_ABOVE_HALF, TRIG_DEC_PI_C,
@@ -81,7 +81,7 @@ fn quotient(yc: u128, yq: i64, xc: u128, xq: i64) -> (u128, i64, bool) {
     let mut ny: i64 = 0;
     let mut t = yc;
     while t != 0 {
-        let (q, r) = unsigned128DividedByPow10(t, 1);
+        let (q, r) = unsignedDividePow10(t, 1);
         digits[ny as usize] = r;
         t = q;
         ny += 1;

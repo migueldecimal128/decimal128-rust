@@ -28,7 +28,7 @@ use super::elementary_tables::{FIXED_FACT, FIXED_P10, FIXED_P10_SHIFT};
 use super::fixed_point_elementary::{fixedDecimal, fixedNudge, roundFixed};
 use super::fixed_point_exp_log::{
     FixedThreeWords, fixedAdd, fixedLoad, fixedMultiply, fixedSquare, fixedSubtract, fixedTen,
-    fixedThree, unsigned128DividedByPow10, wordsDecimal, wordsMultiply, wordsShiftRight,
+    fixedThree, unsignedDividePow10, wordsDecimal, wordsMultiply, wordsShiftRight,
     wordsToUnsigned128,
 };
 use super::fixed_point_trig_tables::{
@@ -393,7 +393,7 @@ fn trigPiOfWords(
 /// c mod 10^k, and whether c / 10^k, rounded down, is odd: k from 1 to 34, c below 10^34.
 pub(crate) fn fixedFractionOfTen(c: u128, k: i64) -> (u128, bool) {
     let t = p10lo(if k < 19 { k } else { 19 });
-    let (q, r) = unsigned128DividedByPow10(c, if k < 19 { k } else { 19 });
+    let (q, r) = unsignedDividePow10(c, if k < 19 { k } else { 19 });
     if k <= 19 {
         return (r as u128, ((q as u64) & 1) != 0);
     }

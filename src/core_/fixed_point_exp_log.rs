@@ -262,7 +262,7 @@ pub(crate) fn unsigned128DividedBy64(a: u128, d: u64) -> (u128, u64) {
 /// floor(a / 10^k) and a mod 10^k, k from 0 to 19: C's u128_divPow10, reciprocal
 /// multiplies, no divide.
 #[inline(always)]
-pub(crate) fn unsigned128DividedByPow10(a: u128, k: i64) -> (u128, u64) {
+pub(crate) fn unsignedDividePow10(a: u128, k: i64) -> (u128, u64) {
     let (hi, lo, rem) = udiv128by64_pow10((a >> 64) as u64, a as u64, k);
     (wordsToUnsigned128(hi, lo), rem)
 }
@@ -274,10 +274,10 @@ fn fixedUnitOverTen(m: i64) -> u128 {
     let mut a = u128::MAX;
     let mut m = m;
     if m > 19 {
-        a = unsigned128DividedByPow10(a, 19).0;
+        a = unsignedDividePow10(a, 19).0;
         m -= 19;
     }
-    unsigned128DividedByPow10(a, m).0
+    unsignedDividePow10(a, m).0
 }
 
 /// e^x for |x| = o, at most 14200, as y 10^k: y has 188 fraction bits, its error is
