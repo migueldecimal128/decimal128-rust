@@ -23,14 +23,6 @@ use super::round05_up::round05Up_finish_ctxnull;
 use super::*;
 use crate::primitive::*;
 
-/// C's TrigPi.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum TrigPi {
-    TRIG_SIN_PI,
-    TRIG_COS_PI,
-    TRIG_TAN_PI,
-}
-
 fn kernel(
     fn_: TrigPiFunction,
     neg: bool,
@@ -56,7 +48,7 @@ fn one(neg: bool, ctxnull: Option<&Context>) -> D128 {
     d128_fromInt64QExp_ctxnull(if neg { -1 } else { 1 }, 0, ctxnull)
 }
 
-fn trigPi(fn_: TrigPi, x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
+fn trigPi(fn_: TrigPiFunction, x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     if rounding == Round::ROUND_05_UP {
         // Cold route: toward zero, then fix the last digit (round05_up.rs).
         let tz = Context::with_rounding(Round::ROUND_TOWARD_ZERO);
@@ -79,11 +71,11 @@ fn trigPi(fn_: TrigPi, x: D128, rounding: Round, ctxnull: Option<&Context>) -> D
     if (c == 0) || (k <= 0) {
         // an integer: its multiples of 10 are even
         let odd = (k == 0) && ((c & 1) != 0);
-        if fn_ == TrigPi::TRIG_COS_PI {
+        if fn_ == TrigPiFunction::TRIG_PI_FUNCTION_COS {
             return one(odd, ctxnull);
         }
         return d128_zero(
-            if fn_ == TrigPi::TRIG_TAN_PI {
+            if fn_ == TrigPiFunction::TRIG_PI_FUNCTION_TAN {
                 xneg != odd
             } else {
                 xneg
@@ -93,14 +85,9 @@ fn trigPi(fn_: TrigPi, x: D128, rounding: Round, ctxnull: Option<&Context>) -> D
     }
     if k > 34 {
         // |x| below 1/10
-        let kn = match fn_ {
-            TrigPi::TRIG_SIN_PI => TrigPiFunction::TRIG_PI_FUNCTION_SIN,
-            TrigPi::TRIG_COS_PI => TrigPiFunction::TRIG_PI_FUNCTION_COS,
-            TrigPi::TRIG_TAN_PI => TrigPiFunction::TRIG_PI_FUNCTION_TAN,
-        };
         return kernel(
-            kn,
-            if fn_ == TrigPi::TRIG_COS_PI {
+            fn_,
+            if fn_ == TrigPiFunction::TRIG_PI_FUNCTION_COS {
                 false
             } else {
                 xneg
@@ -116,11 +103,11 @@ fn trigPi(fn_: TrigPi, x: D128, rounding: Round, ctxnull: Option<&Context>) -> D
     let d = fixedTen(k);
     let (mut lo, odd) = fixedFractionOfTen(c, k);
     if lo == 0 {
-        if fn_ == TrigPi::TRIG_COS_PI {
+        if fn_ == TrigPiFunction::TRIG_PI_FUNCTION_COS {
             return one(odd, ctxnull);
         }
         return d128_zero(
-            if fn_ == TrigPi::TRIG_TAN_PI {
+            if fn_ == TrigPiFunction::TRIG_PI_FUNCTION_TAN {
                 xneg != odd
             } else {
                 xneg
@@ -129,7 +116,7 @@ fn trigPi(fn_: TrigPi, x: D128, rounding: Round, ctxnull: Option<&Context>) -> D
         );
     }
     let mut lo2 = lo + lo;
-    if fn_ == TrigPi::TRIG_TAN_PI {
+    if fn_ == TrigPiFunction::TRIG_PI_FUNCTION_TAN {
         if lo2 == d {
             return ctxSignalDivByZero_ctxnull(ctxnull, xneg != odd); // 9.2.1
         }
@@ -167,7 +154,7 @@ fn trigPi(fn_: TrigPi, x: D128, rounding: Round, ctxnull: Option<&Context>) -> D
         );
     }
     // sin pi (m + f) = (-1)^m sin pi f, cos pi (m + f) = (-1)^m cos pi f
-    let mut neg = if fn_ == TrigPi::TRIG_SIN_PI {
+    let mut neg = if fn_ == TrigPiFunction::TRIG_PI_FUNCTION_SIN {
         xneg != odd
     } else {
         odd
@@ -176,13 +163,13 @@ fn trigPi(fn_: TrigPi, x: D128, rounding: Round, ctxnull: Option<&Context>) -> D
         // sin pi (1 - f) = sin pi f, cos pi (1 - f) = -cos pi f
         lo = d - lo;
         lo2 = lo + lo;
-        if fn_ == TrigPi::TRIG_COS_PI {
+        if fn_ == TrigPiFunction::TRIG_PI_FUNCTION_COS {
             neg = !neg;
         }
     }
     if lo2 >= d {
         // f = 1/2
-        return if fn_ == TrigPi::TRIG_SIN_PI {
+        return if fn_ == TrigPiFunction::TRIG_PI_FUNCTION_SIN {
             one(neg, ctxnull)
         } else {
             d128_zero(false, 0)
@@ -190,7 +177,7 @@ fn trigPi(fn_: TrigPi, x: D128, rounding: Round, ctxnull: Option<&Context>) -> D
     }
     let lo4 = lo2 + lo2;
     let near = d >= lo4; // f at most 1/4: the kernel of the function itself
-    let kn = if (fn_ == TrigPi::TRIG_SIN_PI) == near {
+    let kn = if (fn_ == TrigPiFunction::TRIG_PI_FUNCTION_SIN) == near {
         TrigPiFunction::TRIG_PI_FUNCTION_SIN
     } else {
         TrigPiFunction::TRIG_PI_FUNCTION_COS
@@ -204,40 +191,70 @@ fn trigPi(fn_: TrigPi, x: D128, rounding: Round, ctxnull: Option<&Context>) -> D
 // MARK: - The four entry points of each (C's TRIG_PI_ENTRIES)
 
 pub(crate) fn d128_sinPi_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
-    trigPi(TrigPi::TRIG_SIN_PI, x, rounding, ctxnull)
+    trigPi(TrigPiFunction::TRIG_PI_FUNCTION_SIN, x, rounding, ctxnull)
 }
 pub(crate) fn d128_sinPi_tte(x: D128) -> D128 {
-    trigPi(TrigPi::TRIG_SIN_PI, x, Round::ROUND_TIES_TO_EVEN, None)
+    trigPi(
+        TrigPiFunction::TRIG_PI_FUNCTION_SIN,
+        x,
+        Round::ROUND_TIES_TO_EVEN,
+        None,
+    )
 }
 pub(crate) fn d128_sinPi_rnd(x: D128, rnd: Round) -> D128 {
-    trigPi(TrigPi::TRIG_SIN_PI, x, rnd, None)
+    trigPi(TrigPiFunction::TRIG_PI_FUNCTION_SIN, x, rnd, None)
 }
 pub(crate) fn d128_sinPi_ctx(x: D128, ctx: &Context) -> D128 {
-    trigPi(TrigPi::TRIG_SIN_PI, x, ctx.round, Some(ctx))
+    trigPi(
+        TrigPiFunction::TRIG_PI_FUNCTION_SIN,
+        x,
+        ctx.round,
+        Some(ctx),
+    )
 }
 
 pub(crate) fn d128_cosPi_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
-    trigPi(TrigPi::TRIG_COS_PI, x, rounding, ctxnull)
+    trigPi(TrigPiFunction::TRIG_PI_FUNCTION_COS, x, rounding, ctxnull)
 }
 pub(crate) fn d128_cosPi_tte(x: D128) -> D128 {
-    trigPi(TrigPi::TRIG_COS_PI, x, Round::ROUND_TIES_TO_EVEN, None)
+    trigPi(
+        TrigPiFunction::TRIG_PI_FUNCTION_COS,
+        x,
+        Round::ROUND_TIES_TO_EVEN,
+        None,
+    )
 }
 pub(crate) fn d128_cosPi_rnd(x: D128, rnd: Round) -> D128 {
-    trigPi(TrigPi::TRIG_COS_PI, x, rnd, None)
+    trigPi(TrigPiFunction::TRIG_PI_FUNCTION_COS, x, rnd, None)
 }
 pub(crate) fn d128_cosPi_ctx(x: D128, ctx: &Context) -> D128 {
-    trigPi(TrigPi::TRIG_COS_PI, x, ctx.round, Some(ctx))
+    trigPi(
+        TrigPiFunction::TRIG_PI_FUNCTION_COS,
+        x,
+        ctx.round,
+        Some(ctx),
+    )
 }
 
 pub(crate) fn d128_tanPi_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
-    trigPi(TrigPi::TRIG_TAN_PI, x, rounding, ctxnull)
+    trigPi(TrigPiFunction::TRIG_PI_FUNCTION_TAN, x, rounding, ctxnull)
 }
 pub(crate) fn d128_tanPi_tte(x: D128) -> D128 {
-    trigPi(TrigPi::TRIG_TAN_PI, x, Round::ROUND_TIES_TO_EVEN, None)
+    trigPi(
+        TrigPiFunction::TRIG_PI_FUNCTION_TAN,
+        x,
+        Round::ROUND_TIES_TO_EVEN,
+        None,
+    )
 }
 pub(crate) fn d128_tanPi_rnd(x: D128, rnd: Round) -> D128 {
-    trigPi(TrigPi::TRIG_TAN_PI, x, rnd, None)
+    trigPi(TrigPiFunction::TRIG_PI_FUNCTION_TAN, x, rnd, None)
 }
 pub(crate) fn d128_tanPi_ctx(x: D128, ctx: &Context) -> D128 {
-    trigPi(TrigPi::TRIG_TAN_PI, x, ctx.round, Some(ctx))
+    trigPi(
+        TrigPiFunction::TRIG_PI_FUNCTION_TAN,
+        x,
+        ctx.round,
+        Some(ctx),
+    )
 }
