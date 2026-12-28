@@ -13,13 +13,13 @@
 // which the symmetries fold to g in (0, 1/4], and the result is sin, cos, tan or cot of pi g.
 // An integer x (k at most 0) and the folds that land on 0, 1/4 or 1/2 are the exact results;
 // the rest go to the fixed-point kernels (fixed_point_trig.rs) or, when their error bound does
-// not decide the rounding, to the wide-precision kernel (wide_precision_kernel.rs).
+// not decide the rounding, to the base-2 float kernel (base2_float_kernel.rs).
 
+use super::base2_float_kernel::{TrigPiFunction, base2FloatTrigPi};
 use super::fixed_point_elementary::fixedNudge;
 use super::fixed_point_exp_log::fixedTen;
 use super::fixed_point_trig::{fixedFractionOfTen, fixedPointTrigPi};
 use super::round05_up::round05Up_finish_ctxnull;
-use super::wide_precision_kernel::{WideTrigPi, widePrecisionTrigPi};
 use super::*;
 use crate::primitive::*;
 
@@ -32,7 +32,7 @@ enum TrigPi {
 }
 
 fn kernel(
-    fn_: WideTrigPi,
+    fn_: TrigPiFunction,
     neg: bool,
     n: u128,
     k: i64,
@@ -40,14 +40,16 @@ fn kernel(
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> D128 {
-    if (fn_ == WideTrigPi::WIDE_COS_PI) && (digitLen_u128(n as u64, (n >> 64) as u64) - k <= -18) {
+    if (fn_ == TrigPiFunction::TRIG_PI_FUNCTION_COS)
+        && (digitLen_u128(n as u64, (n >> 64) as u64) - k <= -18)
+    {
         // cos pi g = 1 - (pi g)^2/2 + ..., g below 10^-18: less than a tenth of a unit below 1
         return fixedNudge(neg, 1, 0, false, rounding, ctxnull);
     }
     if let Some(r) = fixedPointTrigPi(fn_, neg, n, k, a, rounding, ctxnull) {
         return r;
     }
-    widePrecisionTrigPi(fn_, neg, n, k, a, rounding, ctxnull)
+    base2FloatTrigPi(fn_, neg, n, k, a, rounding, ctxnull)
 }
 
 fn one(neg: bool, ctxnull: Option<&Context>) -> D128 {
@@ -92,9 +94,9 @@ fn trigPi(fn_: TrigPi, x: D128, rounding: Round, ctxnull: Option<&Context>) -> D
     if k > 34 {
         // |x| below 1/10
         let kn = match fn_ {
-            TrigPi::TRIG_SIN_PI => WideTrigPi::WIDE_SIN_PI,
-            TrigPi::TRIG_COS_PI => WideTrigPi::WIDE_COS_PI,
-            TrigPi::TRIG_TAN_PI => WideTrigPi::WIDE_TAN_PI,
+            TrigPi::TRIG_SIN_PI => TrigPiFunction::TRIG_PI_FUNCTION_SIN,
+            TrigPi::TRIG_COS_PI => TrigPiFunction::TRIG_PI_FUNCTION_COS,
+            TrigPi::TRIG_TAN_PI => TrigPiFunction::TRIG_PI_FUNCTION_TAN,
         };
         return kernel(
             kn,
@@ -143,11 +145,19 @@ fn trigPi(fn_: TrigPi, x: D128, rounding: Round, ctxnull: Option<&Context>) -> D
             return one(neg, ctxnull);
         }
         if lo4 < d {
-            return kernel(WideTrigPi::WIDE_TAN_PI, neg, lo, k, 0, rounding, ctxnull);
+            return kernel(
+                TrigPiFunction::TRIG_PI_FUNCTION_TAN,
+                neg,
+                lo,
+                k,
+                0,
+                rounding,
+                ctxnull,
+            );
         }
         // tan pi f = cot pi (1/2 - f)
         return kernel(
-            WideTrigPi::WIDE_COT_PI,
+            TrigPiFunction::TRIG_PI_FUNCTION_COT,
             neg,
             d - lo2,
             k,
@@ -181,9 +191,9 @@ fn trigPi(fn_: TrigPi, x: D128, rounding: Round, ctxnull: Option<&Context>) -> D
     let lo4 = lo2 + lo2;
     let near = d >= lo4; // f at most 1/4: the kernel of the function itself
     let kn = if (fn_ == TrigPi::TRIG_SIN_PI) == near {
-        WideTrigPi::WIDE_SIN_PI
+        TrigPiFunction::TRIG_PI_FUNCTION_SIN
     } else {
-        WideTrigPi::WIDE_COS_PI
+        TrigPiFunction::TRIG_PI_FUNCTION_COS
     };
     if near {
         return kernel(kn, neg, lo, k, 0, rounding, ctxnull);

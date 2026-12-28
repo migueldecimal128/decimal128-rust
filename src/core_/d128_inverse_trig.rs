@@ -14,10 +14,11 @@
 // 648b420 (src/bid128_trig.c, arc, atan, atan2) for the special values and the tiny
 // arguments, with the half-revolution forms added: the angle of a point, in fixed point
 // (fixed_point_trig.rs) or, when its error bound does not decide the rounding, in the
-// wide-precision kernel (wide_precision_kernel.rs). Tiny arguments: asin x = x + x^3/6 + ...
+// base-2 float kernel (base2_float_kernel.rs). Tiny arguments: asin x = x + x^3/6 + ...
 // is x nudged away from zero, atan x = x - x^3/3 + ... toward it; a tiny y/x makes atan2 a
 // nudge of y/x, of pi or of pi/2.
 
+use super::base2_float_kernel::{ArcFunction, base2FloatAngle};
 use super::fixed_point_elementary::fixedNudge;
 use super::fixed_point_exp_log::{fixedTen, unsigned128DividedByPow10};
 use super::fixed_point_trig::{fixedPointAngle, fixedPointArcNearZero, fixedPointArcSinCos};
@@ -27,7 +28,6 @@ use super::fixed_point_trig_tables::{
     TRIG_DEC_PI_OVER_4_C,
 };
 use super::round05_up::round05Up_finish_ctxnull;
-use super::wide_precision_kernel::{WideArc, widePrecisionAngle};
 use super::*;
 use crate::primitive::*;
 
@@ -182,8 +182,8 @@ fn angle(
         if let Some(r) = fixedPointAngle(true, neg, false, yc, xc, q, e10, rounding, ctxnull) {
             return r;
         }
-        return widePrecisionAngle(
-            WideArc::WIDE_ATAN2,
+        return base2FloatAngle(
+            ArcFunction::ARC_FUNCTION_ATAN2,
             true,
             neg,
             false,
@@ -211,8 +211,8 @@ fn angle(
             return quotientRounded(neg, z, e, true, rounding, ctxnull);
         }
     }
-    widePrecisionAngle(
-        WideArc::WIDE_ATAN2,
+    base2FloatAngle(
+        ArcFunction::ARC_FUNCTION_ATAN2,
         pi,
         neg,
         left,
@@ -341,8 +341,8 @@ fn arcSineCosine(
         if let Some(r) = fixedPointAngle(true, neg, false, c, 1, qs, e10, rounding, ctxnull) {
             return r;
         }
-        return widePrecisionAngle(
-            WideArc::WIDE_ASIN,
+        return base2FloatAngle(
+            ArcFunction::ARC_FUNCTION_ASIN,
             true,
             neg,
             false,
@@ -363,8 +363,8 @@ fn arcSineCosine(
         }
     }
     if acos {
-        return widePrecisionAngle(
-            WideArc::WIDE_ACOS,
+        return base2FloatAngle(
+            ArcFunction::ARC_FUNCTION_ACOS,
             pi,
             false,
             neg,
@@ -376,8 +376,8 @@ fn arcSineCosine(
             ctxnull,
         );
     }
-    widePrecisionAngle(
-        WideArc::WIDE_ASIN,
+    base2FloatAngle(
+        ArcFunction::ARC_FUNCTION_ASIN,
         pi,
         neg,
         false,

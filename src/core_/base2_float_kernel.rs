@@ -1,91 +1,94 @@
 // SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 
-// The wide-precision kernel: binary floating point of 6, then 12, 64-bit words, for the
-// results the fixed-point paths cannot decide. Slow, simple and right: ported from
-// decimal128-c e8ef54e (core/src/WidePrecisionKernel.c, core/src/WidePrecisionKernelBody.h),
+// The base-2 float kernel: Base2Float384, then Base2Float768 (Base2Float<6> and
+// Base2Float<12>, base2_float_arithmetic.rs), for the results the fixed-point paths cannot
+// decide. Slow, simple and right: ported from decimal128-c e8ef54e (core/src/Base2FloatKernel.c,
+// core/src/Base2FloatKernelBody.h, the names since 6081d56),
 // which ported it from decimal128-c-libbid 648b420 (src/bid_wide.c, src/bid_wide_impl.h),
 // which checks it against a 20,000-bit oracle: exp, ln, the rounding test, the hyperbolic
 // functions, its trig functions and its inverse trig functions (angle), to which decimal128-c
 // c8ddff1, 4c4a943 and 853412f add the half-revolution forms.
-// Each operation is right to a few last bits; WIDE_SAFE (64 BN - 80) leaves 80 bits for all
-// of them.
+// Each operation is right to a few last bits; BASE2_FLOAT_SAFE_BIT_COUNT (64 BN - 80) leaves
+// 80 bits for all of them.
 //
-// In Rust: C's body, included for BN 6 and 12 with its functions named name_wBN, is methods
-// of WideFloat<BN> (wide_precision_arithmetic.rs) and the generic hyperbolicInWords,
+// In Rust: C's body, included for BN 6 and 12 with its functions named W(name), is methods
+// of Base2Float<BN> (base2_float_arithmetic.rs) and the generic hyperbolicInWords,
 // trigPiInWords, trigInWords and angleInWords; C's out-parameter is the Option returned.
 
+use super::base2_float_arithmetic::{
+    Base2Float, atanDouble, divideTwoWords, floorToInteger, logDouble,
+};
+use super::base2_float_tables::{
+    BASE2_FLOAT_INV_PI, BASE2_FLOAT_INV_PI_WORDS, BASE2_FLOAT_LN2, BASE2_FLOAT_PI,
+};
 use super::fixed_point_exp_log::{
     fixedTen, wordsMultiply, wordsNegate, wordsShiftRight, wordsToUnsigned128,
 };
-use super::wide_precision_arithmetic::{
-    WideFloat, atanDouble, divideTwoWords, floorToInteger, logDouble,
-};
-use super::wide_precision_tables::{WIDE_INV_PI, WIDE_INV_PI_WORDS, WIDE_LN2, WIDE_PI};
 use super::*;
 use crate::primitive::*;
 
-/// The function of wide_precision_kernel.rs and fixed_point_hyperbolic.rs (C's WideHyperbolic).
+/// The function of base2_float_kernel.rs and fixed_point_hyperbolic.rs (C's HyperbolicFunction).
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum WideHyperbolic {
-    WIDE_SINH,
-    WIDE_COSH,
-    WIDE_TANH,
-    WIDE_ASINH,
-    WIDE_ACOSH,
-    WIDE_ATANH,
+pub(crate) enum HyperbolicFunction {
+    HYPERBOLIC_FUNCTION_SINH,
+    HYPERBOLIC_FUNCTION_COSH,
+    HYPERBOLIC_FUNCTION_TANH,
+    HYPERBOLIC_FUNCTION_ASINH,
+    HYPERBOLIC_FUNCTION_ACOSH,
+    HYPERBOLIC_FUNCTION_ATANH,
 }
 
 /// The half-revolution kernels: sin, cos, tan and cot of pi g, for g in (0, 1/4] after the
-/// exact reduction of d128_trig_pi.rs (C's WideTrigPi).
+/// exact reduction of d128_trig_pi.rs (C's TrigPiFunction).
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum WideTrigPi {
-    WIDE_SIN_PI,
-    WIDE_COS_PI,
-    WIDE_TAN_PI,
-    WIDE_COT_PI,
+pub(crate) enum TrigPiFunction {
+    TRIG_PI_FUNCTION_SIN,
+    TRIG_PI_FUNCTION_COS,
+    TRIG_PI_FUNCTION_TAN,
+    TRIG_PI_FUNCTION_COT,
 }
 
-/// C's WideTrig.
+/// C's TrigFunction.
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum WideTrig {
-    WIDE_SIN,
-    WIDE_COS,
-    WIDE_TAN,
+pub(crate) enum TrigFunction {
+    TRIG_FUNCTION_SIN,
+    TRIG_FUNCTION_COS,
+    TRIG_FUNCTION_TAN,
 }
 
-/// C's WideArc.
+/// C's ArcFunction.
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum WideArc {
-    WIDE_ATAN2,
-    WIDE_ASIN,
-    WIDE_ACOS,
+pub(crate) enum ArcFunction {
+    ARC_FUNCTION_ATAN2,
+    ARC_FUNCTION_ASIN,
+    ARC_FUNCTION_ACOS,
 }
 
-impl<const BN: usize> WideFloat<BN> {
+impl<const BN: usize> Base2Float<BN> {
     /// e^self, |self| below 2^20
-    fn exp(self) -> WideFloat<BN> {
+    fn exp(self) -> Base2Float<BN> {
         let a = self;
         if a.isZero() || (a.e < -64 * BN as i64) {
-            return WideFloat::of(1).add(a);
+            return Base2Float::of(1).add(a);
         }
         // C: 1.4426950408889634, the same double
         let k = floorToInteger(
-            (if a.e < -900 { WideFloat::of(0) } else { a }).toDouble() * core::f64::consts::LOG2_E
+            (if a.e < -900 { Base2Float::of(0) } else { a }).toDouble() * core::f64::consts::LOG2_E
                 + 0.5,
         );
         let mut r = a.sub(
-            WideFloat::load(&WIDE_LN2, 0)
+            Base2Float::load(&BASE2_FLOAT_LN2, 0)
                 .mulw(k.unsigned_abs())
                 .scale(0),
         );
         if k < 0 {
-            r = a.add(WideFloat::load(&WIDE_LN2, 0).mulw((-k) as u64));
+            r = a.add(Base2Float::load(&BASE2_FLOAT_LN2, 0).mulw((-k) as u64));
         }
         r.e -= 12;
-        let mut s = WideFloat::of(1);
+        let mut s = Base2Float::of(1);
         for n in (1..=(64 * BN / 12) as u64).rev() {
-            s = WideFloat::of(1).add(s.mul(r).divw(n));
+            s = Base2Float::of(1).add(s.mul(r).divw(n));
         }
         for _ in 0..12 {
             s = s.sqr();
@@ -94,7 +97,7 @@ impl<const BN: usize> WideFloat<BN> {
     }
 
     /// ln self, self > 0
-    fn ln(self) -> WideFloat<BN> {
+    fn ln(self) -> Base2Float<BN> {
         let mut a = self;
         let mut k = a.e;
         a.e = 0;
@@ -102,27 +105,27 @@ impl<const BN: usize> WideFloat<BN> {
             a.e = 1;
             k -= 1;
         }
-        let y = WideFloat::ofDouble(logDouble(a.toDouble()));
-        let t = a.mul(y.negate().exp()).sub(WideFloat::of(1));
-        let mut s = WideFloat::of(0);
+        let y = Base2Float::ofDouble(logDouble(a.toDouble()));
+        let t = a.mul(y.negate().exp()).sub(Base2Float::of(1));
+        let mut s = Base2Float::of(0);
         if !t.isZero() {
             for n in (1..=(64 * BN as i64 / -t.e + 2)).rev() {
-                s = WideFloat::of(1).divw(n as u64).sub(t.mul(s));
+                s = Base2Float::of(1).divw(n as u64).sub(t.mul(s));
             }
             s = s.mul(t);
         }
-        let mut l = WideFloat::load(&WIDE_LN2, 0).mulw(k.unsigned_abs());
+        let mut l = Base2Float::load(&BASE2_FLOAT_LN2, 0).mulw(k.unsigned_abs());
         l.neg = k < 0;
         // Near 1, where they would cancel, k is 0.
         l.add(y.add(s))
     }
 
     /// sin self, for 0 <= self <= pi/2
-    fn sin(self) -> WideFloat<BN> {
+    fn sin(self) -> Base2Float<BN> {
         let q = self.sqr();
-        let mut s = WideFloat::of(1);
+        let mut s = Base2Float::of(1);
         for n in (1..=(12 * BN as u64 + 12)).rev() {
-            s = WideFloat::of(1).sub(q.mul(s).divw(2 * n * (2 * n + 1)));
+            s = Base2Float::of(1).sub(q.mul(s).divw(2 * n * (2 * n + 1)));
         }
         self.mul(s)
     }
@@ -130,24 +133,24 @@ impl<const BN: usize> WideFloat<BN> {
     /// atan self, for 0 <= self <= 1: y + atan((t cos y - sin y) / (cos y + t sin y)), y =
     /// atan t in double. A t below 2^-64 BN is its own arctangent to more than BN words (atan t
     /// = t - t^3/3 + ...).
-    fn atan(self) -> WideFloat<BN> {
+    fn atan(self) -> Base2Float<BN> {
         let mut t = self;
         if t.isZero() || (t.e < -64 * BN as i64) {
             return t;
         }
-        let y = WideFloat::ofDouble(atanDouble(t.toDouble()));
+        let y = Base2Float::ofDouble(atanDouble(t.toDouble()));
         if !y.isZero() {
             let sn = y.sin();
-            let cs = WideFloat::load(&WIDE_PI, 1).sub(y).sin();
+            let cs = Base2Float::load(&BASE2_FLOAT_PI, 1).sub(y).sin();
             t = t.mul(cs).sub(sn).div(cs.add(t.mul(sn)));
         }
         if t.isZero() {
             return y;
         }
         let q = t.sqr();
-        let mut s = WideFloat::of(0); // t is below 2^-45
+        let mut s = Base2Float::of(0); // t is below 2^-45
         for n in (0..=(64 * BN as i64 / (-2 * t.e) + 2)).rev() {
-            s = WideFloat::of(1).divw((2 * n + 1) as u64).sub(q.mul(s));
+            s = Base2Float::of(1).divw((2 * n + 1) as u64).sub(q.mul(s));
         }
         y.add(t.mul(s))
     }
@@ -226,34 +229,34 @@ impl<const BN: usize> WideFloat<BN> {
     }
 }
 
-/// fn of |x| = c 10^q, below 10^5 for sinh and cosh, in BN words (C's hyperbolic_wBN).
+/// fn of |x| = c 10^q, below 10^5 for sinh and cosh, in BN words (C's W(hyperbolic)).
 fn hyperbolicInWords<const BN: usize>(
-    fn_: WideHyperbolic,
+    fn_: HyperbolicFunction,
     neg: bool,
     c: u128,
     q: i64,
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> Option<D128> {
-    let x = WideFloat::<BN>::of128(c).pow10(q);
-    let one = WideFloat::<BN>::of(1);
-    let mut v: WideFloat<BN>;
-    let mut safe = 64 * BN as i64 - 80; // WIDE_SAFE
-    if (fn_ == WideHyperbolic::WIDE_SINH)
-        || (fn_ == WideHyperbolic::WIDE_COSH)
-        || (fn_ == WideHyperbolic::WIDE_TANH)
+    let x = Base2Float::<BN>::of128(c).pow10(q);
+    let one = Base2Float::<BN>::of(1);
+    let mut v: Base2Float<BN>;
+    let mut safe = 64 * BN as i64 - 80; // BASE2_FLOAT_SAFE_BIT_COUNT
+    if (fn_ == HyperbolicFunction::HYPERBOLIC_FUNCTION_SINH)
+        || (fn_ == HyperbolicFunction::HYPERBOLIC_FUNCTION_COSH)
+        || (fn_ == HyperbolicFunction::HYPERBOLIC_FUNCTION_TANH)
     {
         let e = x.exp();
         let i = e.inv();
         let sum = e.add(i);
         let diff = e.sub(i);
-        if fn_ != WideHyperbolic::WIDE_COSH {
+        if fn_ != HyperbolicFunction::HYPERBOLIC_FUNCTION_COSH {
             safe -= e.e - diff.e; // for a small x
         }
-        v = if fn_ == WideHyperbolic::WIDE_TANH {
+        v = if fn_ == HyperbolicFunction::HYPERBOLIC_FUNCTION_TANH {
             diff.div(sum)
         } else {
-            (if fn_ == WideHyperbolic::WIDE_SINH {
+            (if fn_ == HyperbolicFunction::HYPERBOLIC_FUNCTION_SINH {
                 diff
             } else {
                 sum
@@ -268,15 +271,15 @@ fn hyperbolicInWords<const BN: usize>(
             0
         };
         let mut less = if unit != 0 {
-            WideFloat::<BN>::of128(unit.abs_diff(c)).pow10(q)
+            Base2Float::<BN>::of128(unit.abs_diff(c)).pow10(q)
         } else {
             x.sub(one)
         };
         less.neg = false;
-        if fn_ == WideHyperbolic::WIDE_ATANH {
+        if fn_ == HyperbolicFunction::HYPERBOLIC_FUNCTION_ATANH {
             v = one.add(x).div(less).ln().scale(-1);
         } else {
-            let sq = if fn_ == WideHyperbolic::WIDE_ACOSH {
+            let sq = if fn_ == HyperbolicFunction::HYPERBOLIC_FUNCTION_ACOSH {
                 less.mul(x.add(one))
             } else {
                 x.sqr().add(one)
@@ -292,9 +295,9 @@ fn hyperbolicInWords<const BN: usize>(
 }
 
 /// fn of pi g, g = n 10^-k / 2^a in (0, 1/4]: sin pi g, and cos pi g as sin pi (1/2 - g)
-/// (C's trigPi_wBN).
+/// (C's W(trigPi)).
 fn trigPiInWords<const BN: usize>(
-    fn_: WideTrigPi,
+    fn_: TrigPiFunction,
     neg: bool,
     n: u128,
     k: i64,
@@ -302,34 +305,34 @@ fn trigPiInWords<const BN: usize>(
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> Option<D128> {
-    let g = WideFloat::<BN>::of128(n).pow10(-k).scale(-a);
-    let pi = WideFloat::<BN>::load(&WIDE_PI, 2);
+    let g = Base2Float::<BN>::of128(n).pow10(-k).scale(-a);
+    let pi = Base2Float::<BN>::load(&BASE2_FLOAT_PI, 2);
     let sn = pi.mul(g).sin();
     let mut v = sn;
-    if fn_ != WideTrigPi::WIDE_SIN_PI {
-        let cs = pi.mul(WideFloat::of(1).scale(-1).sub(g)).sin();
-        v = if fn_ == WideTrigPi::WIDE_COS_PI {
+    if fn_ != TrigPiFunction::TRIG_PI_FUNCTION_SIN {
+        let cs = pi.mul(Base2Float::of(1).scale(-1).sub(g)).sin();
+        v = if fn_ == TrigPiFunction::TRIG_PI_FUNCTION_COS {
             cs
-        } else if fn_ == WideTrigPi::WIDE_TAN_PI {
+        } else if fn_ == TrigPiFunction::TRIG_PI_FUNCTION_TAN {
             sn.div(cs)
         } else {
             cs.div(sn)
         };
     }
     v.neg = neg;
-    v.round(64 * BN as i64 - 80, rounding, ctxnull) // WIDE_SAFE
+    v.round(64 * BN as i64 - 80, rounding, ctxnull) // BASE2_FLOAT_SAFE_BIT_COUNT
 }
 
 /// x / pi, plus 1/2 if asked, is k + f. Returns f's distance to the nearest integer, whether k
 /// is odd, whether f is above 1/2, and 1/2 less that distance. |x| = c 10^q at least 10^-21.
 /// The 7 words beyond BN cover 126 bits that a distance can lose, 70 for a small x, and c's
-/// 113 (C's turns_wBN).
+/// 113 (C's W(turns)).
 fn turns<const BN: usize>(
     c: u128,
     q: i64,
     plusHalf: bool,
-) -> (WideFloat<BN>, bool, bool, WideFloat<BN>) {
-    let mut w = [0u64; WIDE_INV_PI_WORDS + 2];
+) -> (Base2Float<BN>, bool, bool, Base2Float<BN>) {
+    let mut w = [0u64; BASE2_FLOAT_INV_PI_WORDS + 2];
     let cw = [c as u64, (c >> 64) as u64];
     // log2(10) / 64 is below 10 / 192
     let n = BN
@@ -339,7 +342,13 @@ fn turns<const BN: usize>(
         } else {
             0
         });
-    wordsMultiply(&mut w, &WIDE_INV_PI[WIDE_INV_PI_WORDS - n..], n, &cw, 2);
+    wordsMultiply(
+        &mut w,
+        &BASE2_FLOAT_INV_PI[BASE2_FLOAT_INV_PI_WORDS - n..],
+        n,
+        &cw,
+        2,
+    );
     let mut q = q;
     while q < 0 {
         let t = if q > -19 { -q } else { 19 };
@@ -373,42 +382,42 @@ fn turns<const BN: usize>(
     if above {
         wordsNegate(&mut w, n);
     }
-    let d = WideFloat::<BN>::norm(&w, n, 0, false);
+    let d = Base2Float::<BN>::norm(&w, n, 0, false);
     wordsNegate(&mut w, n);
     w[n - 1] ^= 1u64 << 63;
-    let toHalf = WideFloat::<BN>::norm(&w, n, 0, false);
+    let toHalf = Base2Float::<BN>::norm(&w, n, 0, false);
     (d, odd, above, toHalf)
 }
 
-/// sin, cos or tan of x = (-1)^xneg c 10^q: decimal128-c-libbid's trig (C's trig_wBN).
+/// sin, cos or tan of x = (-1)^xneg c 10^q: decimal128-c-libbid's trig (C's W(trig)).
 fn trigInWords<const BN: usize>(
-    fn_: WideTrig,
+    fn_: TrigFunction,
     xneg: bool,
     c: u128,
     q: i64,
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> Option<D128> {
-    let pi = WideFloat::<BN>::load(&WIDE_PI, 2);
-    let (d, odd, above, toHalf) = turns::<BN>(c, q, fn_ == WideTrig::WIDE_COS);
+    let pi = Base2Float::<BN>::load(&BASE2_FLOAT_PI, 2);
+    let (d, odd, above, toHalf) = turns::<BN>(c, q, fn_ == TrigFunction::TRIG_FUNCTION_COS);
     let mut v = pi.mul(d).sin();
-    if fn_ == WideTrig::WIDE_TAN {
+    if fn_ == TrigFunction::TRIG_FUNCTION_TAN {
         v = v.div(pi.mul(toHalf).sin());
     }
     v.neg = match fn_ {
-        WideTrig::WIDE_SIN => xneg != odd,
-        WideTrig::WIDE_COS => odd,
-        WideTrig::WIDE_TAN => xneg != above,
+        TrigFunction::TRIG_FUNCTION_SIN => xneg != odd,
+        TrigFunction::TRIG_FUNCTION_COS => odd,
+        TrigFunction::TRIG_FUNCTION_TAN => xneg != above,
     };
-    v.round(64 * BN as i64 - 80, rounding, ctxnull) // WIDE_SAFE
+    v.round(64 * BN as i64 - 80, rounding, ctxnull) // BASE2_FLOAT_SAFE_BIT_COUNT
 }
 
 /// The angle of the point (xc 10^xq, yc 10^yq), or of (-xc 10^xq, yc 10^yq) if left, in
 /// radians, or divided by pi if pi. Not both are 0. For asin and acos, where one of them is at
 /// most 1 (the other's c and q are not used), the other is the root of 1 less its square,
-/// which is exact for an argument near 1 (C's angle_wBN).
+/// which is exact for an argument near 1 (C's W(angle)).
 fn angleInWords<const BN: usize>(
-    fn_: WideArc,
+    fn_: ArcFunction,
     pi: bool,
     neg: bool,
     left: bool,
@@ -419,46 +428,58 @@ fn angleInWords<const BN: usize>(
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> Option<D128> {
-    let mut y = WideFloat::<BN>::of128(yc).pow10(yq);
-    let mut x = WideFloat::<BN>::of128(xc).pow10(xq);
-    let one = WideFloat::<BN>::of(1);
-    if fn_ != WideArc::WIDE_ATAN2 {
-        let a = if fn_ == WideArc::WIDE_ASIN { y } else { x };
-        let c = if fn_ == WideArc::WIDE_ASIN { yc } else { xc };
-        let q = if fn_ == WideArc::WIDE_ASIN { yq } else { xq };
+    let mut y = Base2Float::<BN>::of128(yc).pow10(yq);
+    let mut x = Base2Float::<BN>::of128(xc).pow10(xq);
+    let one = Base2Float::<BN>::of(1);
+    if fn_ != ArcFunction::ARC_FUNCTION_ATAN2 {
+        let a = if fn_ == ArcFunction::ARC_FUNCTION_ASIN {
+            y
+        } else {
+            x
+        };
+        let c = if fn_ == ArcFunction::ARC_FUNCTION_ASIN {
+            yc
+        } else {
+            xc
+        };
+        let q = if fn_ == ArcFunction::ARC_FUNCTION_ASIN {
+            yq
+        } else {
+            xq
+        };
         let mut less = one.sub(a);
         if (q <= 0) && (q >= -34) {
-            less = WideFloat::of128(fixedTen(-q).wrapping_sub(c)).pow10(q); // exact, near 1
+            less = Base2Float::of128(fixedTen(-q).wrapping_sub(c)).pow10(q); // exact, near 1
         }
         let root = less.mul(one.add(a)).sqrt();
-        if fn_ == WideArc::WIDE_ASIN {
+        if fn_ == ArcFunction::ARC_FUNCTION_ASIN {
             x = root;
         } else {
             y = root;
         }
     }
     let d = x.sub(y);
-    let half = WideFloat::<BN>::load(&WIDE_PI, 1);
+    let half = Base2Float::<BN>::load(&BASE2_FLOAT_PI, 1);
     let mut v = if d.neg {
         half.sub(x.div(y).atan())
     } else {
         y.div(x).atan()
     };
     if left {
-        v = WideFloat::load(&WIDE_PI, 2).sub(v);
+        v = Base2Float::load(&BASE2_FLOAT_PI, 2).sub(v);
     }
     if pi {
-        v = v.div(WideFloat::load(&WIDE_PI, 2));
+        v = v.div(Base2Float::load(&BASE2_FLOAT_PI, 2));
     }
     v.neg = neg;
-    v.round(64 * BN as i64 - 80, rounding, ctxnull) // WIDE_SAFE
+    v.round(64 * BN as i64 - 80, rounding, ctxnull) // BASE2_FLOAT_SAFE_BIT_COUNT
 }
 
 /// fn of x = (-1)^neg c 10^q, correctly rounded, with every flag. |x| below 10^5 for sinh
 /// and cosh; not 0, and inside the domain (acosh: x > 1; atanh: |x| < 1); not an exact
 /// result.
-pub(crate) fn widePrecisionHyperbolic(
-    fn_: WideHyperbolic,
+pub(crate) fn base2FloatHyperbolic(
+    fn_: HyperbolicFunction,
     neg: bool,
     c: u128,
     q: i64,
@@ -478,8 +499,8 @@ pub(crate) fn widePrecisionHyperbolic(
 /// fn of pi g, g = n 10^-k / 2^a (n nonzero, k at least 1, a 0 or 1) in (0, 1/4], with the
 /// sign neg, correctly rounded, with every flag. Never an exact result (d128_trig_pi.rs takes
 /// those), and for cos, g at least 10^-18 (d128_trig_pi.rs nudges 1 below that).
-pub(crate) fn widePrecisionTrigPi(
-    fn_: WideTrigPi,
+pub(crate) fn base2FloatTrigPi(
+    fn_: TrigPiFunction,
     neg: bool,
     n: u128,
     k: i64,
@@ -499,8 +520,8 @@ pub(crate) fn widePrecisionTrigPi(
 
 /// sin, cos or tan of x = (-1)^xneg c 10^q, c nonzero and |x| at least 10^-21, correctly
 /// rounded, with every flag.
-pub(crate) fn widePrecisionTrig(
-    fn_: WideTrig,
+pub(crate) fn base2FloatTrig(
+    fn_: TrigFunction,
     xneg: bool,
     c: u128,
     q: i64,
@@ -522,8 +543,8 @@ pub(crate) fn widePrecisionTrig(
 /// is atan2(y, 1)); for asin, y = c 10^q is the argument and x the root of 1 - y^2; for acos, x
 /// is |argument| and y the root of 1 - x^2. Not both of x and y are 0; asin and acos of an
 /// argument below 1 in magnitude; never an exact result.
-pub(crate) fn widePrecisionAngle(
-    fn_: WideArc,
+pub(crate) fn base2FloatAngle(
+    fn_: ArcFunction,
     pi: bool,
     neg: bool,
     left: bool,

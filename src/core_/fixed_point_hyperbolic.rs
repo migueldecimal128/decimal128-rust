@@ -3,10 +3,10 @@
 
 // sinh, cosh and tanh on the fixed-point e^x of fixed_point_exp_log.rs (expCore), asinh, acosh
 // and atanh on its ln(1 + v) (lnCore), with short series near 0 and a 4-word binary floating
-// point (wide_precision_arithmetic.rs) between them. Like fixed_point_elementary.rs's
+// point (base2_float_arithmetic.rs) between them. Like fixed_point_elementary.rs's
 // functions, each returns Some(the correctly rounded result), with its flags in ctxnull, when
 // its error bound decides the rounding, and None, with no flags, when it does not; the caller
-// then takes the wide-precision kernel (wide_precision_kernel.rs).
+// then takes the base-2 float kernel (base2_float_kernel.rs).
 //
 // Ported from decimal128-c e8ef54e (core/src/FixedPointHyperbolic.c).
 //
@@ -17,40 +17,40 @@
 // 2^-250 at each step. lnCore's s = ln v has an absolute error below 6 of its 192 fraction
 // bits, 2^-189.4, all told.
 //
-// In Rust: C's out-parameters are return values (Option of the result), C's wf at 4 words is
-// FourWordFloat, and C's word pointers are slices.
+// In Rust: C's out-parameters are return values (Option of the result), C's Base2Float256 is
+// Base2Float<4>, and C's word pointers are slices.
 
+use super::base2_float_arithmetic::{Base2Float, floorToInteger};
+use super::base2_float_kernel::HyperbolicFunction;
 use super::elementary_tables::{FIXED_LN2, FIXED_LN10};
 use super::fixed_point_elementary::{fixedDecimal, fixedNudge, roundFixed};
 use super::fixed_point_exp_log::{
     FixedThreeWords, addMultiple, expCore, expFixed, fixedTen, lnCore, toFixed,
 };
-use super::wide_precision_arithmetic::{WideFloat, floorToInteger};
-use super::wide_precision_kernel::WideHyperbolic;
 use super::*;
 use crate::primitive::*;
 
-/// The 4-word binary floating point (C's wf with BN 4).
-type FourWordFloat = WideFloat<4>;
+/// The 4-word binary floating point (C's Base2Float256).
+type Base2Float256 = Base2Float<4>;
 
 /// |x| = c 10^q as a 4-word number, from c times or divided by 19 digits at a time: |q| at
 /// most 76.
 #[inline(always)]
-fn decimalValue(c: u128, q: i64) -> FourWordFloat {
-    FourWordFloat::of128(c).pow10(q)
+fn decimalValue(c: u128, q: i64) -> Base2Float256 {
+    Base2Float256::of128(c).pow10(q)
 }
 
 /// y 10^k from expCore: y has 188 fraction bits.
 #[inline(always)]
-fn expValue(y: FixedThreeWords, k: i64) -> FourWordFloat {
+fn expValue(y: FixedThreeWords, k: i64) -> Base2Float256 {
     let w = [0, 0, y.w0, y.w1, y.w2];
-    FourWordFloat::norm(&w, 5, 4, false).pow10(k)
+    Base2Float256::norm(&w, 5, 4, false).pow10(k)
 }
 
 /// v, at least 10^-42 and below 2^128, rounded, its error being below 2^-window of a unit.
 #[inline(always)]
 fn roundValue(
-    v: FourWordFloat,
+    v: Base2Float256,
     window: i64,
     neg: bool,
     rounding: Round,
@@ -68,7 +68,7 @@ fn roundValue(
 
 /// s = ln v, for v at least 1: 192 fraction bits and a whole word.
 #[inline(always)]
-fn lnOfValue(v: FourWordFloat, s: &mut [u64; 4]) {
+fn lnOfValue(v: Base2Float256, s: &mut [u64; 4]) {
     // v = 2^(e - 1) (1 + f), f being the 192 bits after the first
     let mut f = [
         (v.w[1] << 1) | (v.w[0] >> 63),
@@ -137,8 +137,8 @@ fn roundLog(
 
 /// sinh x / x = 1 + x^2/3! + x^4/5! + ...
 #[inline(always)]
-fn sinhOverX(x2: FourWordFloat) -> FourWordFloat {
-    let one = FourWordFloat::of(1);
+fn sinhOverX(x2: Base2Float256) -> Base2Float256 {
+    let one = Base2Float256::of(1);
     let mut s = one;
     for n in (1..=7u64).rev() {
         s = one.add(x2.mul(s).divw((2 * n) * (2 * n + 1)));
@@ -148,8 +148,8 @@ fn sinhOverX(x2: FourWordFloat) -> FourWordFloat {
 
 /// cosh x = 1 + x^2/2! + x^4/4! + ...
 #[inline(always)]
-fn coshSeries(x2: FourWordFloat) -> FourWordFloat {
-    let one = FourWordFloat::of(1);
+fn coshSeries(x2: Base2Float256) -> Base2Float256 {
+    let one = Base2Float256::of(1);
     let mut s = one;
     for n in (1..=7u64).rev() {
         s = one.add(x2.mul(s).divw((2 * n - 1) * (2 * n)));
@@ -160,8 +160,8 @@ fn coshSeries(x2: FourWordFloat) -> FourWordFloat {
 /// asinh x / x = 1 - x^2/6 + 3x^4/40 - ..., the ratio of the terms being -x^2 (2n - 1)^2 /
 /// (2n (2n + 1))
 #[inline(always)]
-fn asinhOverX(x2: FourWordFloat) -> FourWordFloat {
-    let one = FourWordFloat::of(1);
+fn asinhOverX(x2: Base2Float256) -> Base2Float256 {
+    let one = Base2Float256::of(1);
     let mut s = one;
     for n in (1..=7u64).rev() {
         s = one.sub(
@@ -175,8 +175,8 @@ fn asinhOverX(x2: FourWordFloat) -> FourWordFloat {
 
 /// atanh x / x = 1 + x^2/3 + x^4/5 + ..., the ratio of the terms being x^2 (2n - 1) / (2n + 1)
 #[inline(always)]
-fn atanhOverX(x2: FourWordFloat) -> FourWordFloat {
-    let one = FourWordFloat::of(1);
+fn atanhOverX(x2: Base2Float256) -> Base2Float256 {
+    let one = Base2Float256::of(1);
     let mut s = one;
     for n in (1..=7u64).rev() {
         s = one.add(x2.mul(s).mulw(2 * n - 1).divw(2 * n + 1));
@@ -189,18 +189,18 @@ fn atanhOverX(x2: FourWordFloat) -> FourWordFloat {
 /// that wide for a short x, whose first terms can be exact in 34 digits: cosh 4E-16 = 1 +
 /// 8E-32 + 6.7E-64.
 fn nearZero(
-    fn_: WideHyperbolic,
+    fn_: HyperbolicFunction,
     neg: bool,
-    x: FourWordFloat,
+    x: Base2Float256,
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> Option<D128> {
     let x2 = x.sqr();
     let v = match fn_ {
-        WideHyperbolic::WIDE_SINH => x.mul(sinhOverX(x2)),
-        WideHyperbolic::WIDE_COSH => coshSeries(x2),
-        WideHyperbolic::WIDE_TANH => x.mul(sinhOverX(x2)).div(coshSeries(x2)),
-        WideHyperbolic::WIDE_ASINH => x.mul(asinhOverX(x2)),
+        HyperbolicFunction::HYPERBOLIC_FUNCTION_SINH => x.mul(sinhOverX(x2)),
+        HyperbolicFunction::HYPERBOLIC_FUNCTION_COSH => coshSeries(x2),
+        HyperbolicFunction::HYPERBOLIC_FUNCTION_TANH => x.mul(sinhOverX(x2)).div(coshSeries(x2)),
+        HyperbolicFunction::HYPERBOLIC_FUNCTION_ASINH => x.mul(asinhOverX(x2)),
         _ => x.mul(atanhOverX(x2)), // atanh
     };
     roundValue(v, 130, neg, rounding, ctxnull)
@@ -208,7 +208,7 @@ fn nearZero(
 
 /// sinh, cosh and tanh
 fn expBased(
-    fn_: WideHyperbolic,
+    fn_: HyperbolicFunction,
     neg: bool,
     c: u128,
     q: i64,
@@ -221,7 +221,7 @@ fn expBased(
         // below 2^-16
         return nearZero(fn_, neg, decimalValue(c, q), rounding, ctxnull);
     }
-    if fn_ == WideHyperbolic::WIDE_TANH {
+    if fn_ == HyperbolicFunction::HYPERBOLIC_FUNCTION_TANH {
         if o[4] >= 40 {
             // 1 - 2e^-2|x| (1 - ...), and 2e^-80 is below half a unit below 1
             return Some(fixedNudge(neg, 1, 0, false, rounding, ctxnull));
@@ -233,7 +233,7 @@ fn expBased(
         }
         o[0] <<= 1;
         let (y, k) = expCore(&mut o, false)?;
-        let one = FourWordFloat::of(1);
+        let one = Base2Float256::of(1);
         let t = one.sub(expValue(y, k).add(one).inv().scale(1));
         return roundValue(t, 69 + t.e, neg, rounding, ctxnull);
     }
@@ -260,7 +260,7 @@ fn expBased(
     let e1 = expValue(y1, k1);
     let e2 = expValue(y2, k2);
     let sum = e1.add(e2);
-    if fn_ == WideHyperbolic::WIDE_COSH {
+    if fn_ == HyperbolicFunction::HYPERBOLIC_FUNCTION_COSH {
         return roundValue(sum.scale(-1), 69, false, rounding, ctxnull);
     }
     let d = e1.sub(e2);
@@ -269,7 +269,7 @@ fn expBased(
 
 /// asinh, acosh and atanh
 fn lnBased(
-    fn_: WideHyperbolic,
+    fn_: HyperbolicFunction,
     neg: bool,
     c: u128,
     q: i64,
@@ -284,11 +284,11 @@ fn lnBased(
         return roundLog(&mut s, false, neg, rounding, ctxnull);
     }
     let x = decimalValue(c, q);
-    let one = FourWordFloat::of(1);
-    if (fn_ != WideHyperbolic::WIDE_ACOSH) && (x.e <= -16) {
+    let one = Base2Float256::of(1);
+    if (fn_ != HyperbolicFunction::HYPERBOLIC_FUNCTION_ACOSH) && (x.e <= -16) {
         return nearZero(fn_, neg, x, rounding, ctxnull); // below 2^-16
     }
-    if fn_ == WideHyperbolic::WIDE_ASINH {
+    if fn_ == HyperbolicFunction::HYPERBOLIC_FUNCTION_ASINH {
         lnOfValue(x.add(x.sqr().add(one).sqrt()), &mut s); // ln(|x| + sqrt(x^2 + 1))
         return roundLog(&mut s, false, neg, rounding, ctxnull);
     }
@@ -300,7 +300,7 @@ fn lnBased(
         x.sub(one)
     };
     less.neg = false;
-    if (fn_ == WideHyperbolic::WIDE_ACOSH) && (less.e <= -16) {
+    if (fn_ == HyperbolicFunction::HYPERBOLIC_FUNCTION_ACOSH) && (less.e <= -16) {
         // d = x - 1 below 2^-16: 2 asinh sqrt(d/2), as nearZero
         let half = less.scale(-1);
         let y = half.sqrt();
@@ -312,10 +312,10 @@ fn lnBased(
             ctxnull,
         );
     }
-    if fn_ == WideHyperbolic::WIDE_ACOSH {
+    if fn_ == HyperbolicFunction::HYPERBOLIC_FUNCTION_ACOSH {
         // ln(1 + d + sqrt(d (d + 2))), d = x - 1
         lnOfValue(
-            one.add(less.add(less.mul(less.add(FourWordFloat::of(2))).sqrt())),
+            one.add(less.add(less.mul(less.add(Base2Float256::of(2))).sqrt())),
             &mut s,
         );
         return roundLog(&mut s, false, false, rounding, ctxnull);
@@ -324,19 +324,19 @@ fn lnBased(
     roundLog(&mut s, true, neg, rounding, ctxnull)
 }
 
-/// fn of x = (-1)^neg c 10^q, for the x that widePrecisionHyperbolic takes and with |x| at
+/// fn of x = (-1)^neg c 10^q, for the x that base2FloatHyperbolic takes and with |x| at
 /// least 10^-20 (d128_hyperbolic.rs nudges smaller ones); tanh's |x| is below 100.
 pub(crate) fn fixedPointHyperbolic(
-    fn_: WideHyperbolic,
+    fn_: HyperbolicFunction,
     neg: bool,
     c: u128,
     q: i64,
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> Option<D128> {
-    if (fn_ == WideHyperbolic::WIDE_SINH)
-        || (fn_ == WideHyperbolic::WIDE_COSH)
-        || (fn_ == WideHyperbolic::WIDE_TANH)
+    if (fn_ == HyperbolicFunction::HYPERBOLIC_FUNCTION_SINH)
+        || (fn_ == HyperbolicFunction::HYPERBOLIC_FUNCTION_COSH)
+        || (fn_ == HyperbolicFunction::HYPERBOLIC_FUNCTION_TANH)
     {
         return expBased(fn_, neg, c, q, rounding, ctxnull);
     }

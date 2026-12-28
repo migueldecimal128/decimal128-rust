@@ -1,16 +1,18 @@
 // SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 
-// Binary floating point of BN 64-bit words: add, multiply, divide, square root and times a
-// power of ten, each right to a few last bits. Used at 6 and 12 words by the wide-precision
-// kernel (wide_precision_kernel.rs) and at 4 by the fixed-point hyperbolic functions
-// (fixed_point_hyperbolic.rs). Ported from decimal128-c e8ef54e
-// (core/src/WidePrecisionArithmeticBody.h), which ported it from decimal128-c-libbid 648b420
-// (src/bid_wide_impl.h). A number is (-1)^neg * 0.w * 2^e, with the top bit of w set, or
-// zero, with w all 0.
+// Base2Float256, Base2Float384 and Base2Float768: radix-2 floating point whose significand is
+// 4, 6 or 12 64-bit words (BN); the number is the significand width in bits. A number is
+// (-1)^neg * 0.w * 2^e, with the top bit of w set, or zero, with w all 0; e has no fixed
+// range, and there are no subnormals, infinities or NaNs. Not an IEEE 754 format.
+// The operations: add, multiply, divide, square root and times a power of ten, each right to a
+// few last bits. Used at 6 and 12 words by the base-2 float kernel (base2_float_kernel.rs) and
+// at 4 by the fixed-point hyperbolic and trig functions (fixed_point_hyperbolic.rs,
+// fixed_point_trig.rs). Ported from decimal128-c e8ef54e (core/src/Base2FloatBody.h, the name
+// since 6081d56), which ported it from decimal128-c-libbid 648b420 (src/bid_wide_impl.h).
 //
-// In Rust: C's body, included once for each BN with its functions named name_wBN, is one
-// generic type, WideFloat<BN>, whose methods keep C's names; C's temporary arrays, sized by
+// In Rust: C's body, included once for each width with its functions named W(name), is one
+// generic type, Base2Float<BN>, whose methods keep C's names; C's temporary arrays, sized by
 // BN, are arrays of the most words any BN needs (12), of which the first are used. C's
 // double functions are the same operations here: floor, frexp and ldexp in whole numbers
 // (exact, as C's are for these values), sqrt, log and atan through f64::sqrt, f64::ln and
@@ -25,11 +27,11 @@ use super::*;
 use crate::primitive::*;
 
 /// The most words of any BN, for the temporary arrays.
-const WIDE_MOST_WORDS: usize = 12;
+const BASE2_FLOAT_MOST_WORDS: usize = 12;
 
-/// (-1)^neg * 0.w * 2^e, w least significant word first (C's wf).
+/// (-1)^neg * 0.w * 2^e, w least significant word first (C's Base2Float).
 #[derive(Clone, Copy)]
-pub(crate) struct WideFloat<const BN: usize> {
+pub(crate) struct Base2Float<const BN: usize> {
     pub(crate) w: [u64; BN],
     pub(crate) e: i64,
     pub(crate) neg: bool,
@@ -149,7 +151,7 @@ pub(crate) fn divideTwoWords(hi: u64, lo: u64, d: u64) -> (u64, u64) {
 
 // MARK: - BN-word arithmetic
 
-impl<const BN: usize> WideFloat<BN> {
+impl<const BN: usize> Base2Float<BN> {
     #[inline(always)]
     pub(crate) fn isZero(&self) -> bool {
         self.w[BN - 1] == 0
@@ -157,8 +159,8 @@ impl<const BN: usize> WideFloat<BN> {
 
     /// The number w[0 .. n) * 2^(e - 64 n), n at least BN + 1, normalized.
     #[inline(always)]
-    pub(crate) fn norm(w: &[u64], n: usize, e: i64, neg: bool) -> WideFloat<BN> {
-        let mut r = WideFloat {
+    pub(crate) fn norm(w: &[u64], n: usize, e: i64, neg: bool) -> Base2Float<BN> {
+        let mut r = Base2Float {
             w: [0u64; BN],
             e: 0,
             neg: false,
@@ -194,24 +196,24 @@ impl<const BN: usize> WideFloat<BN> {
     }
 
     #[inline(always)]
-    pub(crate) fn of(v: i64) -> WideFloat<BN> {
-        let mut w = [0u64; WIDE_MOST_WORDS + 1];
+    pub(crate) fn of(v: i64) -> Base2Float<BN> {
+        let mut w = [0u64; BASE2_FLOAT_MOST_WORDS + 1];
         w[BN] = v.unsigned_abs();
-        WideFloat::norm(&w, BN + 1, 64, v < 0)
+        Base2Float::norm(&w, BN + 1, 64, v < 0)
     }
 
     #[inline(always)]
-    pub(crate) fn of128(c: u128) -> WideFloat<BN> {
-        let mut w = [0u64; WIDE_MOST_WORDS + 1];
+    pub(crate) fn of128(c: u128) -> Base2Float<BN> {
+        let mut w = [0u64; BASE2_FLOAT_MOST_WORDS + 1];
         w[BN] = (c >> 64) as u64;
         w[BN - 1] = c as u64;
-        WideFloat::norm(&w, BN + 1, 128, false)
+        Base2Float::norm(&w, BN + 1, 128, false)
     }
 
     /// The top BN words of a 12-word constant, times 2^e.
     #[inline(always)]
-    pub(crate) fn load(c: &[u64; 12], e: i64) -> WideFloat<BN> {
-        let mut r = WideFloat {
+    pub(crate) fn load(c: &[u64; 12], e: i64) -> Base2Float<BN> {
+        let mut r = Base2Float {
             w: [0u64; BN],
             e,
             neg: false,
@@ -221,61 +223,61 @@ impl<const BN: usize> WideFloat<BN> {
     }
 
     #[inline(always)]
-    pub(crate) fn mul(self, b: WideFloat<BN>) -> WideFloat<BN> {
-        let mut p = [0u64; 2 * WIDE_MOST_WORDS];
+    pub(crate) fn mul(self, b: Base2Float<BN>) -> Base2Float<BN> {
+        let mut p = [0u64; 2 * BASE2_FLOAT_MOST_WORDS];
         wordsMultiply(&mut p, &self.w, BN, &b.w, BN);
-        WideFloat::norm(&p, 2 * BN, self.e + b.e, self.neg != b.neg)
+        Base2Float::norm(&p, 2 * BN, self.e + b.e, self.neg != b.neg)
     }
 
     /// self^2, the same as self.mul(self): the exact square, normalized (C's W(sqr)).
     #[inline(always)]
-    pub(crate) fn sqr(self) -> WideFloat<BN> {
-        let mut p = [0u64; 2 * WIDE_MOST_WORDS];
+    pub(crate) fn sqr(self) -> Base2Float<BN> {
+        let mut p = [0u64; 2 * BASE2_FLOAT_MOST_WORDS];
         wordsSquare(&mut p, &self.w, BN);
-        WideFloat::norm(&p, 2 * BN, 2 * self.e, false)
+        Base2Float::norm(&p, 2 * BN, 2 * self.e, false)
     }
 
     #[inline(always)]
-    pub(crate) fn mulw(self, m: u64) -> WideFloat<BN> {
-        let mut p = [0u64; WIDE_MOST_WORDS + 1];
+    pub(crate) fn mulw(self, m: u64) -> Base2Float<BN> {
+        let mut p = [0u64; BASE2_FLOAT_MOST_WORDS + 1];
         wordsMultiply(&mut p, &[m], 1, &self.w, BN);
-        WideFloat::norm(&p, BN + 1, self.e + 64, self.neg)
+        Base2Float::norm(&p, BN + 1, self.e + 64, self.neg)
     }
 
     #[inline(always)]
-    pub(crate) fn divw(self, d: u64) -> WideFloat<BN> {
-        let mut q = [0u64; WIDE_MOST_WORDS + 2];
+    pub(crate) fn divw(self, d: u64) -> Base2Float<BN> {
+        let mut q = [0u64; BASE2_FLOAT_MOST_WORDS + 2];
         let mut r: u64 = 0;
         for i in (0..BN + 2).rev() {
             (q[i], r) = divideTwoWords(r, if i >= 2 { self.w[i - 2] } else { 0 }, d);
         }
-        WideFloat::norm(&q, BN + 2, self.e, self.neg)
+        Base2Float::norm(&q, BN + 2, self.e, self.neg)
     }
 
     /// self / 10^k, k from 0 to 19: divw by 10^k with reciprocal multiplies, no divide
     #[inline(always)]
-    pub(crate) fn divPow10w(self, k: i64) -> WideFloat<BN> {
-        let mut q = [0u64; WIDE_MOST_WORDS + 2];
+    pub(crate) fn divPow10w(self, k: i64) -> Base2Float<BN> {
+        let mut q = [0u64; BASE2_FLOAT_MOST_WORDS + 2];
         let mut r: u64 = 0;
         for i in (0..BN + 2).rev() {
             (q[i], r) = udiv128_pow10(r, if i >= 2 { self.w[i - 2] } else { 0 }, k);
         }
-        WideFloat::norm(&q, BN + 2, self.e, self.neg)
+        Base2Float::norm(&q, BN + 2, self.e, self.neg)
     }
 
     #[inline(always)]
-    pub(crate) fn negate(mut self) -> WideFloat<BN> {
+    pub(crate) fn negate(mut self) -> Base2Float<BN> {
         self.neg = !self.neg;
         self
     }
 
     #[inline(always)]
-    pub(crate) fn scale(mut self, n: i64) -> WideFloat<BN> {
+    pub(crate) fn scale(mut self, n: i64) -> Base2Float<BN> {
         self.e += n;
         self
     }
 
-    pub(crate) fn add(self, b: WideFloat<BN>) -> WideFloat<BN> {
+    pub(crate) fn add(self, b: Base2Float<BN>) -> Base2Float<BN> {
         if self.isZero() {
             return b;
         }
@@ -286,9 +288,9 @@ impl<const BN: usize> WideFloat<BN> {
         if a.e - b.e > 64 * (BN as i64 + 1) {
             return a;
         }
-        let mut x = [0u64; WIDE_MOST_WORDS + 2];
-        let mut y = [0u64; WIDE_MOST_WORDS + 2];
-        let mut z = [0u64; WIDE_MOST_WORDS + 2];
+        let mut x = [0u64; BASE2_FLOAT_MOST_WORDS + 2];
+        let mut y = [0u64; BASE2_FLOAT_MOST_WORDS + 2];
+        let mut z = [0u64; BASE2_FLOAT_MOST_WORDS + 2];
         x[1..BN + 1].copy_from_slice(&a.w);
         y[1..BN + 1].copy_from_slice(&b.w);
         wordsShiftRight(&mut z, BN + 2, &y, BN + 2, a.e - b.e);
@@ -297,7 +299,7 @@ impl<const BN: usize> WideFloat<BN> {
             for i in 0..BN + 2 {
                 (x[i], c) = add64(x[i], z[i], c);
             }
-            return WideFloat::norm(&x, BN + 2, a.e + 64, a.neg);
+            return Base2Float::norm(&x, BN + 2, a.e + 64, a.neg);
         }
         for i in 0..BN + 2 {
             (x[i], c) = sub64(x[i], z[i], c);
@@ -305,11 +307,11 @@ impl<const BN: usize> WideFloat<BN> {
         if c != 0 {
             wordsNegate(&mut x, BN + 2);
         }
-        WideFloat::norm(&x, BN + 2, a.e + 64, a.neg != (c != 0))
+        Base2Float::norm(&x, BN + 2, a.e + 64, a.neg != (c != 0))
     }
 
     #[inline(always)]
-    pub(crate) fn sub(self, b: WideFloat<BN>) -> WideFloat<BN> {
+    pub(crate) fn sub(self, b: Base2Float<BN>) -> Base2Float<BN> {
         self.add(b.negate())
     }
 
@@ -324,30 +326,30 @@ impl<const BN: usize> WideFloat<BN> {
     }
 
     #[inline(always)]
-    pub(crate) fn ofDouble(d: f64) -> WideFloat<BN> {
+    pub(crate) fn ofDouble(d: f64) -> Base2Float<BN> {
         let (m, e) = fractionAndExponent(d);
-        WideFloat::of((m * f64::from_bits((1023 + 53) << 52)) as i64).scale(e - 53)
+        Base2Float::of((m * f64::from_bits((1023 + 53) << 52)) as i64).scale(e - 53)
     }
 
-    pub(crate) fn inv(mut self) -> WideFloat<BN> {
+    pub(crate) fn inv(mut self) -> Base2Float<BN> {
         let e = self.e;
         self.e = 0;
-        let mut r = WideFloat::ofDouble(1.0 / self.toDouble());
+        let mut r = Base2Float::ofDouble(1.0 / self.toDouble());
         let mut bits = 50;
         while bits < 64 * BN {
-            r = r.add(r.mul(WideFloat::of(1).sub(self.mul(r))));
+            r = r.add(r.mul(Base2Float::of(1).sub(self.mul(r))));
             bits *= 2;
         }
         r.scale(-e)
     }
 
     #[inline(always)]
-    pub(crate) fn div(self, b: WideFloat<BN>) -> WideFloat<BN> {
+    pub(crate) fn div(self, b: Base2Float<BN>) -> Base2Float<BN> {
         self.mul(b.inv())
     }
 
     /// self * 10^j
-    pub(crate) fn pow10(self, j: i64) -> WideFloat<BN> {
+    pub(crate) fn pow10(self, j: i64) -> Base2Float<BN> {
         let mut a = self;
         let mut n = if j < 0 { -j } else { j };
         if n <= 76 {
@@ -362,8 +364,8 @@ impl<const BN: usize> WideFloat<BN> {
             }
             return a;
         }
-        let mut r = WideFloat::of(1);
-        let mut p = WideFloat::of(10);
+        let mut r = Base2Float::of(1);
+        let mut p = Base2Float::of(10);
         while n > 0 {
             if (n & 1) != 0 {
                 r = r.mul(p);
@@ -375,16 +377,16 @@ impl<const BN: usize> WideFloat<BN> {
     }
 
     /// self >= 0
-    pub(crate) fn sqrt(mut self) -> WideFloat<BN> {
+    pub(crate) fn sqrt(mut self) -> Base2Float<BN> {
         if self.isZero() {
             return self;
         }
         let half = self.e >> 1;
         self.e &= 1;
-        let mut r = WideFloat::ofDouble(1.0 / sqrtDouble(self.toDouble()));
+        let mut r = Base2Float::ofDouble(1.0 / sqrtDouble(self.toDouble()));
         let mut bits = 50;
         while bits < 64 * BN {
-            let t = WideFloat::of(1).sub(self.mul(r.sqr()));
+            let t = Base2Float::of(1).sub(self.mul(r.sqr()));
             r = r.add(r.mul(t).scale(-1));
             bits *= 2;
         }

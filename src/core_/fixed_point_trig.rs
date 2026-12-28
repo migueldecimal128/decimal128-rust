@@ -11,16 +11,19 @@
 // the series alone; asin and acos through the root of 1 - a^2 by a Newton reciprocal root.
 // Like fixed_point_hyperbolic.rs's function, each returns Some(the correctly rounded result),
 // with its flags in ctxnull, when its error bound decides the rounding, and None, with no
-// result and no flags, when it does not; the caller then takes the wide-precision kernel
-// (wide_precision_kernel.rs).
+// result and no flags, when it does not; the caller then takes the base-2 float kernel
+// (base2_float_kernel.rs).
 //
 // Ported from decimal128-c c8ddff1, 4c4a943, 853412f and e54a7fb (core/src/FixedPointTrig.c,
 // core/include/FixedPointTrig.h).
 //
 // In Rust: C's out-parameters are return values (Option of the result), C's F3 is
-// FixedThreeWords and its f3_* functions those of fixed_point_exp_log.rs, C's wf at 4 words is
-// FourWordFloat, and C's word pointers are slices.
+// FixedThreeWords and its f3_* functions those of fixed_point_exp_log.rs, C's Base2Float256 is
+// Base2Float<4>, and C's word pointers are slices.
 
+use super::base2_float_arithmetic::{Base2Float, floorToInteger, sqrtDouble};
+use super::base2_float_kernel::{TrigFunction, TrigPiFunction};
+use super::base2_float_tables::BASE2_FLOAT_PI;
 use super::elementary_tables::{FIXED_FACT, FIXED_P10, FIXED_P10_SHIFT};
 use super::fixed_point_elementary::{fixedDecimal, fixedNudge, roundFixed};
 use super::fixed_point_exp_log::{
@@ -31,14 +34,11 @@ use super::fixed_point_exp_log::{
 use super::fixed_point_trig_tables::{
     TRIG_ATAN_MID, TRIG_INV_PI, TRIG_ODD_INV, TRIG_PI_OVER_4, TRIG_SIN, TRIG_VERS,
 };
-use super::wide_precision_arithmetic::{WideFloat, floorToInteger, sqrtDouble};
-use super::wide_precision_kernel::{WideTrig, WideTrigPi};
-use super::wide_precision_tables::WIDE_PI;
 use super::*;
 use crate::primitive::*;
 
-/// The 4-word binary floating point (C's wf with BN 4).
-type FourWordFloat = WideFloat<4>;
+/// The 4-word binary floating point (C's Base2Float256).
+type Base2Float256 = Base2Float<4>;
 
 /// 2^-64, 2^-128 and 2^64 (C's 0x1p-64, 0x1p-128 and 0x1p64).
 const TWO_TO_MINUS_64: f64 = f64::from_bits((1023 - 64) << 52);
@@ -49,7 +49,7 @@ const TWO_TO_64: f64 = f64::from_bits((1023 + 64) << 52);
 /// below 2^-(window + 114) (a 34-digit value is below 2^113 units).
 #[inline(always)]
 fn roundValue(
-    v: FourWordFloat,
+    v: Base2Float256,
     e10: i64,
     window: i64,
     neg: bool,
@@ -73,8 +73,8 @@ fn roundValue(
 /// sin t / t = 1 - t^2/3! + t^4/5! - ..., for t below 2^-9.9: ten terms leave out less than
 /// 2^-250.
 #[inline(always)]
-fn sinOverT(t2: FourWordFloat) -> FourWordFloat {
-    let one = FourWordFloat::of(1);
+fn sinOverT(t2: Base2Float256) -> Base2Float256 {
+    let one = Base2Float256::of(1);
     let mut s = one;
     for n in (1..=10u64).rev() {
         s = one.sub(t2.mul(s).divw((2 * n) * (2 * n + 1)));
@@ -84,8 +84,8 @@ fn sinOverT(t2: FourWordFloat) -> FourWordFloat {
 
 /// cos t = 1 - t^2/2! + t^4/4! - ...
 #[inline(always)]
-fn cosSeries(t2: FourWordFloat) -> FourWordFloat {
-    let one = FourWordFloat::of(1);
+fn cosSeries(t2: Base2Float256) -> Base2Float256 {
+    let one = Base2Float256::of(1);
     let mut s = one;
     for n in (1..=10u64).rev() {
         s = one.sub(t2.mul(s).divw((2 * n - 1) * (2 * n)));
@@ -244,9 +244,9 @@ fn roundWords(
     ))
 }
 
-/// fn of pi g for the g that widePrecisionTrigPi takes: for cos, at least 10^-18.
+/// fn of pi g for the g that base2FloatTrigPi takes: for cos, at least 10^-18.
 pub(crate) fn fixedPointTrigPi(
-    fn_: WideTrigPi,
+    fn_: TrigPiFunction,
     neg: bool,
     n: u128,
     k: i64,
@@ -257,13 +257,15 @@ pub(crate) fn fixedPointTrigPi(
     let sci = digitLen_u128(n as u64, (n >> 64) as u64) - k; // g is below 10^sci
     if sci <= -40 {
         // the series' second term is below 10^-79 of the first
-        if (fn_ != WideTrigPi::WIDE_SIN_PI) && (fn_ != WideTrigPi::WIDE_TAN_PI) {
+        if (fn_ != TrigPiFunction::TRIG_PI_FUNCTION_SIN)
+            && (fn_ != TrigPiFunction::TRIG_PI_FUNCTION_TAN)
+        {
             return None; // not taken: see the caller
         }
         // pi n / 2^a / 100, times 10^(2 - k), below 10^33 for fixedDecimal: sin a little
         // below, tan a little above
-        let v = FourWordFloat::load(&WIDE_PI, 2)
-            .mul(FourWordFloat::of128(n))
+        let v = Base2Float256::load(&BASE2_FLOAT_PI, 2)
+            .mul(Base2Float256::of128(n))
             .scale(-a)
             .divPow10w(2);
         return roundValue(v, 2 - k, 130, neg, rounding, ctxnull);
@@ -276,7 +278,7 @@ pub(crate) fn fixedPointTrigPi(
 /// fn of pi g, g = o / 2^sh in (0, 1/4], o of no words (at most 10) and at least 2^255, its
 /// relative error below 2^-rel.
 fn trigPiOfWords(
-    fn_: WideTrigPi,
+    fn_: TrigPiFunction,
     neg: bool,
     o: &[u64],
     no: usize,
@@ -295,7 +297,7 @@ fn trigPiOfWords(
     }
     let bits = 64 * top as i64 + bitLen_u64(o[top]); // g in [2^(bits - 1 - sh), 2^(bits - sh))
     let zg = sh - bits; // g = G 2^-zg, G in [1/2, 1)
-    if (fn_ == WideTrigPi::WIDE_COS_PI) && (zg >= 61) {
+    if (fn_ == TrigPiFunction::TRIG_PI_FUNCTION_COS) && (zg >= 61) {
         // 1 - (pi g)^2/2, below a tenth of a unit from 1
         return Some(fixedNudge(neg, 1, 0, false, rounding, ctxnull));
     }
@@ -348,8 +350,10 @@ fn trigPiOfWords(
     };
     let cap62 = if cap < 62 { cap } else { 62 };
     match fn_ {
-        WideTrigPi::WIDE_SIN_PI => roundWords(sn, 192 + zs, 0, cap62, neg, rounding, ctxnull),
-        WideTrigPi::WIDE_COS_PI => roundWords(
+        TrigPiFunction::TRIG_PI_FUNCTION_SIN => {
+            roundWords(sn, 192 + zs, 0, cap62, neg, rounding, ctxnull)
+        }
+        TrigPiFunction::TRIG_PI_FUNCTION_COS => roundWords(
             c,
             192,
             0,
@@ -358,7 +362,7 @@ fn trigPiOfWords(
             rounding,
             ctxnull,
         ),
-        WideTrigPi::WIDE_TAN_PI => {
+        TrigPiFunction::TRIG_PI_FUNCTION_TAN => {
             // sin / cos = 2 sin (1/(2 cos))
             roundWords(
                 fixedMultiply(sn, halfReciprocal(c)),
@@ -370,7 +374,7 @@ fn trigPiOfWords(
                 ctxnull,
             )
         }
-        WideTrigPi::WIDE_COT_PI => {
+        TrigPiFunction::TRIG_PI_FUNCTION_COT => {
             // cos / sin, sin normalized to [1/2, 1) by z
             let z = 64 - bitLen_u64(sn.w2);
             roundWords(
@@ -436,7 +440,7 @@ fn tenWordsSubtract(a: &[u64; 10], b: &[u64; 10]) -> [u64; 10] {
 /// a) of its last places: G scaled by 10^-k as wordsDecimal does (fixed_point_exp_log.rs), its
 /// relative error then 2^-250 more.
 fn trigPiOfFraction(
-    fn_: WideTrigPi,
+    fn_: TrigPiFunction,
     neg: bool,
     g: &[u64; 10],
     a: i64,
@@ -486,9 +490,9 @@ fn trigPiOfFraction(
 /// below 2^128: |x| / pi with 512 bits of 1/pi, its integer part split off exactly and its
 /// fraction folded as fixedPointTrigPi's caller does, then the same kernels. The bits a
 /// fraction loses near a multiple of pi/2 narrow the rounding window, so that a result it
-/// cannot decide goes to the wide-precision kernel (widePrecisionTrig).
+/// cannot decide goes to the base-2 float kernel (base2FloatTrig).
 pub(crate) fn fixedPointTrig(
-    fn_: WideTrig,
+    fn_: TrigFunction,
     xneg: bool,
     c: u128,
     q: i64,
@@ -512,13 +516,13 @@ pub(crate) fn fixedPointTrig(
     if k > 34 {
         // |x| below 1/10: g = |x| / pi
         let kn = match fn_ {
-            WideTrig::WIDE_SIN => WideTrigPi::WIDE_SIN_PI,
-            WideTrig::WIDE_COS => WideTrigPi::WIDE_COS_PI,
-            WideTrig::WIDE_TAN => WideTrigPi::WIDE_TAN_PI,
+            TrigFunction::TRIG_FUNCTION_SIN => TrigPiFunction::TRIG_PI_FUNCTION_SIN,
+            TrigFunction::TRIG_FUNCTION_COS => TrigPiFunction::TRIG_PI_FUNCTION_COS,
+            TrigFunction::TRIG_FUNCTION_TAN => TrigPiFunction::TRIG_PI_FUNCTION_TAN,
         };
         return trigPiOfFraction(
             kn,
-            if fn_ == WideTrig::WIDE_COS {
+            if fn_ == TrigFunction::TRIG_FUNCTION_COS {
                 false
             } else {
                 xneg
@@ -556,41 +560,41 @@ pub(crate) fn fixedPointTrig(
     let d = [0, 0, 0, 0, 0, 0, 0, 0, ten as u64, (ten >> 64) as u64];
     // sin pi (m + f) = (-1)^m sin pi f, cos likewise; tan has the period 1
     let mut neg = match fn_ {
-        WideTrig::WIDE_SIN => xneg != odd,
-        WideTrig::WIDE_COS => odd,
-        WideTrig::WIDE_TAN => xneg,
+        TrigFunction::TRIG_FUNCTION_SIN => xneg != odd,
+        TrigFunction::TRIG_FUNCTION_COS => odd,
+        TrigFunction::TRIG_FUNCTION_TAN => xneg,
     };
     let mut n2 = tenWordsShiftLeft1(&n);
     if tenWordsLess(&d, &n2) {
         // f above 1/2: sin pi (1 - f) = sin pi f, cos and tan change sign
         n = tenWordsSubtract(&d, &n);
         n2 = tenWordsShiftLeft1(&n);
-        if fn_ != WideTrig::WIDE_SIN {
+        if fn_ != TrigFunction::TRIG_FUNCTION_SIN {
             neg = !neg;
         }
     }
     let n4 = tenWordsShiftLeft1(&n2);
     let near = !tenWordsLess(&d, &n4); // f at most 1/4
     let kn = match fn_ {
-        WideTrig::WIDE_SIN => {
+        TrigFunction::TRIG_FUNCTION_SIN => {
             if near {
-                WideTrigPi::WIDE_SIN_PI
+                TrigPiFunction::TRIG_PI_FUNCTION_SIN
             } else {
-                WideTrigPi::WIDE_COS_PI
+                TrigPiFunction::TRIG_PI_FUNCTION_COS
             }
         }
-        WideTrig::WIDE_COS => {
+        TrigFunction::TRIG_FUNCTION_COS => {
             if near {
-                WideTrigPi::WIDE_COS_PI
+                TrigPiFunction::TRIG_PI_FUNCTION_COS
             } else {
-                WideTrigPi::WIDE_SIN_PI
+                TrigPiFunction::TRIG_PI_FUNCTION_SIN
             }
         }
-        WideTrig::WIDE_TAN => {
+        TrigFunction::TRIG_FUNCTION_TAN => {
             if near {
-                WideTrigPi::WIDE_TAN_PI
+                TrigPiFunction::TRIG_PI_FUNCTION_TAN
             } else {
-                WideTrigPi::WIDE_COT_PI
+                TrigPiFunction::TRIG_PI_FUNCTION_COT
             }
         }
     };
@@ -605,7 +609,7 @@ pub(crate) fn fixedPointTrig(
 /// window of 130 bits, for the short x whose series' first terms are exact in 34 digits and so
 /// leave the result too near a rounding boundary for fixedPointTrig.
 pub(crate) fn fixedPointTrigNearZero(
-    fn_: WideTrig,
+    fn_: TrigFunction,
     xneg: bool,
     c: u128,
     q: i64,
@@ -615,18 +619,18 @@ pub(crate) fn fixedPointTrigNearZero(
     // The series in x itself, each 4-word step within 2^-252 of it: R above 244, so the
     // window can be 130, as for the hyperbolic functions near 0. It must be that wide for a
     // short x, whose first terms can be exact in 34 digits: cos 1E-15 = 1 - 5E-31 + 4.2E-62.
-    let x = FourWordFloat::of128(c).pow10(q);
+    let x = Base2Float256::of128(c).pow10(q);
     let x2 = x.sqr();
     let v = match fn_ {
-        WideTrig::WIDE_SIN => x.mul(sinOverT(x2)),
-        WideTrig::WIDE_COS => cosSeries(x2),
-        WideTrig::WIDE_TAN => x.mul(sinOverT(x2)).div(cosSeries(x2)),
+        TrigFunction::TRIG_FUNCTION_SIN => x.mul(sinOverT(x2)),
+        TrigFunction::TRIG_FUNCTION_COS => cosSeries(x2),
+        TrigFunction::TRIG_FUNCTION_TAN => x.mul(sinOverT(x2)).div(cosSeries(x2)),
     };
     roundValue(
         v,
         0,
         130,
-        if fn_ == WideTrig::WIDE_COS {
+        if fn_ == TrigFunction::TRIG_FUNCTION_COS {
             false
         } else {
             xneg
@@ -924,12 +928,12 @@ pub(crate) fn fixedPointArcNearZero(
     // can be exact in 34 digits (asin 6E-16 = 6E-16 + 3.6E-47 + ...). t below 10^-3: 13 terms
     // leave out below t^28 < 2^-279 of it; each 4-word step is within 2^-252, so R is above
     // 244 and the window 130.
-    let t = FourWordFloat::of128(yc)
+    let t = Base2Float256::of128(yc)
         .pow10(q)
-        .div(FourWordFloat::of128(xc));
+        .div(Base2Float256::of128(xc));
     let t2 = t.sqr();
-    let one = FourWordFloat::of(1);
-    let mut s: FourWordFloat;
+    let one = Base2Float256::of(1);
+    let mut s: Base2Float256;
     if asin {
         // asin t = t (1 + t^2/6 (1 + 9 t^2/20 (1 + ...))), the ratios (2k - 1)^2 / (2k (2k + 1))
         s = one;

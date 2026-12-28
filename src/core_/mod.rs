@@ -26,6 +26,9 @@
 )]
 
 mod ascii_4_digits;
+mod base2_float_arithmetic;
+mod base2_float_kernel;
+mod base2_float_tables;
 #[cfg(feature = "std")]
 mod basic_finance;
 mod bexp_minmax;
@@ -88,9 +91,6 @@ mod residue;
 mod round;
 mod round05_up;
 mod u256_sqrt;
-mod wide_precision_arithmetic;
-mod wide_precision_kernel;
-mod wide_precision_tables;
 
 #[cfg(test)]
 mod tests;
