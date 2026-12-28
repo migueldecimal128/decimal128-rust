@@ -70,38 +70,38 @@ fn round_trip_all_cases() {
         );
         // Cross-check classification flags survived (paranoia).
         assert_eq!(
-            d128_isNAN(decoded),
-            d128_isNAN(original),
-            "isNAN mismatch in {name}"
+            d128_isNaN(decoded),
+            d128_isNaN(original),
+            "isNaN mismatch in {name}"
         );
         assert_eq!(
-            d128_isSNAN(decoded),
-            d128_isSNAN(original),
-            "isSNAN mismatch in {name}"
+            d128_isSignaling(decoded),
+            d128_isSignaling(original),
+            "isSignaling mismatch in {name}"
         );
         assert_eq!(
-            d128_isINF(decoded),
-            d128_isINF(original),
-            "isINF mismatch in {name}"
+            d128_isInfinite(decoded),
+            d128_isInfinite(original),
+            "isInfinite mismatch in {name}"
         );
         assert_eq!(
-            d128_isZER(decoded),
-            d128_isZER(original),
-            "isZER mismatch in {name}"
+            d128_isZero(decoded),
+            d128_isZero(original),
+            "isZero mismatch in {name}"
         );
         assert_eq!(
             d128_signFlag(decoded),
             d128_signFlag(original),
             "signFlag mismatch in {name}"
         );
-        if d128_isFNZ(original) {
+        if d128_isFiniteNonzero(original) {
             assert_eq!(
                 d128_qExp(decoded),
                 d128_qExp(original),
                 "qExp mismatch in {name}"
             );
         }
-        if d128_isNAN(original) {
+        if d128_isNaN(original) {
             assert!(
                 d128_nanPayload(decoded) == d128_nanPayload(original),
                 "NaN payload mismatch in {name}"

@@ -77,8 +77,8 @@ pub(crate) fn d128_exp10_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&
 // MARK: - Dispatch
 
 fn expDispatch(x: D128, base: i64, rounding: Round, ctxnull: Option<&Context>) -> D128 {
-    if d128_isFIN(x) {
-        if d128_isZER(x) {
+    if d128_isFinite(x) {
+        if d128_isZero(x) {
             return d128_fromInt64(1); // exp(±0) = 1 exactly
         }
         // |x| >= 10^6: the result overflows (x > 0) or underflows to 0 (x < 0).
@@ -121,10 +121,10 @@ fn expDispatch(x: D128, base: i64, rounding: Round, ctxnull: Option<&Context>) -
         };
         return roundUnroundedResult_ctxnull(r, rounding, ctxnull);
     }
-    if d128_isNAN(x) {
+    if d128_isNaN(x) {
         return ctxNanOperand1_ctxnull(ctxnull, x);
     }
-    verify!("", d128_isINF(x));
+    verify!("", d128_isInfinite(x));
     if d128_signFlag(x) {
         return d128_zero(false, 0); // exp(−∞) = +0
     }

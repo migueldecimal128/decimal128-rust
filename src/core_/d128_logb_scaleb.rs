@@ -19,13 +19,13 @@ use crate::primitive::*;
 /// | qNaN            | NaN (propagates, no flag)                 |
 /// | sNaN            | NaN, signals `invalidOperation`           |
 pub(crate) fn d128_logB_ctxnull(x: D128, ctxnull: Option<&Context>) -> D128 {
-    if d128_isZER(x) {
+    if d128_isZero(x) {
         return ctxSignalDivByZero_ctxnull(ctxnull, true);
     }
-    if d128_isFNZ(x) {
+    if d128_isFiniteNonzero(x) {
         return d128_fromInt64(d128_sciExp(x));
     }
-    if d128_isINF(x) {
+    if d128_isInfinite(x) {
         return D128_POS_INFINITY;
     }
     ctxNanOperand1_ctxnull(ctxnull, x)
@@ -56,7 +56,7 @@ pub(crate) fn d128_fromInt64QExp_ctxnull(n: i64, qExp: i64, ctxnull: Option<&Con
 ///
 /// Infinities pass through unchanged; sNaNs signal `invalid_operation`.
 pub(crate) fn d128_scaleB_ctxnull(x: D128, pow10Delta: i64, ctxnull: Option<&Context>) -> D128 {
-    if d128_isFIN(x) {
+    if d128_isFinite(x) {
         let pow10_delta_capped = i64::max(i64::min(pow10Delta, 100_000), -100_000);
         let q_new = d128_qExp(x) + pow10_delta_capped;
         let rounding = if let Some(c) = ctxnull {
@@ -86,7 +86,7 @@ pub(crate) fn d128_scaleB_ctxnull(x: D128, pow10Delta: i64, ctxnull: Option<&Con
             ctxnull,
         );
     }
-    if d128_isINF(x) {
+    if d128_isInfinite(x) {
         return x;
     }
     ctxNanOperand1_ctxnull(ctxnull, x)
@@ -100,19 +100,19 @@ pub(crate) fn d128_scaleB_ctxnull(x: D128, pow10Delta: i64, ctxnull: Option<&Con
 /// equal. For non-finite values: two infinities share a quantum; a NaN
 /// shares a quantum only with another NaN.
 pub(crate) fn d128_isSameQuantum(x: D128, other: D128) -> bool {
-    if d128_isFIN(x) {
-        return d128_isFIN(other) && d128_qExp(x) == d128_qExp(other);
+    if d128_isFinite(x) {
+        return d128_isFinite(other) && d128_qExp(x) == d128_qExp(other);
     }
-    if d128_isINF(x) {
-        return d128_isINF(other);
+    if d128_isInfinite(x) {
+        return d128_isInfinite(other);
     }
-    d128_isNAN(other)
+    d128_isNaN(other)
 }
 
 /// The quantum (encoded exponent) of a finite x. A non-finite x signals
 /// invalidOperation and returns the minimum integer as a sentinel.
 pub(crate) fn d128_quantumInt_ctxnull(x: D128, ctxnull: Option<&Context>) -> i64 {
-    if d128_isFIN(x) {
+    if d128_isFinite(x) {
         return d128_qExp(x);
     }
     let _ = ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::QUANTUM_OF_NON_FINITE, x);
@@ -220,7 +220,7 @@ pub(crate) fn d128_quantize_slow_rnd_ctxnull(
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> D128 {
-    if rounding != Round::ROUND_05_UP && d128_isFIN(x) && d128_isFIN(y) {
+    if rounding != Round::ROUND_05_UP && d128_isFinite(x) && d128_isFinite(y) {
         let q_target = d128_qExp(y);
         let d = q_target - d128_qExp(x);
         if ((d - 1) as u64) < 34 {
@@ -244,11 +244,11 @@ pub(crate) fn d128_quantize_general_rnd_ctxnull(
         let t = d128_quantize_general_rnd_ctxnull(x, y, Round::ROUND_TOWARD_ZERO, Some(&tz));
         return round05Up_finish_ctxnull(t, &tz, ctxnull);
     }
-    if d128_isNAN(x) || d128_isNAN(y) {
+    if d128_isNaN(x) || d128_isNaN(y) {
         return ctxNanOperand2_ctxnull(ctxnull, x, y);
     }
-    let x_inf = d128_isINF(x);
-    let y_inf = d128_isINF(y);
+    let x_inf = d128_isInfinite(x);
+    let y_inf = d128_isInfinite(y);
     if x_inf || y_inf {
         if x_inf && y_inf {
             return d128_infinity(d128_signFlag(x));

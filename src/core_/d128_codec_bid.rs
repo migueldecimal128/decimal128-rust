@@ -40,12 +40,12 @@ const PAYLOAD64_MAX: i64 = 999_999_999_999_999; // 10^15 - 1
 /// of the 110-bit trailing significand T. The low 64 bits hold the lower 64 bits
 /// of T.
 pub(crate) fn bid128Encode(d: D128) -> U128 {
-    let coeff: U128 = if d128_isFIN(d) {
+    let coeff: U128 = if d128_isFinite(d) {
         d128_u128(d)
-    } else if d128_isNAN(d) {
+    } else if d128_isNaN(d) {
         d128_nanPayload(d)
     } else {
-        verify!("", d128_isINF(d));
+        verify!("", d128_isInfinite(d));
         U128(0)
     };
 
@@ -67,17 +67,17 @@ pub(crate) fn bid128Encode(d: D128) -> U128 {
 fn encodeSignAndGCombinationFieldBid128(d: D128, mostSigBits3: i64) -> i64 {
     let sign_bit_long = d128_signBit(d) << 63;
     let g_combination_field: i64;
-    if d128_isFIN(d) {
+    if d128_isFinite(d) {
         let q_exp = d128_qExp(d);
         verify!("", q_exp >= QTINY_NEG_6176 && q_exp <= QMAX_6111);
         let biased_q_exp = q_exp - QTINY_NEG_6176;
         verify!("", (biased_q_exp & 0x3000) != 0x3000);
         g_combination_field = (biased_q_exp << 3) | mostSigBits3;
-    } else if d128_isINF(d) {
+    } else if d128_isInfinite(d) {
         g_combination_field = 0b11110 << 12;
     } else {
-        verify!("", d128_isNAN(d));
-        if d128_isSNAN(d) {
+        verify!("", d128_isNaN(d));
+        if d128_isSignaling(d) {
             g_combination_field = 0b111111 << 11;
         } else {
             g_combination_field = 0b111110 << 11;

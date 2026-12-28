@@ -21,11 +21,12 @@ use crate::core_::{
 };
 use crate::core_::{
     d128_abs, d128_fitsInt64, d128_fitsUInt64, d128_ieeeClass, d128_isCanonical, d128_isFinite,
-    d128_isINF, d128_isNAN, d128_isNormal, d128_isSNAN, d128_isSameQuantum, d128_isSubnormal,
-    d128_isZER, d128_maximum, d128_maximumMagnitude, d128_maximumMagnitudeNumber,
-    d128_maximumNumber, d128_minimum, d128_minimumMagnitude, d128_minimumMagnitudeNumber,
-    d128_minimumNumber, d128_quantumInt_ctxnull, d128_roundToIntegralTowardZero, d128_signFlag,
-    d128_toInt64TowardZero_ctxnull, d128_toUInt64TowardZero_ctxnull,
+    d128_isInfinite, d128_isNaN, d128_isNormal, d128_isSameQuantum, d128_isSignaling,
+    d128_isSubnormal, d128_isZero, d128_maximum, d128_maximumMagnitude,
+    d128_maximumMagnitudeNumber, d128_maximumNumber, d128_minimum, d128_minimumMagnitude,
+    d128_minimumMagnitudeNumber, d128_minimumNumber, d128_quantumInt_ctxnull,
+    d128_roundToIntegralTowardZero, d128_signFlag, d128_toInt64TowardZero_ctxnull,
+    d128_toUInt64TowardZero_ctxnull,
 };
 use crate::core_::{d128_hashKey, d128_parse, d128_parseOrNaN, decimalFNZ_128};
 use crate::primitive::{U128, isLt_pow10_34_bool_128};
@@ -346,11 +347,11 @@ impl Decimal128 {
 impl Decimal128 {
     /// `true` if this value is a quiet or signaling NaN.
     pub fn is_nan(self) -> bool {
-        d128_isNAN(self.core)
+        d128_isNaN(self.core)
     }
     /// `true` if this value is a signaling NaN.
     pub fn is_signaling_nan(self) -> bool {
-        d128_isSNAN(self.core)
+        d128_isSignaling(self.core)
     }
     /// `true` if this value is finite (neither infinite nor NaN).
     pub fn is_finite(self) -> bool {
@@ -358,11 +359,11 @@ impl Decimal128 {
     }
     /// `true` if this value is positive or negative infinity.
     pub fn is_infinite(self) -> bool {
-        d128_isINF(self.core)
+        d128_isInfinite(self.core)
     }
     /// `true` if this value is positive or negative zero.
     pub fn is_zero(self) -> bool {
-        d128_isZER(self.core)
+        d128_isZero(self.core)
     }
     /// `true` if this value is finite, nonzero, and not subnormal.
     pub fn is_normal(self) -> bool {

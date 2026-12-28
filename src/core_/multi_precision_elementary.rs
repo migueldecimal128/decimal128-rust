@@ -2915,7 +2915,7 @@ pub(crate) fn multiPrecisionPow128(x: UnpackedDecimal, y: UnpackedDecimal) -> Un
 
 /// unpackedFromD128 returns the finite or infinite x unpacked.
 pub(crate) fn unpackedFromD128(x: D128) -> UnpackedDecimal {
-    if d128_isINF(x) {
+    if d128_isInfinite(x) {
         return unpacked(UnpackedKind::Infinity, d128_signFlag(x), 0, 0);
     }
     unpacked(

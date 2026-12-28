@@ -31,8 +31,8 @@ pub(crate) fn d128_compareTotal(x: D128, y: D128) -> i64 {
 }
 
 pub(crate) fn d128_compareTotalMag(x: D128, y: D128) -> i64 {
-    let x_nan = d128_isNAN(x);
-    let y_nan = d128_isNAN(y);
+    let x_nan = d128_isNaN(x);
+    let y_nan = d128_isNaN(y);
     if !x_nan && !y_nan {
         return compareTotalMagNonNaN(x, y);
     }
@@ -40,24 +40,24 @@ pub(crate) fn d128_compareTotalMag(x: D128, y: D128) -> i64 {
 }
 
 fn compareTotalMagNonNaN(x: D128, y: D128) -> i64 {
-    if d128_isFNZ(x) && d128_isFNZ(y) {
+    if d128_isFiniteNonzero(x) && d128_isFiniteNonzero(y) {
         return compareTotalMagFnzFnz(x, y);
     }
     // INF beats everything else in magnitude.
-    if d128_isINF(x) {
-        return if d128_isINF(y) { 0 } else { 1 };
+    if d128_isInfinite(x) {
+        return if d128_isInfinite(y) { 0 } else { 1 };
     }
-    if d128_isINF(y) {
+    if d128_isInfinite(y) {
         return -1;
     }
     // No INF, no NaN: FNZ has greater magnitude than ZER.
-    if d128_isFNZ(x) {
+    if d128_isFiniteNonzero(x) {
         return 1;
     }
-    if d128_isFNZ(y) {
+    if d128_isFiniteNonzero(y) {
         return -1;
     }
-    verify!("", d128_isZER(x) && d128_isZER(y));
+    verify!("", d128_isZero(x) && d128_isZero(y));
     cmp_int(d128_qExp(x), d128_qExp(y))
 }
 
@@ -79,8 +79,8 @@ fn compareTotalMagNaN(x: D128, y: D128, xNaN: bool, yNaN: bool) -> i64 {
         return 1;
     }
     // Both NaN. sNaN sorts after qNaN in the positive half (larger magnitude).
-    let x_snan = d128_isSNAN(x);
-    let y_snan = d128_isSNAN(y);
+    let x_snan = d128_isSignaling(x);
+    let y_snan = d128_isSignaling(y);
     if x_snan != y_snan {
         return if x_snan { -1 } else { 1 };
     }

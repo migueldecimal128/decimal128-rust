@@ -88,7 +88,7 @@ fn finance() {
     );
     // IRR + NPV-at-IRR ≈ 0
     let irr_result = d128_irr_tte(&flows, dec("0.1"), dec("1e-10"), 200);
-    assert!(!d128_isNAN(irr_result), "IRR did not converge");
+    assert!(!d128_isNaN(irr_result), "IRR did not converge");
     check("irr", "0.14332259275356270085", irr_result);
     check_tol("npv at irr", "0", d128_npv_tte(irr_result, &flows), "1e-8");
     // MIRR

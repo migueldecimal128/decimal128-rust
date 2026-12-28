@@ -230,11 +230,11 @@ fn arcTangent(pi: bool, x: D128, rounding: Round, ctxnull: Option<&Context>) -> 
         let t = arcTangent(pi, x, Round::ROUND_TOWARD_ZERO, Some(&tz));
         return round05Up_finish_ctxnull(t, &tz, ctxnull);
     }
-    if d128_isNAN(x) {
+    if d128_isNaN(x) {
         return ctxNanOperand1_ctxnull(ctxnull, x);
     }
     let neg = d128_signFlag(x);
-    if d128_isINF(x) {
+    if d128_isInfinite(x) {
         // 9.2.1
         return if pi {
             exact(neg, 5, -1, ctxnull)
@@ -242,7 +242,7 @@ fn arcTangent(pi: bool, x: D128, rounding: Round, ctxnull: Option<&Context>) -> 
             halfPi(neg, rounding, ctxnull)
         };
     }
-    if d128_isZER(x) {
+    if d128_isZero(x) {
         return d128_zero(neg, 0);
     }
     let c = d128_u128(x).0;
@@ -270,10 +270,10 @@ fn arcSineCosine(
         let t = arcSineCosine(acos, pi, x, Round::ROUND_TOWARD_ZERO, Some(&tz));
         return round05Up_finish_ctxnull(t, &tz, ctxnull);
     }
-    if d128_isNAN(x) {
+    if d128_isNaN(x) {
         return ctxNanOperand1_ctxnull(ctxnull, x);
     }
-    if d128_isINF(x) {
+    if d128_isInfinite(x) {
         return ctxSignalInvalidOperation_ctxnull(
             ctxnull,
             InvalidCause::OUTSIDE_DOMAIN,
@@ -281,7 +281,7 @@ fn arcSineCosine(
         );
     }
     let neg = d128_signFlag(x);
-    if d128_isZER(x) {
+    if d128_isZero(x) {
         if !acos {
             return d128_zero(neg, 0);
         }
@@ -407,15 +407,15 @@ fn arcTangent2(pi: bool, y: D128, x: D128, rounding: Round, ctxnull: Option<&Con
         let t = arcTangent2(pi, y, x, Round::ROUND_TOWARD_ZERO, Some(&tz));
         return round05Up_finish_ctxnull(t, &tz, ctxnull);
     }
-    if d128_isNAN(y) || d128_isNAN(x) {
+    if d128_isNaN(y) || d128_isNaN(x) {
         return ctxNanOperand2_ctxnull(ctxnull, y, x);
     }
     let neg = d128_signFlag(y);
     let left = d128_signFlag(x);
-    let yinf = d128_isINF(y);
-    let xinf = d128_isINF(x);
-    let yzero = !yinf && d128_isZER(y);
-    let xzero = !xinf && d128_isZER(x);
+    let yinf = d128_isInfinite(y);
+    let xinf = d128_isInfinite(x);
+    let yzero = !yinf && d128_isZero(y);
+    let xzero = !xinf && d128_isZero(x);
     // 9.2.1's special cases: constants, inexact unless 0 in radians, exact in half-revolutions
     if yzero {
         if !left {

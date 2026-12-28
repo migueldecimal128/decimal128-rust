@@ -36,9 +36,9 @@ pub(crate) fn d128_fma_rnd_ctxnull(
         && ushr_64_64(prod.dw1, 48) == 0
         && prod_q_exp >= -6176
         && prod_q_exp <= 6111
-        && d128_isFIN(x)
-        && d128_isFIN(y)
-        && d128_isFIN(a)
+        && d128_isFinite(x)
+        && d128_isFinite(y)
+        && d128_isFinite(a)
     {
         let product = D128::from_sign_qexp_coeff(prod_sign_flag, prod_q_exp, U128(prod.lo()));
         return d128_add_rnd_ctxnull(product, a, rounding, ctxnull);
@@ -72,7 +72,7 @@ pub(crate) fn d128_fma_tte(x: D128, y: D128, a: D128) -> D128 {
     );
     let (al, ah) = (a.ubdLo64 as u64, d128_hi49(a) as u64);
     if !d128_bothFinite(x, y)
-        || !d128_isFIN(a)
+        || !d128_isFinite(a)
         || (xl | xh) == 0
         || (yl | yh) == 0
         || (al | ah) == 0
@@ -286,19 +286,19 @@ fn fmaSlow_rnd_ctxnull(
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> D128 {
-    if d128_isNAN(x) || d128_isNAN(y) || d128_isNAN(a) {
+    if d128_isNaN(x) || d128_isNaN(y) || d128_isNaN(a) {
         return fmaNanOperand_ctxnull(x, y, a, ctxnull);
     }
 
-    if d128_isINF(a) {
-        if (d128_isZER(x) && d128_isINF(y)) || (d128_isINF(x) && d128_isZER(y)) {
+    if d128_isInfinite(a) {
+        if (d128_isZero(x) && d128_isInfinite(y)) || (d128_isInfinite(x) && d128_isZero(y)) {
             return ctxSignalInvalidOperation_ctxnull(
                 ctxnull,
                 InvalidCause::MUL_ZERO_BY_INFINITY,
                 D128_QNAN0,
             );
         }
-        if d128_isINF(x) || d128_isINF(y) {
+        if d128_isInfinite(x) || d128_isInfinite(y) {
             let prod_sign = d128_signFlag(x) != d128_signFlag(y);
             if prod_sign != d128_signFlag(a) {
                 return ctxSignalInvalidOperation_ctxnull(
@@ -312,17 +312,17 @@ fn fmaSlow_rnd_ctxnull(
     }
 
     // a is FIN past this point.
-    if (d128_isZER(x) && d128_isINF(y)) || (d128_isINF(x) && d128_isZER(y)) {
+    if (d128_isZero(x) && d128_isInfinite(y)) || (d128_isInfinite(x) && d128_isZero(y)) {
         return ctxSignalInvalidOperation_ctxnull(
             ctxnull,
             InvalidCause::MUL_ZERO_BY_INFINITY,
             D128_QNAN0,
         );
     }
-    if d128_isZER(x) || d128_isZER(y) {
+    if d128_isZero(x) || d128_isZero(y) {
         return fmaZeroProd_ctxnull(x, y, a, rounding, ctxnull);
     }
-    if d128_isINF(x) || d128_isINF(y) {
+    if d128_isInfinite(x) || d128_isInfinite(y) {
         let prod_sign = d128_signFlag(x) != d128_signFlag(y);
         return fmaInfProdCtx(prod_sign, a);
     }
@@ -331,7 +331,7 @@ fn fmaSlow_rnd_ctxnull(
     let prod_sign = d128_signFlag(x) != d128_signFlag(y);
     let prod_q = d128_qExp(x).wrapping_add(d128_qExp(y));
 
-    if d128_isZER(a) {
+    if d128_isZero(a) {
         return fmaFnzFnzZer_ctxnull(prod_sign, prod_q, prodHi, prodLo, a, rounding, ctxnull);
     }
 
@@ -357,19 +357,19 @@ fn fmaSlow_rnd_ctxnull(
 /// propagated.
 #[inline(never)]
 fn fmaNanOperand_ctxnull(x: D128, y: D128, a: D128, ctxnull: Option<&Context>) -> D128 {
-    let has_snan = d128_isSNAN(x) || d128_isSNAN(y) || d128_isSNAN(a);
+    let has_snan = d128_isSignaling(x) || d128_isSignaling(y) || d128_isSignaling(a);
 
     let picked_nan: D128 = if has_snan {
-        if d128_isSNAN(x) {
+        if d128_isSignaling(x) {
             x
-        } else if d128_isSNAN(y) {
+        } else if d128_isSignaling(y) {
             y
         } else {
             a
         }
-    } else if d128_isNAN(x) {
+    } else if d128_isNaN(x) {
         x
-    } else if d128_isNAN(y) {
+    } else if d128_isNaN(y) {
         y
     } else {
         a
@@ -381,8 +381,10 @@ fn fmaNanOperand_ctxnull(x: D128, y: D128, a: D128, ctxnull: Option<&Context>) -
         return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::SNAN_OPERAND, quieted);
     }
 
-    let a_is_the_only_nan = !d128_isNAN(x) && !d128_isNAN(y) && d128_isNAN(a);
-    if a_is_the_only_nan && ((d128_isZER(x) && d128_isINF(y)) || (d128_isINF(x) && d128_isZER(y))) {
+    let a_is_the_only_nan = !d128_isNaN(x) && !d128_isNaN(y) && d128_isNaN(a);
+    if a_is_the_only_nan
+        && ((d128_isZero(x) && d128_isInfinite(y)) || (d128_isInfinite(x) && d128_isZero(y)))
+    {
         return ctxSignalInvalidOperation_ctxnull(
             ctxnull,
             InvalidCause::MUL_ZERO_BY_INFINITY,
@@ -405,7 +407,7 @@ fn fmaZeroProd_ctxnull(
     let prod_sign = d128_signFlag(x) != d128_signFlag(y);
     let prod_q = d128_qExp(x).wrapping_add(d128_qExp(y));
 
-    if d128_isZER(a) {
+    if d128_isZero(a) {
         let fma_sign = if prod_sign == d128_signFlag(a) {
             prod_sign
         } else {
@@ -424,7 +426,7 @@ fn fmaZeroProd_ctxnull(
 // signed infinity.
 #[cfg_attr(not(feature = "verify"), allow(unused_variables))]
 fn fmaInfProdCtx(infSign: bool, a: D128) -> D128 {
-    verify!("", !d128_isNAN(a) && d128_isFIN(a));
+    verify!("", !d128_isNaN(a) && d128_isFinite(a));
     d128_infinity(infSign)
 }
 
@@ -443,7 +445,7 @@ fn fmaFnzFnzZer_ctxnull(
     let prod_u256 = U256::from_hi_lo(prodHi.0, prodLo.0);
     let product_d128 =
         finalize_256_ctxnull(prodSign, prodQ, prod_u256, RESIDUE_EXACT, rounding, ctxnull);
-    if d128_isFIN(product_d128) && !d128_isZER(product_d128) {
+    if d128_isFinite(product_d128) && !d128_isZero(product_d128) {
         return preferMinimumQExp_exact(product_d128, d128_qExp(a));
     }
     product_d128

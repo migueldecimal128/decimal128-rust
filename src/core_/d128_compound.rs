@@ -37,9 +37,9 @@ pub(crate) fn d128_compound_rnd_ctxnull(
         let t = d128_compound_rnd_ctxnull(x, n, Round::ROUND_TOWARD_ZERO, Some(&tz));
         return round05Up_finish_ctxnull(t, &tz, ctxnull);
     }
-    if d128_isNAN(x) {
+    if d128_isNaN(x) {
         // compound(x, 0) is 1 for a quiet NaN (IEEE 754-2019 §9.2).
-        if n == 0 && d128_isQNAN(x) {
+        if n == 0 && d128_isQuietNaN(x) {
             return d128_fromInt64(1);
         }
         return ctxNanOperand1_ctxnull(ctxnull, x);

@@ -7,49 +7,49 @@
 use super::*;
 
 pub(crate) fn d128_minimum_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
-    if d128_isSNAN(x) || d128_isSNAN(y) {
+    if d128_isSignaling(x) || d128_isSignaling(y) {
         ctx.set_exception(Exception754::INVALID_OPERATION);
     }
     d128_minimum(x, y)
 }
 pub(crate) fn d128_maximum_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
-    if d128_isSNAN(x) || d128_isSNAN(y) {
+    if d128_isSignaling(x) || d128_isSignaling(y) {
         ctx.set_exception(Exception754::INVALID_OPERATION);
     }
     d128_maximum(x, y)
 }
 pub(crate) fn d128_minimumNumber_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
-    if d128_isSNAN(x) || d128_isSNAN(y) {
+    if d128_isSignaling(x) || d128_isSignaling(y) {
         ctx.set_exception(Exception754::INVALID_OPERATION);
     }
     d128_minimumNumber(x, y)
 }
 pub(crate) fn d128_maximumNumber_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
-    if d128_isSNAN(x) || d128_isSNAN(y) {
+    if d128_isSignaling(x) || d128_isSignaling(y) {
         ctx.set_exception(Exception754::INVALID_OPERATION);
     }
     d128_maximumNumber(x, y)
 }
 pub(crate) fn d128_minimumMagnitude_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
-    if d128_isSNAN(x) || d128_isSNAN(y) {
+    if d128_isSignaling(x) || d128_isSignaling(y) {
         ctx.set_exception(Exception754::INVALID_OPERATION);
     }
     d128_minimumMagnitude(x, y)
 }
 pub(crate) fn d128_maximumMagnitude_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
-    if d128_isSNAN(x) || d128_isSNAN(y) {
+    if d128_isSignaling(x) || d128_isSignaling(y) {
         ctx.set_exception(Exception754::INVALID_OPERATION);
     }
     d128_maximumMagnitude(x, y)
 }
 pub(crate) fn d128_minimumMagnitudeNumber_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
-    if d128_isSNAN(x) || d128_isSNAN(y) {
+    if d128_isSignaling(x) || d128_isSignaling(y) {
         ctx.set_exception(Exception754::INVALID_OPERATION);
     }
     d128_minimumMagnitudeNumber(x, y)
 }
 pub(crate) fn d128_maximumMagnitudeNumber_ctx(x: D128, y: D128, ctx: &Context) -> D128 {
-    if d128_isSNAN(x) || d128_isSNAN(y) {
+    if d128_isSignaling(x) || d128_isSignaling(y) {
         ctx.set_exception(Exception754::INVALID_OPERATION);
     }
     d128_maximumMagnitudeNumber(x, y)

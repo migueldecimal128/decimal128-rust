@@ -42,7 +42,7 @@ pub(crate) fn d128_mortgagePayment_tte(
     periodicRate: D128,
     numPayments: i64,
 ) -> D128 {
-    if d128_isZER(periodicRate) {
+    if d128_isZero(periodicRate) {
         return d128_divide_tte(principal, d128_fromInt64(numPayments));
     }
     let factor = d128_compound_tte(periodicRate, numPayments); // (1+r)^n
@@ -103,7 +103,7 @@ pub(crate) fn d128_presentValueAnnuity_tte(
     periodicRate: D128,
     numPeriods: i64,
 ) -> D128 {
-    if d128_isZER(periodicRate) {
+    if d128_isZero(periodicRate) {
         return d128_multiply_tte(payment, d128_fromInt64(numPeriods));
     }
     let discount = d128_divide_tte(FIN_ONE, d128_compound_tte(periodicRate, numPeriods));
@@ -117,7 +117,7 @@ pub(crate) fn d128_futureValueAnnuity_tte(
     periodicRate: D128,
     numPeriods: i64,
 ) -> D128 {
-    if d128_isZER(periodicRate) {
+    if d128_isZero(periodicRate) {
         return d128_multiply_tte(payment, d128_fromInt64(numPeriods));
     }
     let growth = d128_subtract_tte(d128_compound_tte(periodicRate, numPeriods), FIN_ONE);
@@ -190,7 +190,7 @@ pub(crate) fn d128_irr_tte(cashFlows: &[D128], guess: D128, tolerance: D128, max
             divisor = d128_multiply_tte(divisor, one_plus_r);
             t += 1;
         }
-        if d128_isZER(npv_deriv) {
+        if d128_isZero(npv_deriv) {
             return D128_QNAN0;
         }
         let step = d128_divide_tte(npv_val, npv_deriv);
@@ -226,7 +226,7 @@ pub(crate) fn d128_mirr_tte(cashFlows: &[D128], financeRate: D128, reinvestRate:
         }
         t += 1;
     }
-    verify!("mirr: no negative cash flows found", !d128_isZER(pv_neg));
+    verify!("mirr: no negative cash flows found", !d128_isZero(pv_neg));
     let ratio = d128_divide_tte(fv_pos, d128_negate(pv_neg));
     d128_subtract_tte(d128_rootn_tte(ratio, n - 1), FIN_ONE)
 }

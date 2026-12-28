@@ -116,11 +116,11 @@ pub(crate) fn d128_subtract_slow_rnd_ctxnull(
         }
     }
     // The NaN, non-finite, zero and general cases.
-    if d128_isNAN(x) || d128_isNAN(y) {
+    if d128_isNaN(x) || d128_isNaN(y) {
         return ctxNanOperand2_ctxnull(ctxnull, x, y);
     }
     let y_neg = d128_negate(y);
-    if d128_isNonFinite(x) || d128_isNonFinite(y_neg) || d128_isZER(x) || d128_isZER(y_neg) {
+    if d128_isNotFinite(x) || d128_isNotFinite(y_neg) || d128_isZero(x) || d128_isZero(y_neg) {
         return d128_add_rnd_ctxnull(x, y_neg, rounding, ctxnull);
     }
     addFnzFnz_rnd_ctxnull(x, y_neg, rounding, ctxnull)
@@ -133,7 +133,7 @@ pub(crate) fn subMagUnalignedFnzFnz_rnd_ctxnull(
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> D128 {
-    verify!("", d128_isFNZ(m) && d128_isFNZ(s));
+    verify!("", d128_isFiniteNonzero(m) && d128_isFiniteNonzero(s));
     verify!("", d128_qExp(m) != d128_qExp(s));
     verify!("", cmpMagFnzFnz(m, s) > 0);
     let m_q = d128_qExp(m);

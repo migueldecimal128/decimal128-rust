@@ -26,10 +26,10 @@ fn trig(fn_: WideTrig, x: D128, rounding: Round, ctxnull: Option<&Context>) -> D
         let t = trig(fn_, x, Round::ROUND_TOWARD_ZERO, Some(&tz));
         return round05Up_finish_ctxnull(t, &tz, ctxnull);
     }
-    if d128_isNAN(x) {
+    if d128_isNaN(x) {
         return ctxNanOperand1_ctxnull(ctxnull, x);
     }
-    if d128_isINF(x) {
+    if d128_isInfinite(x) {
         return ctxSignalInvalidOperation_ctxnull(
             ctxnull,
             InvalidCause::OUTSIDE_DOMAIN,
@@ -37,7 +37,7 @@ fn trig(fn_: WideTrig, x: D128, rounding: Round, ctxnull: Option<&Context>) -> D
         );
     }
     let neg = d128_signFlag(x);
-    if d128_isZER(x) {
+    if d128_isZero(x) {
         if fn_ == WideTrig::WIDE_COS {
             return d128_fromInt64QExp_ctxnull(1, 0, ctxnull);
         }

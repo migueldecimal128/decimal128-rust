@@ -64,7 +64,7 @@ pub(crate) fn d128_parse_ctxnull(s: &str, ctxnull: Option<&Context>) -> Option<D
     if r.status == ParseStatus::SUCCESS {
         return Some(r.value);
     }
-    verify!("", d128_isNAN(r.value));
+    verify!("", d128_isNaN(r.value));
     let _ = ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause::PARSE_MALFORMED, D128_QNAN0);
     None
 }

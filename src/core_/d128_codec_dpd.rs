@@ -105,12 +105,12 @@ pub(crate) fn dpd128Decode(dpdHi: i64, dpdLo: i64) -> D128 {
 /// - High 64 bits: sign bit, 17-bit combination field G, and upper 46 bits of T
 /// - Low 64 bits: lower 64 bits of T
 pub(crate) fn dpd128Encode(d: D128) -> U128 {
-    let coeff: U128 = if d128_isFIN(d) {
+    let coeff: U128 = if d128_isFinite(d) {
         d128_u128(d)
-    } else if d128_isNAN(d) {
+    } else if d128_isNaN(d) {
         d128_nanPayload(d)
     } else {
-        verify!("", d128_isINF(d));
+        verify!("", d128_isInfinite(d));
         U128(0)
     };
     verify!("", isLt_pow10_34_bool_128(coeff.dw0(), coeff.dw1()));
@@ -161,7 +161,7 @@ pub(crate) fn dpd128Encode(d: D128) -> U128 {
 fn encodeSignAndGCombinationFieldDpd128(d: D128, mostSigBcd4: i64) -> i64 {
     let s_bit = d128_signBit(d);
     let g_field: i64;
-    if d128_isFIN(d) {
+    if d128_isFinite(d) {
         verify!("", mostSigBcd4 >= 0 && mostSigBcd4 <= 9);
         let biased_q_exp = d128_qExp(d) + 6176;
         let exp_msb = (biased_q_exp >> 12) & 0x3;
@@ -172,11 +172,11 @@ fn encodeSignAndGCombinationFieldDpd128(d: D128, mostSigBcd4: i64) -> i64 {
             0b11000 | (exp_msb << 1) | (mostSigBcd4 & 0x1)
         };
         g_field = (g_prefix << 12) | exp_lsb;
-    } else if d128_isINF(d) {
+    } else if d128_isInfinite(d) {
         g_field = 0b11110 << 12;
     } else {
-        verify!("", d128_isNAN(d));
-        let is_signaling: i64 = if d128_isSNAN(d) { 1 } else { 0 };
+        verify!("", d128_isNaN(d));
+        let is_signaling: i64 = if d128_isSignaling(d) { 1 } else { 0 };
         g_field = (0b11111 << 12) | (is_signaling << 11);
     }
     (s_bit << 17) | g_field

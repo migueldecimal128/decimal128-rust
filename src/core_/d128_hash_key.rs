@@ -3,7 +3,7 @@
 // compare equal under IEEE ==, or are both NaN. A hash is built over the key,
 // never over the stored words.
 
-use super::d128::{D128, d128_hi49, d128_isFinite, d128_isNAN, d128_qExp, d128_signBit};
+use super::d128::{D128, d128_hi49, d128_isFinite, d128_isNaN, d128_qExp, d128_signBit};
 use crate::primitive::strip_s128sc_128;
 
 // Tags of a HashKey: the kind and the sign in one field. A finite tag is the
@@ -70,7 +70,7 @@ impl HashKey {
 /// `u64StripAllTrailingZeroDigits` (one word) or `strip_s128sc_128` (two words).
 pub(crate) fn d128_hashKey(x: D128) -> HashKey {
     if !d128_isFinite(x) {
-        if d128_isNAN(x) {
+        if d128_isNaN(x) {
             return HashKey::new(0, 0, 0, HASHKEY_NAN);
         }
         return HashKey::new(0, 0, 0, HASHKEY_POS_INF + d128_signBit(x));

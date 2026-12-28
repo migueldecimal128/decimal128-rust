@@ -146,67 +146,63 @@ pub(crate) fn d128_sciExp(x: D128) -> i64 {
 
 // MARK: - Predicates
 
-pub(crate) fn d128_isNegative(x: D128) -> bool {
+pub(crate) fn d128_isSignMinus(x: D128) -> bool {
     d128_signFlag(x)
 }
 
 /// Whether `x` is infinite or NaN.
-pub(crate) fn d128_isNonFinite(x: D128) -> bool {
+pub(crate) fn d128_isNotFinite(x: D128) -> bool {
     ushr_64_64(x.ubdHi64, 60) == 7
 }
 
+#[inline(always)]
 pub(crate) fn d128_isFinite(x: D128) -> bool {
     ushr_64_64(x.ubdHi64, 60) != 7
 }
 
-#[inline(always)]
-pub(crate) fn d128_isFIN(x: D128) -> bool {
-    ushr_64_64(x.ubdHi64, 60) != 7
-}
-
 // Whether `x` is zero: a finite value whose coefficient is zero.
-pub(crate) fn d128_isZER(x: D128) -> bool {
+pub(crate) fn d128_isZero(x: D128) -> bool {
     ((x.ubdHi64 << 15) | x.ubdLo64) == 0
 }
 
-pub(crate) fn d128_isNotZER(x: D128) -> bool {
+pub(crate) fn d128_isNotZero(x: D128) -> bool {
     ((x.ubdHi64 << 15) | x.ubdLo64) != 0
 }
 
-pub(crate) fn d128_isFNZ(x: D128) -> bool {
-    d128_isFinite(x) && !d128_isZER(x)
+pub(crate) fn d128_isFiniteNonzero(x: D128) -> bool {
+    d128_isFinite(x) && !d128_isZero(x)
 }
 
-pub(crate) fn d128_isINF(x: D128) -> bool {
+pub(crate) fn d128_isInfinite(x: D128) -> bool {
     ushr_64_64(x.ubdHi64, 59) == 14
 }
 
-pub(crate) fn d128_isNAN(x: D128) -> bool {
+pub(crate) fn d128_isNaN(x: D128) -> bool {
     ushr_64_64(x.ubdHi64, 59) == 15
 }
 
-pub(crate) fn d128_isNotNAN(x: D128) -> bool {
+pub(crate) fn d128_isNotNaN(x: D128) -> bool {
     ushr_64_64(x.ubdHi64, 59) != 15
 }
 
-pub(crate) fn d128_isQNAN(x: D128) -> bool {
+pub(crate) fn d128_isQuietNaN(x: D128) -> bool {
     ushr_64_64(x.ubdHi64, 58) == 30
 }
 
-pub(crate) fn d128_isSNAN(x: D128) -> bool {
+pub(crate) fn d128_isSignaling(x: D128) -> bool {
     ushr_64_64(x.ubdHi64, 58) == 31
 }
 
-pub(crate) fn d128_isNotSNAN(x: D128) -> bool {
+pub(crate) fn d128_isNotSignaling(x: D128) -> bool {
     ushr_64_64(x.ubdHi64, 58) != 31
 }
 
 pub(crate) fn d128_isSubnormal(x: D128) -> bool {
-    d128_isFNZ(x) && d128_sciExp(x) < -6143
+    d128_isFiniteNonzero(x) && d128_sciExp(x) < -6143
 }
 
 pub(crate) fn d128_isNormal(x: D128) -> bool {
-    d128_isFNZ(x) && d128_sciExp(x) >= -6143
+    d128_isFiniteNonzero(x) && d128_sciExp(x) >= -6143
 }
 
 /// Whether x is a canonical encoding (IEEE 754-2019 Section 3.5.2).
@@ -216,7 +212,7 @@ pub(crate) fn d128_isCanonical(_x: D128) -> bool {
 
 #[inline(always)]
 pub(crate) fn d128_bothFinite(x: D128, y: D128) -> bool {
-    d128_isFIN(x) && d128_isFIN(y)
+    d128_isFinite(x) && d128_isFinite(y)
 }
 
 // IEEE 754-2019 §5.7.2 class codes (matching Intel bid128_class 0..9).
@@ -232,34 +228,34 @@ pub(crate) const CLASS_POSITIVE_NORMAL: i64 = 8;
 pub(crate) const CLASS_POSITIVE_INFINITY: i64 = 9;
 
 pub(crate) fn d128_ieeeClass(x: D128) -> i64 {
-    if d128_isSNAN(x) {
+    if d128_isSignaling(x) {
         return CLASS_SIGNALING_NAN;
     }
-    if d128_isQNAN(x) {
+    if d128_isQuietNaN(x) {
         return CLASS_QUIET_NAN;
     }
-    if d128_isINF(x) {
-        return if d128_isNegative(x) {
+    if d128_isInfinite(x) {
+        return if d128_isSignMinus(x) {
             CLASS_NEGATIVE_INFINITY
         } else {
             CLASS_POSITIVE_INFINITY
         };
     }
-    if d128_isZER(x) {
-        return if d128_isNegative(x) {
+    if d128_isZero(x) {
+        return if d128_isSignMinus(x) {
             CLASS_NEGATIVE_ZERO
         } else {
             CLASS_POSITIVE_ZERO
         };
     }
     if d128_isSubnormal(x) {
-        return if d128_isNegative(x) {
+        return if d128_isSignMinus(x) {
             CLASS_NEGATIVE_SUBNORMAL
         } else {
             CLASS_POSITIVE_SUBNORMAL
         };
     }
-    if d128_isNegative(x) {
+    if d128_isSignMinus(x) {
         CLASS_NEGATIVE_NORMAL
     } else {
         CLASS_POSITIVE_NORMAL
@@ -332,7 +328,7 @@ pub(crate) const D128_NEG_INFINITY: D128 = D128 {
 };
 
 pub(crate) fn d128_nanPayload(x: D128) -> U128 {
-    if !d128_isNAN(x) {
+    if !d128_isNaN(x) {
         return U128(0);
     }
     let ubd_hi = x.ubdHi64;
@@ -345,7 +341,7 @@ pub(crate) fn d128_nanPayload(x: D128) -> U128 {
 }
 
 pub(crate) fn d128_quieted(x: D128) -> D128 {
-    verify!("", d128_isNAN(x));
+    verify!("", d128_isNaN(x));
     D128::new(x.ubdLo64, x.ubdHi64 & !(1i64 << 58))
 }
 

@@ -26,11 +26,11 @@ fn hyperbolic(fn_: WideHyperbolic, x: D128, rounding: Round, ctxnull: Option<&Co
         let t = hyperbolic(fn_, x, Round::ROUND_TOWARD_ZERO, Some(&tz));
         return round05Up_finish_ctxnull(t, &tz, ctxnull);
     }
-    if d128_isNAN(x) {
+    if d128_isNaN(x) {
         return ctxNanOperand1_ctxnull(ctxnull, x);
     }
     let mut neg = d128_signFlag(x);
-    if d128_isINF(x) {
+    if d128_isInfinite(x) {
         if (fn_ == WideHyperbolic::WIDE_ATANH) || ((fn_ == WideHyperbolic::WIDE_ACOSH) && neg) {
             return ctxSignalInvalidOperation_ctxnull(
                 ctxnull,
@@ -47,7 +47,7 @@ fn hyperbolic(fn_: WideHyperbolic, x: D128, rounding: Round, ctxnull: Option<&Co
             D128_NEG_INFINITY
         };
     }
-    if d128_isZER(x) {
+    if d128_isZero(x) {
         if fn_ == WideHyperbolic::WIDE_COSH {
             return d128_fromInt64QExp_ctxnull(1, 0, ctxnull);
         }

@@ -103,8 +103,8 @@ pub(crate) fn d128_expm1_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&
         let t = d128_expm1_rnd_ctxnull(x, Round::ROUND_TOWARD_ZERO, Some(&tz));
         return round05Up_finish_ctxnull(t, &tz, ctxnull);
     }
-    if d128_isFIN(x) {
-        if d128_isZER(x) {
+    if d128_isFinite(x) {
+        if d128_isZero(x) {
             return x; // expm1(+-0) = +-0
         }
         return expM1FNZ(x, rounding, ctxnull);
@@ -128,8 +128,8 @@ pub(crate) fn d128_exp2m1_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<
         let t = d128_exp2m1_rnd_ctxnull(x, Round::ROUND_TOWARD_ZERO, Some(&tz));
         return round05Up_finish_ctxnull(t, &tz, ctxnull);
     }
-    if d128_isFIN(x) {
-        if d128_isZER(x) {
+    if d128_isFinite(x) {
+        if d128_isZero(x) {
             return x; // exp2m1(+-0) = +-0
         }
         return exp2M1FNZ(x, rounding, ctxnull);
@@ -157,8 +157,8 @@ pub(crate) fn d128_exp10m1_rnd_ctxnull(
         let t = d128_exp10m1_rnd_ctxnull(x, Round::ROUND_TOWARD_ZERO, Some(&tz));
         return round05Up_finish_ctxnull(t, &tz, ctxnull);
     }
-    if d128_isFIN(x) {
-        if d128_isZER(x) {
+    if d128_isFinite(x) {
+        if d128_isZero(x) {
             return x; // exp10m1(+-0) = +-0
         }
         return exp10M1FNZ(x, rounding, ctxnull);
@@ -170,8 +170,8 @@ pub(crate) fn d128_exp10m1_rnd_ctxnull(
 
 /// Log family: -1 -> -inf with divideByZero; below -1 (and -inf) -> invalid; +inf -> +inf.
 fn logP1Dispatch(x: D128, base: i64, rounding: Round, ctxnull: Option<&Context>) -> D128 {
-    if d128_isFIN(x) {
-        if d128_isZER(x) {
+    if d128_isFinite(x) {
+        if d128_isZero(x) {
             return x; // +-0, sign and exponent kept
         }
         if d128_signFlag(x) {
@@ -189,10 +189,10 @@ fn logP1Dispatch(x: D128, base: i64, rounding: Round, ctxnull: Option<&Context>)
         }
         return logP1FNZ(x, base, rounding, ctxnull);
     }
-    if d128_isNAN(x) {
+    if d128_isNaN(x) {
         return ctxNanOperand1_ctxnull(ctxnull, x);
     }
-    verify!("", d128_isINF(x));
+    verify!("", d128_isInfinite(x));
     if d128_signFlag(x) {
         return ctxSignalInvalidOperation_ctxnull(
             ctxnull,
@@ -205,10 +205,10 @@ fn logP1Dispatch(x: D128, base: i64, rounding: Round, ctxnull: Option<&Context>)
 
 /// Exp family: +inf -> +inf, -inf -> -1 exactly, NaN propagates.
 fn expM1NonFinite(x: D128, ctxnull: Option<&Context>) -> D128 {
-    if d128_isNAN(x) {
+    if d128_isNaN(x) {
         return ctxNanOperand1_ctxnull(ctxnull, x);
     }
-    verify!("", d128_isINF(x));
+    verify!("", d128_isInfinite(x));
     if d128_signFlag(x) {
         d128_fromInt64(-1)
     } else {

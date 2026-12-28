@@ -80,8 +80,8 @@ pub(crate) fn d128_log10_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&
 /// negative, NaN, infinity, and log10 of an exact power of ten); any other
 /// finite x goes to logImplFNZ.
 fn logDispatch(x: D128, base: i64, rounding: Round, ctxnull: Option<&Context>) -> D128 {
-    if d128_isFIN(x) {
-        if d128_isZER(x) {
+    if d128_isFinite(x) {
+        if d128_isZero(x) {
             // log(±0) = −∞, signalling division-by-zero.
             return ctxSignalDivByZero_ctxnull(ctxnull, true);
         }
@@ -98,10 +98,10 @@ fn logDispatch(x: D128, base: i64, rounding: Round, ctxnull: Option<&Context>) -
         }
         return logImplFNZ(x, base, rounding, ctxnull);
     }
-    if d128_isNAN(x) {
+    if d128_isNaN(x) {
         return ctxNanOperand1_ctxnull(ctxnull, x);
     }
-    verify!("", d128_isINF(x));
+    verify!("", d128_isInfinite(x));
     if d128_signFlag(x) {
         return ctxSignalInvalidOperation_ctxnull(
             ctxnull,

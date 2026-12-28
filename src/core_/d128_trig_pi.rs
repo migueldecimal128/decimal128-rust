@@ -58,10 +58,10 @@ fn trigPi(fn_: TrigPi, x: D128, rounding: Round, ctxnull: Option<&Context>) -> D
         let t = trigPi(fn_, x, Round::ROUND_TOWARD_ZERO, Some(&tz));
         return round05Up_finish_ctxnull(t, &tz, ctxnull);
     }
-    if d128_isNAN(x) {
+    if d128_isNaN(x) {
         return ctxNanOperand1_ctxnull(ctxnull, x);
     }
-    if d128_isINF(x) {
+    if d128_isInfinite(x) {
         return ctxSignalInvalidOperation_ctxnull(
             ctxnull,
             InvalidCause::OUTSIDE_DOMAIN,

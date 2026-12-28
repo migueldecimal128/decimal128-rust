@@ -48,8 +48,8 @@ pub(crate) fn d128_rootn_rnd_ctxnull(
     let x_sign = d128_signFlag(x);
     let n_is_odd = (n & 1) != 0;
 
-    if d128_isFIN(x) {
-        if d128_isZER(x) {
+    if d128_isFinite(x) {
+        if d128_isZero(x) {
             // rootn(±0, n): n < 0 → ±∞ (divideByZero); n > 0 → ±0. Sign carries
             // only for odd n.
             let result_sign = n_is_odd && x_sign;
@@ -68,10 +68,10 @@ pub(crate) fn d128_rootn_rnd_ctxnull(
         }
         return rootnFNZ(x, n, rounding, ctxnull);
     }
-    if d128_isNAN(x) {
+    if d128_isNaN(x) {
         return ctxNanOperand1_ctxnull(ctxnull, x);
     }
-    verify!("", d128_isINF(x));
+    verify!("", d128_isInfinite(x));
     // x = ±∞.
     if x_sign && n_is_odd {
         return if n < 0 {

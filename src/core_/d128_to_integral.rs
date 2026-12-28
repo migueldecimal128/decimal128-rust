@@ -158,19 +158,19 @@ fn roundToIntegral128_ctxnull(
         return r;
     }
     // NaN: propagate (signaling NaN raises invalid through the channel).
-    if d128_isNAN(x) {
+    if d128_isNaN(x) {
         return ctxNanOperand1_ctxnull(ctxnull, x);
     }
 
     // Infinities and already-integral finites (qExp >= 0) return unchanged.
-    if !d128_isFIN(x) || d128_qExp(x) >= 0 {
+    if !d128_isFinite(x) || d128_qExp(x) >= 0 {
         return x;
     }
 
     let x_sign = d128_signFlag(x);
 
     // Signed zero rounds to a zero with qExp = 0, sign preserved. Exact.
-    if d128_isZER(x) {
+    if d128_isZero(x) {
         return d128_zero(x_sign, 0);
     }
 
@@ -328,7 +328,7 @@ fn d128ConvertToInt64_ctxnull(
         round05Up_mergeFlags_ctxnull(&c05, ctxnull);
         return r;
     }
-    if d128_isFIN(x) {
+    if d128_isFinite(x) {
         // signMask is 0 (positive) or -1 (negative): (u ^ signMask) - signMask
         // negates u iff the sign was set.
         let sign_mask = d128_signMask(x);
@@ -336,7 +336,7 @@ fn d128ConvertToInt64_ctxnull(
         let q_exp = d128_qExp(x);
         let dw0 = x.ubdLo64;
 
-        if d128_isZER(x) {
+        if d128_isZero(x) {
             return 0;
         }
 
@@ -445,7 +445,7 @@ pub(crate) fn d128_fitsUInt64(x: D128) -> bool {
     if !d128_isFinite(x) {
         return false;
     }
-    let non_negative = d128_isZER(x) || !d128_isNegative(x);
+    let non_negative = d128_isZero(x) || !d128_isSignMinus(x);
     let hi = d128_fromUInt64(u64::MAX);
     non_negative && d128_isLessEqual(x, hi)
 }

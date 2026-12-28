@@ -48,15 +48,15 @@ pub(crate) fn d128_powr_rnd_ctxnull(
         return round05Up_finish_ctxnull(t, &tz, ctxnull);
     }
     // powr(qNaN, y) and powr(x, qNaN) are qNaN; a signaling NaN signals invalid.
-    if d128_isNAN(x) || d128_isNAN(y) {
+    if d128_isNaN(x) || d128_isNaN(y) {
         return ctxNanOperand2_ctxnull(ctxnull, x, y);
     }
-    let xZero = d128_isZER(x);
-    let xInf = d128_isINF(x);
+    let xZero = d128_isZero(x);
+    let xInf = d128_isInfinite(x);
     if d128_signFlag(x) && !xZero {
         return powrInvalid(ctxnull); // x < 0, -inf included
     }
-    if d128_isZER(y) {
+    if d128_isZero(y) {
         // powr(+-0, +-0) and powr(+inf, +-0) are invalid; powr(x, +-0) is 1 for finite x > 0.
         return if xZero || xInf {
             powrInvalid(ctxnull)
@@ -65,7 +65,7 @@ pub(crate) fn d128_powr_rnd_ctxnull(
         };
     }
     let yNeg = d128_signFlag(y);
-    let yInf = d128_isINF(y);
+    let yInf = d128_isInfinite(y);
     if xZero {
         if yNeg {
             // powr(+-0, -inf) is +inf; powr(+-0, y) for finite y < 0 is +inf, a pole:

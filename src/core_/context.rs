@@ -1,8 +1,8 @@
 use core::cell::Cell;
 
 use super::d128::{
-    D128, D128_NEG_INFINITY, D128_POS_INFINITY, D128_QNAN0, d128_isNAN, d128_isQNAN, d128_isSNAN,
-    d128_quieted,
+    D128, D128_NEG_INFINITY, D128_POS_INFINITY, D128_QNAN0, d128_isNaN, d128_isQuietNaN,
+    d128_isSignaling, d128_quieted,
 };
 use super::exception754::Exception754;
 use super::flags::Flags;
@@ -190,8 +190,8 @@ pub(crate) fn ctxSignalInvalidOperation_ctxnull(
 /// signaling.
 #[inline(always)]
 pub(crate) fn ctxSignalSNanOperandFound_ctxnull(ctxnull: Option<&Context>, nan: D128) -> D128 {
-    verify!("", d128_isNAN(nan));
-    let quieted = if d128_isSNAN(nan) {
+    verify!("", d128_isNaN(nan));
+    let quieted = if d128_isSignaling(nan) {
         d128_quieted(nan)
     } else {
         nan
@@ -207,11 +207,11 @@ pub(crate) fn ctxSignalSNanOperandFound_ctxnull(ctxnull: Option<&Context>, nan: 
 /// result is quieted and invalidOperation is signaled.
 #[inline(never)]
 pub(crate) fn ctxNanOperand2_ctxnull(ctxnull: Option<&Context>, x: D128, y: D128) -> D128 {
-    verify!("", d128_isNAN(x) || d128_isNAN(y));
-    let take_y = !d128_isNAN(x) || (d128_isSNAN(y) && !d128_isSNAN(x));
+    verify!("", d128_isNaN(x) || d128_isNaN(y));
+    let take_y = !d128_isNaN(x) || (d128_isSignaling(y) && !d128_isSignaling(x));
     let the_nan = if take_y { y } else { x };
-    verify!("", d128_isNAN(the_nan));
-    let is_signaling = d128_isSNAN(x) || d128_isSNAN(y);
+    verify!("", d128_isNaN(the_nan));
+    let is_signaling = d128_isSignaling(x) || d128_isSignaling(y);
     if !is_signaling {
         return the_nan;
     }
@@ -221,8 +221,8 @@ pub(crate) fn ctxNanOperand2_ctxnull(ctxnull: Option<&Context>, x: D128, y: D128
 /// Propagates a single NaN operand: a quiet NaN unchanged; a signaling NaN
 /// quieted, with invalidOperation signaled.
 pub(crate) fn ctxNanOperand1_ctxnull(ctxnull: Option<&Context>, x: D128) -> D128 {
-    verify!("", d128_isNAN(x));
-    if d128_isQNAN(x) {
+    verify!("", d128_isNaN(x));
+    if d128_isQuietNaN(x) {
         return x;
     }
     ctxSignalSNanOperandFound_ctxnull(ctxnull, x)
@@ -254,6 +254,6 @@ pub(crate) fn signalInvalidCompare_quiet() {}
 
 #[inline(always)]
 pub(crate) fn signalSNanOperandFound_quiet(theNaN: D128) -> D128 {
-    verify!("", d128_isNAN(theNaN));
+    verify!("", d128_isNaN(theNaN));
     d128_quieted(theNaN)
 }

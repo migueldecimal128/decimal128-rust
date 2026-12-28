@@ -6,8 +6,8 @@
 
 use super::context::{Context, ctxNanOperand1_ctxnull, ctxSignalInvalidOperation_ctxnull};
 use super::d128::{
-    D128, D128_POS_INFINITY, D128_QNAN0, d128_digitLen, d128_isFIN, d128_isINF, d128_isNAN,
-    d128_isZER, d128_qExp, d128_signFlag, d128_u128, d128_zero,
+    D128, D128_POS_INFINITY, D128_QNAN0, d128_digitLen, d128_isFinite, d128_isInfinite, d128_isNaN,
+    d128_isZero, d128_qExp, d128_signFlag, d128_u128, d128_zero,
 };
 use super::d128_strip_trailing_zeros::d128_stripTrailingZeros;
 use super::finalize::finalize_256_ctxnull;
@@ -35,8 +35,8 @@ pub(crate) fn d128_sqrt_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&C
         let t = d128_sqrt_rnd_ctxnull(x, Round::ROUND_TOWARD_ZERO, Some(&tz));
         return round05Up_finish_ctxnull(t, &tz, ctxnull);
     }
-    if d128_isFIN(x) {
-        if d128_isZER(x) {
+    if d128_isFinite(x) {
+        if d128_isZero(x) {
             // sqrt(±0) = ±0; exponent is floor(Q/2).
             return d128_zero(d128_signFlag(x), d128_qExp(x) >> 1);
         }
@@ -49,10 +49,10 @@ pub(crate) fn d128_sqrt_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&C
         }
         return sqrtMagnitudeFnz_ctxnull(x, rounding, ctxnull);
     }
-    if d128_isNAN(x) {
+    if d128_isNaN(x) {
         return ctxNanOperand1_ctxnull(ctxnull, x);
     }
-    verify!("", d128_isINF(x));
+    verify!("", d128_isInfinite(x));
     if d128_signFlag(x) {
         return ctxSignalInvalidOperation_ctxnull(
             ctxnull,

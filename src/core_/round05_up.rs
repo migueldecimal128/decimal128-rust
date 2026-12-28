@@ -28,14 +28,14 @@
 //     }
 
 use super::context::Context;
-use super::d128::{D128, d128_isFIN, d128_qExp, d128_u128};
+use super::d128::{D128, d128_isFinite, d128_qExp, d128_u128};
 use super::exception754::Exception754;
 
 /// Round-05up from the toward-zero result: adds one unit in the last place when
 /// inexact is set and the finite result's last digit is 0 or 5; otherwise returns
 /// truncated unchanged.
 pub(crate) fn round05Up_fromTowardZero(truncated: D128, inexact: bool) -> D128 {
-    if !inexact || !d128_isFIN(truncated) {
+    if !inexact || !d128_isFinite(truncated) {
         return truncated;
     }
     // A last digit of 0 or 5 is a coefficient that is a multiple of 5.

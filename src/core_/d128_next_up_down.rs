@@ -57,8 +57,8 @@ pub(crate) fn d128_nextDown_ctxnull(x: D128, ctxnull: Option<&Context>) -> D128 
 
 fn nextUpOrDown_ctxnull(x: D128, isUp: bool, ctxnull: Option<&Context>) -> D128 {
     let sign_x = d128_signFlag(x);
-    if d128_isFIN(x) {
-        if d128_isZER(x) {
+    if d128_isFinite(x) {
+        if d128_isZero(x) {
             // nextUp(±0) -> +minFinite; nextDown(±0) -> -minFinite.
             return minFiniteMagnitude(!isUp);
         }
@@ -68,7 +68,7 @@ fn nextUpOrDown_ctxnull(x: D128, isUp: bool, ctxnull: Option<&Context>) -> D128 
         }
         return nextFnzAwayFromZero(x);
     }
-    if d128_isINF(x) {
+    if d128_isInfinite(x) {
         if sign_x == isUp {
             // -∞ nextUp / +∞ nextDown -> maxFinite of that sign.
             return maxFiniteMagnitude(sign_x);
@@ -76,8 +76,8 @@ fn nextUpOrDown_ctxnull(x: D128, isUp: bool, ctxnull: Option<&Context>) -> D128 
         return x;
     }
     // NaN: qNaN as-is; sNaN quieted (and signaled under ctx).
-    verify!("", d128_isNAN(x));
-    if d128_isQNAN(x) {
+    verify!("", d128_isNaN(x));
+    if d128_isQuietNaN(x) {
         return x;
     }
     if let Some(c) = ctxnull {
@@ -88,7 +88,7 @@ fn nextUpOrDown_ctxnull(x: D128, isUp: bool, ctxnull: Option<&Context>) -> D128 
 
 /// Walk one ulp away from zero (increase magnitude).
 fn nextFnzAwayFromZero(x: D128) -> D128 {
-    verify!("", d128_isFNZ(x));
+    verify!("", d128_isFiniteNonzero(x));
     let sign_x = d128_signFlag(x);
     let mut q_exp = d128_qExp(x);
     let mut coeff = d128_u128(x);
@@ -115,7 +115,7 @@ fn nextFnzAwayFromZero(x: D128) -> D128 {
 
 /// Walk one ulp toward zero (decrease magnitude).
 fn nextFnzTowardZero(x: D128) -> D128 {
-    verify!("", d128_isFNZ(x));
+    verify!("", d128_isFiniteNonzero(x));
     let sign_x = d128_signFlag(x);
     let mut q_exp = d128_qExp(x);
     let mut coeff = d128_u128(x);

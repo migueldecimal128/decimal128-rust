@@ -48,7 +48,7 @@ pub(crate) fn d128_hypot_rnd_ctxnull(
         let t = d128_hypot_rnd_ctxnull(x, y, Round::ROUND_TOWARD_ZERO, Some(&tz));
         return round05Up_finish_ctxnull(t, &tz, ctxnull);
     }
-    if d128_isFNZ(x) && d128_isFNZ(y) {
+    if d128_isFiniteNonzero(x) && d128_isFiniteNonzero(y) {
         return hypotFnzFnz(x, y, rounding, ctxnull);
     }
     hypotSpecial(x, y, ctxnull)
@@ -58,13 +58,14 @@ pub(crate) fn d128_hypot_rnd_ctxnull(
 /// +-inf) are +inf; a signaling NaN signals invalid; hypot(+-0, +-0) is +0. A zero gives the
 /// other operand's magnitude, exactly.
 fn hypotSpecial(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
-    if d128_isNAN(x) || d128_isNAN(y) {
-        if (d128_isINF(x) && d128_isQNAN(y)) || (d128_isQNAN(x) && d128_isINF(y)) {
+    if d128_isNaN(x) || d128_isNaN(y) {
+        if (d128_isInfinite(x) && d128_isQuietNaN(y)) || (d128_isQuietNaN(x) && d128_isInfinite(y))
+        {
             return D128_POS_INFINITY;
         }
         return ctxNanOperand2_ctxnull(ctxnull, x, y);
     }
-    if d128_isINF(x) || d128_isINF(y) {
+    if d128_isInfinite(x) || d128_isInfinite(y) {
         return D128_POS_INFINITY;
     }
     // A zero: the other operand's magnitude, with the smaller of the two exponents, or as
@@ -72,10 +73,10 @@ fn hypotSpecial(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
     let qx = d128_qExp(x);
     let qy = d128_qExp(y);
     let low = if qx < qy { qx } else { qy };
-    if d128_isZER(x) && d128_isZER(y) {
+    if d128_isZero(x) && d128_isZero(y) {
         return d128_zero(false, low);
     }
-    let other = if d128_isZER(x) { y } else { x };
+    let other = if d128_isZero(x) { y } else { x };
     let c = d128_u128(other).0;
     let q = d128_qExp(other);
     let mut pad = q - low;

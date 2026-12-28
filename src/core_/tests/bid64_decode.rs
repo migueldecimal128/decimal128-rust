@@ -93,19 +93,27 @@ fn decode_all_cases() {
             d128_bitwiseEQ(decoded, expected),
             "bid64 decode mismatch for {name}"
         );
-        assert_eq!(d128_isNAN(decoded), d128_isNAN(expected), "isNAN {name}");
-        assert_eq!(d128_isSNAN(decoded), d128_isSNAN(expected), "isSNAN {name}");
-        assert_eq!(d128_isINF(decoded), d128_isINF(expected), "isINF {name}");
-        assert_eq!(d128_isZER(decoded), d128_isZER(expected), "isZER {name}");
+        assert_eq!(d128_isNaN(decoded), d128_isNaN(expected), "isNaN {name}");
+        assert_eq!(
+            d128_isSignaling(decoded),
+            d128_isSignaling(expected),
+            "isSignaling {name}"
+        );
+        assert_eq!(
+            d128_isInfinite(decoded),
+            d128_isInfinite(expected),
+            "isInfinite {name}"
+        );
+        assert_eq!(d128_isZero(decoded), d128_isZero(expected), "isZero {name}");
         assert_eq!(
             d128_signFlag(decoded),
             d128_signFlag(expected),
             "signFlag {name}"
         );
-        if d128_isFNZ(expected) {
+        if d128_isFiniteNonzero(expected) {
             assert_eq!(d128_qExp(decoded), d128_qExp(expected), "qExp {name}");
         }
-        if d128_isNAN(expected) {
+        if d128_isNaN(expected) {
             assert!(
                 d128_nanPayload(decoded) == d128_nanPayload(expected),
                 "payload {name}"

@@ -14,8 +14,8 @@
 
 use super::ascii_4_digits::{ascii4Digits, storeFour64};
 use super::d128::{
-    D128, d128_isFIN, d128_isINF, d128_isNotSNAN, d128_nanPayload, d128_qExp, d128_qExpAndSignBit,
-    d128_signBit, d128_signFlag, d128_u128,
+    D128, d128_isFinite, d128_isInfinite, d128_isNotSignaling, d128_nanPayload, d128_qExp,
+    d128_qExpAndSignBit, d128_signBit, d128_signFlag, d128_u128,
 };
 use super::d128_constants::{
     ascii_E, ascii_N, ascii_a, ascii_dot, ascii_minus, ascii_plus, ascii_s,
@@ -306,7 +306,7 @@ pub(crate) fn d128_formatInto(x: D128, formatStyle: i64, out: &mut AsciiBuffer) 
 // up the frame (and save the registers) that these need.
 #[inline(never)]
 pub(crate) fn renderDecimalGeneral(x: D128, formatStyle: i64, out: &mut AsciiBuffer) -> i64 {
-    if (formatStyle == FORMAT_AUTO || formatStyle == FORMAT_ENGINEERING) && d128_isFIN(x) {
+    if (formatStyle == FORMAT_AUTO || formatStyle == FORMAT_ENGINEERING) && d128_isFinite(x) {
         let c = d128_u128(x);
         if c.dw1() == 0 {
             let s: i64 = if d128_signFlag(x) { 1 } else { 0 };
@@ -329,7 +329,7 @@ pub(crate) fn renderDecimalGeneral(x: D128, formatStyle: i64, out: &mut AsciiBuf
 fn renderDecimalFull(x: D128, formatStyle: i64, ascii: &mut AsciiBuffer) -> i64 {
     // a minus sign is always written; routines overwrite it for non-negatives.
     ascii[0] = ascii_minus;
-    if d128_isFIN(x) {
+    if d128_isFinite(x) {
         toFiniteString(
             d128_signFlag(x),
             d128_qExp(x),
@@ -353,10 +353,10 @@ fn specialToASCII(text: &str, ascii: &mut AsciiBuffer) -> i64 {
 
 fn toNonFiniteString(x: D128, ascii: &mut AsciiBuffer) -> i64 {
     let sign_bit = d128_signBit(x);
-    if d128_isINF(x) {
+    if d128_isInfinite(x) {
         return specialToASCII(SPECIAL_VALUE_STRINGS[sign_bit as usize], ascii);
     }
-    let snan_bit: i64 = if d128_isNotSNAN(x) { 0 } else { 1 };
+    let snan_bit: i64 = if d128_isNotSignaling(x) { 0 } else { 1 };
     let nan_index = 2 + (snan_bit << 1);
     let nan_str = SPECIAL_VALUE_STRINGS[(nan_index + sign_bit) as usize];
     let nan_payload = d128_nanPayload(x);
@@ -657,9 +657,9 @@ fn toIntelLibbidString(
 // payload is not shown, as bid128_to_string does not show it.
 fn toIntelLibbidNonFinite(x: D128, ascii: &mut AsciiBuffer) -> i64 {
     let sign_bit = d128_signBit(x);
-    let index: i64 = if d128_isINF(x) {
+    let index: i64 = if d128_isInfinite(x) {
         0
-    } else if d128_isNotSNAN(x) {
+    } else if d128_isNotSignaling(x) {
         2
     } else {
         4

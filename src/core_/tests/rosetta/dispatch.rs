@@ -139,65 +139,65 @@ fn decode_expected_dec(s: &str, source: Source) -> D128 {
 // non-divergent cases pass through.
 
 pub(super) fn intel_nan_binary(op1: D128, op2: D128, expected: D128) -> D128 {
-    if !(d128_isNAN(expected) && d128_isNAN(op1) && d128_isNAN(op2)) {
+    if !(d128_isNaN(expected) && d128_isNaN(op1) && d128_isNaN(op2)) {
         return expected;
     }
     let intel_choice = d128_quieted(op1); // first NaN wins
     if !d128_bitwiseEQ(expected, intel_choice) {
         return expected;
     }
-    if d128_isSNAN(op1) {
+    if d128_isSignaling(op1) {
         return d128_quieted(op1);
     }
-    if d128_isSNAN(op2) {
+    if d128_isSignaling(op2) {
         return d128_quieted(op2);
     }
     d128_quieted(op1)
 }
 
 pub(super) fn intel_nan_ternary(op1: D128, op2: D128, op3: D128, expected: D128) -> D128 {
-    if !d128_isNAN(expected) {
+    if !d128_isNaN(expected) {
         return expected;
     }
-    if !(d128_isNAN(op1) || d128_isNAN(op2) || d128_isNAN(op3)) {
+    if !(d128_isNaN(op1) || d128_isNaN(op2) || d128_isNaN(op3)) {
         return expected;
     }
     let mut src = op3;
-    if d128_isNAN(op2) {
+    if d128_isNaN(op2) {
         src = op2;
     }
-    if d128_isNAN(op1) {
+    if d128_isNaN(op1) {
         src = op1;
     }
     if !d128_bitwiseEQ(expected, d128_quieted(src)) {
         return expected;
     }
-    if d128_isSNAN(op1) {
+    if d128_isSignaling(op1) {
         return d128_quieted(op1);
     }
-    if d128_isSNAN(op2) {
+    if d128_isSignaling(op2) {
         return d128_quieted(op2);
     }
-    if d128_isSNAN(op3) {
+    if d128_isSignaling(op3) {
         return d128_quieted(op3);
     }
-    if d128_isNAN(op1) {
+    if d128_isNaN(op1) {
         return d128_quieted(op1);
     }
-    if d128_isNAN(op2) {
+    if d128_isNaN(op2) {
         return d128_quieted(op2);
     }
     d128_quieted(op3)
 }
 
 pub(super) fn intel_number(op1: D128, op2: D128, expected: D128, is_max: bool) -> D128 {
-    let x_nan = d128_isNAN(op1);
-    let y_nan = d128_isNAN(op2);
-    if x_nan != y_nan && d128_isNAN(expected) {
-        if x_nan && d128_isSNAN(op1) {
+    let x_nan = d128_isNaN(op1);
+    let y_nan = d128_isNaN(op2);
+    if x_nan != y_nan && d128_isNaN(expected) {
+        if x_nan && d128_isSignaling(op1) {
             return op2;
         }
-        if y_nan && d128_isSNAN(op2) {
+        if y_nan && d128_isSignaling(op2) {
             return op1;
         }
     }
@@ -284,13 +284,13 @@ fn parse_cmp(s: &str) -> i64 {
     let t = s.trim();
     if t.starts_with('#') {
         let d = decode_expected_dec(t, Source::Dectest);
-        if d128_isNAN(d) {
+        if d128_isNaN(d) {
             return CMP754_UNORDERED;
         }
-        if d128_isZER(d) {
+        if d128_isZero(d) {
             return CMP754_EQ;
         }
-        return if d128_isNegative(d) {
+        return if d128_isSignMinus(d) {
             CMP754_LT
         } else {
             CMP754_GT
@@ -755,13 +755,13 @@ fn dispatch(case: &Case, ctx: &Context) -> Option<(Val, Val, bool)> {
 
         // Unary class predicates (Intel) -> Bool, no ctx.
         "isfinite" => bool_unary(case, ctx, d128_isFinite),
-        "isinf" => bool_unary(case, ctx, d128_isINF),
-        "isnan" => bool_unary(case, ctx, d128_isNAN),
+        "isinf" => bool_unary(case, ctx, d128_isInfinite),
+        "isnan" => bool_unary(case, ctx, d128_isNaN),
         "isnormal" => bool_unary(case, ctx, d128_isNormal),
-        "issignaling" => bool_unary(case, ctx, d128_isSNAN),
-        "issigned" => bool_unary(case, ctx, d128_isNegative),
+        "issignaling" => bool_unary(case, ctx, d128_isSignaling),
+        "issigned" => bool_unary(case, ctx, d128_isSignMinus),
         "issubnormal" => bool_unary(case, ctx, d128_isSubnormal),
-        "iszero" => bool_unary(case, ctx, d128_isZER),
+        "iszero" => bool_unary(case, ctx, d128_isZero),
 
         // Binary compare predicates (Intel) -> Bool, ctx.
         "isequal" => bool_binary(case, ctx, d128_isEqual_ctx),
@@ -958,7 +958,7 @@ fn dispatch(case: &Case, ctx: &Context) -> Option<(Val, Val, bool)> {
         }
 
         // Native-only: isQNaN predicate.
-        "isqnan" => bool_unary(case, ctx, d128_isQNAN),
+        "isqnan" => bool_unary(case, ctx, d128_isQuietNaN),
 
         // Decimal64 -> decimal128 widening decode. Operand 0 is a 16-hex
         // decimal64 word (op-specific parse), NOT a generic bid128/dpd128 form.
@@ -1309,7 +1309,7 @@ fn source_tag(source: Source) -> &'static str {
 /// §6.3 leaves a NaN result's sign unspecified, and the corpus expects the
 /// operand's).
 fn fms_addend(c: D128) -> D128 {
-    if d128_isNAN(c) { c } else { d128_negate(c) }
+    if d128_isNaN(c) { c } else { d128_negate(c) }
 }
 
 /// Cairo has no trap column and no `#` result (CairoVectorsWorkOrder.md C-3). A

@@ -5,7 +5,7 @@
 
 use super::context::{Context, ctxNanOperand1_ctxnull};
 use super::d128::{
-    D128, d128_hi49, d128_isINF, d128_isNAN, d128_isZER, d128_qExp, d128_signFlag, d128_zero,
+    D128, d128_hi49, d128_isInfinite, d128_isNaN, d128_isZero, d128_qExp, d128_signFlag, d128_zero,
     decimalFNZ_64x64,
 };
 use crate::primitive::strip_s128sc_128;
@@ -30,13 +30,13 @@ pub(crate) fn d128_stripTrailingZeros_ctx(x: D128, maxToStrip: i64, ctx: &Contex
 
 /// Shared implementation. `ctx == nil` for Quiet, non-nil for ctx-aware.
 fn stripTrailingZerosImpl(x: D128, maxToStrip: i64, _ctxnull: Option<&Context>) -> D128 {
-    if d128_isNAN(x) {
+    if d128_isNaN(x) {
         return ctxNanOperand1_ctxnull(None, x);
     }
-    if d128_isINF(x) {
+    if d128_isInfinite(x) {
         return x;
     }
-    if d128_isZER(x) {
+    if d128_isZero(x) {
         return d128_zero(d128_signFlag(x), 0);
     }
     if maxToStrip <= 0 {
