@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! The public `Decimal128` value type (`WrapperLayer.md §2.1`, §4.1–§4.4). A
 //! `Copy` value struct encapsulating the engine `D128` (decision D-R9): wrapping
 //! is zero-cost (two `i64`s). Carries construction, the well-known values, the

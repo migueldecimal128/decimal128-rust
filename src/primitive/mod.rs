@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! Primitive tier — PrimitiveLayer.md.
 //!
 //! U128/U256 magnitude arithmetic, the flat-`i64` pow10 tables, and the

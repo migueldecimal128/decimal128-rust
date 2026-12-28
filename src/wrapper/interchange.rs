@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! IEEE interchange encodings (`WrapperLayer.md §4.7`). Exposed as native 128-bit
 //! patterns — the `f64::to_bits` analog scaled to 128 bits. Re-encoding is
 //! lossless (cohort/payload preserving): it never rounds or signals. Rust has a

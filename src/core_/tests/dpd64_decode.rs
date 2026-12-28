@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Decode tests for the decimal64 (DPD) decoder `d128_from_dpd64`.
 //
 // decimal64 is a strict subset of decimal128, so decoding a 64-bit word is exact:

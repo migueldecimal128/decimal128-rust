@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! The arithmetic context (`WrapperLayer.md §2.2`, §4.6) — a rounding direction
 //! plus an accumulating flag sink. It wraps the engine's `Context`, whose `Cell`
 //! flag sink makes this type `!Sync`: the compiler enforces the "one context per

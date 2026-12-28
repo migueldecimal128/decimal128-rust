@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Binary floating point of BN 64-bit words: add, multiply, divide, square root and times a
 // power of ten, each right to a few last bits. Used at 6 and 12 words by the wide-precision
 // kernel (wide_precision_kernel.rs) and at 4 by the fixed-point hyperbolic functions

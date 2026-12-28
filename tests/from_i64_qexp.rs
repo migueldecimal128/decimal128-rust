@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // from_i64_qexp: n * 10^q_exp from a signed coefficient and a quantum exponent.
 // In range it packs exactly; out of range it is scale_b. The reference for both
 // is scale_b of the parsed integer, compared bit for bit with the same flags, in

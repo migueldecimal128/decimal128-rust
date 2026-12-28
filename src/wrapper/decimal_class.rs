@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! The 10-way IEEE 754 number class (`WrapperLayer.md §2.2`, §4.9). Rust's
 //! `core::num::FpCategory` has only five cases, so the wrapper defines its own
 //! enum with discriminants mirroring the engine's `CLASS_*` codes (0–9).

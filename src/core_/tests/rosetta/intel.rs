@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Intel `readtest.in` (bid128) parser. Transliterated from the Swift IntelCase /
 // IntelParser + RosettaIntelMaps + RosettaIntelSkips. Line shape:
 //

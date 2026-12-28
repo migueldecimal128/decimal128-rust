@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Test-corpus operand hex parsers. `bid128ParseIntelHex` decodes the Intel BID
 // readtest `[hi,lo]` / `[hilo]` hex dialect; `dpd128ParseDecTestHex` decodes the
 // IBM dectest `#`-prefixed DPD hex dialect. These parse test-corpus operand

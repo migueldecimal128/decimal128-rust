@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // d128_formatInto's 8-digit path (a coefficient below 10^8, qExp -6 to 0, the auto and
 // engineering styles) against the paths it stands in front of: renderDecimalGeneral,
 // the path these values took before, and toFiniteString, the general writer. Text and

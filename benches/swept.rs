@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Cross-port SWEPT microbenchmark: decimal128-rust averaged over a 4096-input
 // operand distribution per op/band (bare `thru`), the headline methodology
 // (BenchmarkMatrix.md; www swept cross-port work order). Complements the

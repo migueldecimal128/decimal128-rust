@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Shared test helpers (test builds only): the BigInt oracle views of i64
 // limbs (Swift's PrimitiveTests/BigIntHelpers.swift), the SplitMix64 test RNG,
 // and the trap check that stands in for Swift's `#expect(processExitsWith:)`.

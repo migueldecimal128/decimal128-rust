@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! Formatting (`WrapperLayer.md §4.6`). `Display`/`Debug` render the GDAS
 //! automatic (to-scientific) string; `string(style)` selects among the four
 //! styles; `format_into(style, buf)` writes the same text into a caller buffer

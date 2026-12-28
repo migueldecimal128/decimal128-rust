@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 use super::u128::U128;
 
 /// Division result aggregate: quotient magnitude paired with remainder.

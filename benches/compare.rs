@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Self-contained microbenchmark: decimal128-rust across the add/sub alignment
 // bands (BenchmarkMatrix.md §3.1 — SQ/NQ/OQ/FQ) plus mul/div, and a head-to-head
 // vs the `rust_decimal` crate on the P-fin cases it can represent.

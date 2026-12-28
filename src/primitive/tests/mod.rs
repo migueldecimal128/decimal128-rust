@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // In-crate test tree for the Primitive tier, gated `#[cfg(test)]` (compiled out
 // of every non-test build). White-box (`pub(crate)`) tests must live in the
 // crate; an external `tests/` crate sees only the public API. Files and test

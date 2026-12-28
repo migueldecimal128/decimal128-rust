@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 use super::u256::U256;
 
 /// Result aggregate for the 256-bit subAbs family (PrimitiveLayer.md D2): the

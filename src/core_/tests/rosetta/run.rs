@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // One runner over the shared run set (RosettaHarnessAlignmentWorkOrder.md): the
 // body of each per-source test, for the core runner (dispatch::run_case) and
 // the wrapper runner (wrapper::evaluate). Rust's test harness has no

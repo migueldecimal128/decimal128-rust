@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! Elementary functions on `Decimal128` (`WrapperLayer.md §2.1`), at all three
 //! rung levels: the bare (ties-to-even, quiet) forms on `Decimal128`; the
 //! directed (no-flag) forms on `Rounding`; and the flag-tracking forms on

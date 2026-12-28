@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Transcendental microbenchmark (D48RustWorkOrder.md R-12; Swift
 // Decimal128Transc, C benchmark/transc): exp, exp10, log, log10, pow, pown n > 0,
 // pown n < 0, compound (CompoundD48OnePlusXWorkOrder.md) and logp1 / log2p1 / log10p1 /

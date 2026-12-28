@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! IEEE 754-2019 `decimal128` — native Rust port.
 //!
 //! The fifth transliteration of the shared **primitive → core → wrapper**

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // sinh, cosh and tanh on the fixed-point e^x of fixed_point_exp_log.rs (expCore), asinh, acosh
 // and atanh on its ln(1 + v) (lnCore), with short series near 0 and a 4-word binary floating
 // point (wide_precision_arithmetic.rs) between them. Like fixed_point_elementary.rs's

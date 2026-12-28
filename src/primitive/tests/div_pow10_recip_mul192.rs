@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Validates divPow10_q128res_192_recipmul (the 3x3 narrowed kernel: x / 10^pow10
 // when A = x>>(pow10-1) < 2^191, pow10 1..77 -> 128-bit quotient;
 // DivPow10RecipMul192WorkOrder.md) against two oracles: a self-contained

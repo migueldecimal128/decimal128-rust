@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Port of the Swift dectest parser (DectestEnv / DectestParser / DectestCase),
 // reduced to the subset the Rust Rosetta gate consumes. Test-only code, so this
 // is written in idiomatic Rust (snake_case, usize indices) rather than the

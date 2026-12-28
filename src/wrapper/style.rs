@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! The format-style enum for rendering (`WrapperLayer.md §2.2`, §4.6).
 
 /// A textual-rendering style for `Decimal128::string`.

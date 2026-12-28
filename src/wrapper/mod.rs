@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! The public **wrapper** tier — the idiomatic `Decimal128` surface over the
 //! `pub(crate)` engine (`WrapperLayer.md`). Unlike the engine, the wrapper is
 //! not bound by the cross-language constraint regime: it uses Rust's full idiom

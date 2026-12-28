@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 use super::primitive_tables::{pow10_128_dw0, pow10_128_dw1};
 use super::tier0::{ucmp_int_64x64, ushr_64_64};
 use super::u128_arith::{cmp_int_128x128, isZero_bool_128, shl_128_128};

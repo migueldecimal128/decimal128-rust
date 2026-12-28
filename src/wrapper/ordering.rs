@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! Three-way comparison, total ordering, and the derived boolean predicates
 //! (`WrapperLayer.md §4.10`). The three-way `compare_partial`/`compare_partial_signaling`
 //! is the comparison core; the wider IEEE predicate family reduces to it (the

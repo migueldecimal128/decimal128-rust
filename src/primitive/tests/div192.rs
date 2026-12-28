@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // divRem_q128r64_192x64 (PrimitiveLayer.md D54) against a round-trip oracle
 // (q*y + r == x, 0 <= r < y, via the crate's tested mul_256_256x128 and
 // add_256_256x128), and the one-word-divisor branch of u256DivRem_128 /

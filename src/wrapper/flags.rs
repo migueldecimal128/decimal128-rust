@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! The raised-exception set (`WrapperLayer.md §2.2`, §4.6). An immutable bitset
 //! over the engine's `Exception754` bit positions (0–4), so `from_raw_value` is a
 //! zero-translation crossing.

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // The `quantize` `_rnd` rung, through the public wrapper: `Rounding::quantized_to`
 // carries a rounding direction with NO flag sink, and agrees with the
 // `DecimalContext::quantized_to` (flag-bearing) rung fed the same direction.

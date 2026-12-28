@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 use crate::core_::div_256_pow10_q128res;
 use crate::primitive::*;
 use crate::test_support::*;

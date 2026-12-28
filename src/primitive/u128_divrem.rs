@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // The 128-bit divRem family (PrimitiveLayer.md Section 4.2, D15).
 
 use super::quot128_rem64::Quot128Rem64;

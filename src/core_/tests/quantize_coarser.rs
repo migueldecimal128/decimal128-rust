@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // quantize: the RECIP10_128 and RECIP5_64 tables and divPow10Recip_128 against
 // big integers, and d128_quantize_rnd_ctxnull (the one-word entry, then the
 // exact-division path of d128_quantize_slow_rnd_ctxnull) against the general

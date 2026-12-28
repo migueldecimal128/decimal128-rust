@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! The user-facing rounding-direction enum (`WrapperLayer.md §2.2`), plus the
 //! directed (no-flag) arithmetic surface that takes the rounding direction as
 //! the receiver (modifier-as-receiver, §11).

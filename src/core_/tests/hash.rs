@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Exercises Decimal128's Hash and the canonical hash key it is built on: values
 // equal under == hash equal (cohort members, both zeros), every NaN hashes alike,
 // and the stripped key matches an independent reference across one- and two-word

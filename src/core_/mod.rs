@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! Core tier — the `D128` engine.
 //!
 //! Required IEEE 754-2019 operations (add/sub/mul/div/fma/sqrt/compare/parse),

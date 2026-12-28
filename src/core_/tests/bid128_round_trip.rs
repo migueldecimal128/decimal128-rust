@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Round-trip tests for d128_to_bid128 / d128_from_bid128, bit-exact known
 // vectors in the Intel BID hex format, and the hex parser itself.
 

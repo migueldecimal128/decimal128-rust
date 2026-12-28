@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Native dialect — the 4th Source. A native line IS a printed RosettaCase:
 //
 //     <canonicalOp> <ROUNDING> <op1> [op2 [op3]] -> <result> [flags]

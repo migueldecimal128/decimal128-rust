@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Validates divPow10_q128res_256_recipmul (256-bit dividend / coefficient > 128
 // bits -> 128-bit quotient, pow10 1..77; PrimitiveLayer.md D47) against a
 // round-trip oracle: from the kernel's (q, residue), reconstruct r = x - q*10^k

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 use super::u128::U128;
 use super::u128_arith::fromLoHi_128_64x64;
 

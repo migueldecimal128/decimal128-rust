@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // fptest (IBM FPgen) parser. Transliterated from the Swift FptestParser +
 // RosettaFptestMaps. Line shape:
 //

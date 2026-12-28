@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // The constants of the elementary functions, least significant word first: the fixed-point
 // exp and ln of pow and the elementary functions (fixed_point_exp_log.rs,
 // fixed_point_elementary.rs) and ln 2, ln 10 and the reciprocals of 10^k of the

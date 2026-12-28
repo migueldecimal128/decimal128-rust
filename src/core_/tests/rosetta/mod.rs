@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Rosetta conformance gate (RosettaHarnessAlignmentWorkOrder.md): the dectest,
 // fptest, Intel and native corpora, through the core (dispatch) and the public
 // API (wrapper). What runs is the shared data in resources/rosetta (shared.rs);

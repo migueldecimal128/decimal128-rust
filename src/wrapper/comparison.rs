@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 //! The three-way comparison result (`WrapperLayer.md §2.2`, §4.10).
 
 use crate::core_::{CMP754_EQ, CMP754_GT, CMP754_LT};

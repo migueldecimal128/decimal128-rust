@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Rosetta dispatch + reconciliation over the implemented d128 op surface, shared
 // by the dectest, fptest, Intel, and native corpora. Ports the dispatch arms of
 // RosettaDispatch, the plain path of RosettaCompare (dectest + Intel + native,

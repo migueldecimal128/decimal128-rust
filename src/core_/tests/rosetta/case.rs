@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // The neutral Rosetta case model shared by the corpus parsers (dectest, fptest).
 // Operand/result strings stay verbatim; decoding to D128 is the dispatch
 // layer's job, done at run time because each suite encodes operands differently
