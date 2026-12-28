@@ -62,12 +62,12 @@ fn minMaxImpl(x: D128, y: D128, op: i64) -> D128 {
 
 fn minMaxNonNaN(x: D128, y: D128, op: i64) -> D128 {
     let mut cmp = if (op & MAG_MASK) != 0 {
-        compareNumericMagnitude(x, y)
+        cmpNumericMagnitude(x, y)
     } else {
-        compareNumericSigned(x, y)
+        cmpNumericSigned(x, y)
     };
     if cmp == 0 {
-        cmp = d128_compareTotal(x, y);
+        cmp = d128_cmpTotal(x, y);
     }
     // cmp >= 0 means x >= y. For max we want x; for min we want y.
     let pick_x = (cmp >= 0) == ((op & MAX_MASK) != 0);
@@ -80,13 +80,13 @@ fn minMaxNaN(x: D128, y: D128, op: i64) -> D128 {
         // numeric variant: NaN treated as a missing operand.
         if !d128_isNaN(x) {
             if d128_isSignaling(y) {
-                signalInvalidCompare_quiet();
+                signalInvalidCmp754_quiet();
             }
             return x;
         }
         if !d128_isNaN(y) {
             if d128_isSignaling(x) {
-                signalInvalidCompare_quiet();
+                signalInvalidCmp754_quiet();
             }
             return y;
         }
@@ -113,7 +113,7 @@ fn propagateNAN(x: D128, y: D128) -> D128 {
 
 /// Signed numeric compare for min/max. Returns -1/0/1. Assumes no NaN.
 /// Treats +0 == -0. Cohort differences yield 0.
-fn compareNumericSigned(x: D128, y: D128) -> i64 {
+fn cmpNumericSigned(x: D128, y: D128) -> i64 {
     verify!("", !d128_isNaN(x) && !d128_isNaN(y));
     if d128_bothFinite(x, y) {
         if d128_isZero(x) && d128_isZero(y) {
@@ -147,7 +147,7 @@ fn compareNumericSigned(x: D128, y: D128) -> i64 {
 }
 
 /// Unsigned magnitude compare for min/max. Returns -1/0/1. Assumes no NaN.
-fn compareNumericMagnitude(x: D128, y: D128) -> i64 {
+fn cmpNumericMagnitude(x: D128, y: D128) -> i64 {
     verify!("", !d128_isNaN(x) && !d128_isNaN(y));
     if d128_isFiniteNonzero(x) && d128_isFiniteNonzero(y) {
         return cmpMagFnzFnz(x, y);

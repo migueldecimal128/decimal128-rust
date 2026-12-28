@@ -5,16 +5,15 @@
 
 use super::{Decimal128, DecimalComparison, DecimalContext};
 use crate::core_::{
-    d128_comparePartial, d128_comparePartial_ctx, d128_comparePartialSignaling_ctx,
-    d128_compareTotal, d128_compareTotalMag, d128_isEqual, d128_isEqualSignaling_ctx,
-    d128_isGreater, d128_isGreaterEqual, d128_isGreaterEqualSignaling_ctx,
-    d128_isGreaterSignaling_ctx, d128_isGreaterUnordered, d128_isGreaterUnorderedSignaling_ctx,
-    d128_isLess, d128_isLessEqual, d128_isLessEqualSignaling_ctx, d128_isLessSignaling_ctx,
-    d128_isLessUnordered, d128_isLessUnorderedSignaling_ctx, d128_isNotEqual,
-    d128_isNotEqualSignaling_ctx, d128_isNotGreater, d128_isNotGreaterSignaling_ctx,
-    d128_isNotLess, d128_isNotLessSignaling_ctx, d128_isOrdered, d128_isOrderedSignaling_ctx,
-    d128_isTotallyOrdered, d128_isTotallyOrderedMag, d128_isUnordered,
-    d128_isUnorderedSignaling_ctx,
+    d128_cmp754Quiet, d128_cmp754Quiet_ctx, d128_cmp754Signaling_ctx, d128_cmpTotal,
+    d128_cmpTotalMag, d128_isEqual, d128_isEqualSignaling_ctx, d128_isGreater, d128_isGreaterEqual,
+    d128_isGreaterEqualSignaling_ctx, d128_isGreaterSignaling_ctx, d128_isGreaterUnordered,
+    d128_isGreaterUnorderedSignaling_ctx, d128_isLess, d128_isLessEqual,
+    d128_isLessEqualSignaling_ctx, d128_isLessSignaling_ctx, d128_isLessUnordered,
+    d128_isLessUnorderedSignaling_ctx, d128_isNotEqual, d128_isNotEqualSignaling_ctx,
+    d128_isNotGreater, d128_isNotGreaterSignaling_ctx, d128_isNotLess, d128_isNotLessSignaling_ctx,
+    d128_isOrdered, d128_isOrderedSignaling_ctx, d128_isTotallyOrdered, d128_isTotallyOrderedMag,
+    d128_isUnordered, d128_isUnorderedSignaling_ctx,
 };
 
 /// A total-order signum (−1/0/+1) → comparison (never `Unordered`).
@@ -33,17 +32,17 @@ impl Decimal128 {
     /// a signaling-NaN operand additionally raises `INVALID_OPERATION` -- use
     /// `DecimalContext::compare_partial` to capture that flag.
     pub fn compare_partial(self, other: Decimal128) -> DecimalComparison {
-        DecimalComparison::from_code(d128_comparePartial(self.core(), other.core()))
+        DecimalComparison::from_code(d128_cmp754Quiet(self.core(), other.core()))
     }
 
     /// The IEEE 754 total-ordering comparison: a reflexive ordering over *all* values -- NaNs,
     /// signed zeros, and distinct cohorts included -- so it never returns `Unordered`.
     pub fn total_cmp(self, other: Decimal128) -> DecimalComparison {
-        signum_to_comparison(d128_compareTotal(self.core(), other.core()))
+        signum_to_comparison(d128_cmpTotal(self.core(), other.core()))
     }
     /// Total ordering of magnitudes (signs ignored). Never `Unordered`.
     pub fn total_magnitude_ordering(self, other: Decimal128) -> DecimalComparison {
-        signum_to_comparison(d128_compareTotalMag(self.core(), other.core()))
+        signum_to_comparison(d128_cmpTotalMag(self.core(), other.core()))
     }
     /// The IEEE 754 total-ordering predicate: a single, reflexive ordering over *all* values
     /// including NaNs, signed zeros, and cohort members. Unlike `<`, this never returns
@@ -122,18 +121,14 @@ impl DecimalContext {
     /// (`invalidOperation` on a signaling-NaN operand) into this context. NaN
     /// operands yield `Unordered`.
     pub fn compare_partial(&self, a: Decimal128, b: Decimal128) -> DecimalComparison {
-        DecimalComparison::from_code(d128_comparePartial_ctx(a.core(), b.core(), self.core()))
+        DecimalComparison::from_code(d128_cmp754Quiet_ctx(a.core(), b.core(), self.core()))
     }
 
     /// The signaling IEEE 754 comparison of `a` to `b`: *any* NaN operand (quiet
     /// or signaling) raises `invalidOperation` into this context. Returns
     /// `Unordered` for NaN.
     pub fn compare_partial_signaling(&self, a: Decimal128, b: Decimal128) -> DecimalComparison {
-        DecimalComparison::from_code(d128_comparePartialSignaling_ctx(
-            a.core(),
-            b.core(),
-            self.core(),
-        ))
+        DecimalComparison::from_code(d128_cmp754Signaling_ctx(a.core(), b.core(), self.core()))
     }
 
     /// `true` if `a == b`; any NaN operand raises `INVALID_OPERATION` into this context.

@@ -79,13 +79,13 @@ fn bracket(s: &str) {
 
     // "≤" is LT or EQ, i.e. compare code ≤ CMP754_EQ (excludes GT, UNORDERED).
     assert!(
-        d128_comparePartial(minus_squared, radicand) <= CMP754_EQ,
+        d128_cmp754Quiet(minus_squared, radicand) <= CMP754_EQ,
         "sqrt too high for {s}: root={}, (root−1ulp)²={}",
         d128_format(root, FORMAT_AUTO),
         d128_format(minus_squared, FORMAT_AUTO)
     );
     assert!(
-        d128_comparePartial(radicand, plus_squared) <= CMP754_EQ,
+        d128_cmp754Quiet(radicand, plus_squared) <= CMP754_EQ,
         "sqrt too low for {s}: root={}, (root+1ulp)²={}",
         d128_format(root, FORMAT_AUTO),
         d128_format(plus_squared, FORMAT_AUTO)

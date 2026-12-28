@@ -250,7 +250,7 @@ pub(crate) fn signalInexactUnderflow_quiet(dec: D128) -> D128 {
 }
 
 #[inline(always)]
-pub(crate) fn signalInvalidCompare_quiet() {}
+pub(crate) fn signalInvalidCmp754_quiet() {}
 
 #[inline(always)]
 pub(crate) fn signalSNanOperandFound_quiet(theNaN: D128) -> D128 {

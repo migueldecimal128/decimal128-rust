@@ -10,38 +10,38 @@ use crate::primitive::*;
 
 /// Returns `true` iff `x` totalOrders before-or-equal-to `other`.
 pub(crate) fn d128_isTotallyOrdered(x: D128, other: D128) -> bool {
-    d128_compareTotal(x, other) <= 0
+    d128_cmpTotal(x, other) <= 0
 }
 
 /// Returns `true` iff `|x|` totalOrders before-or-equal-to `|other|`.
 pub(crate) fn d128_isTotallyOrderedMag(x: D128, other: D128) -> bool {
-    d128_compareTotalMag(x, other) <= 0
+    d128_cmpTotalMag(x, other) <= 0
 }
 
 /// Internal: returns negative / 0 / positive, like memcmp.
-pub(crate) fn d128_compareTotal(x: D128, y: D128) -> i64 {
+pub(crate) fn d128_cmpTotal(x: D128, y: D128) -> i64 {
     let x_sign_mask = d128_signMask(x); // 0 or -1
     let y_sign_mask = d128_signMask(y);
     if x_sign_mask != y_sign_mask {
         // x negative -> x first (-1); x non-negative -> y first (+1).
         return (x_sign_mask << 1) + 1;
     }
-    let cmp_mag = d128_compareTotalMag(x, y);
+    let cmp_mag = d128_cmpTotalMag(x, y);
     negateForSign(cmp_mag, x_sign_mask)
 }
 
-pub(crate) fn d128_compareTotalMag(x: D128, y: D128) -> i64 {
+pub(crate) fn d128_cmpTotalMag(x: D128, y: D128) -> i64 {
     let x_nan = d128_isNaN(x);
     let y_nan = d128_isNaN(y);
     if !x_nan && !y_nan {
-        return compareTotalMagNonNaN(x, y);
+        return cmpTotalMagNotNaN(x, y);
     }
-    compareTotalMagNaN(x, y, x_nan, y_nan)
+    cmpTotalMagNaN(x, y, x_nan, y_nan)
 }
 
-fn compareTotalMagNonNaN(x: D128, y: D128) -> i64 {
+fn cmpTotalMagNotNaN(x: D128, y: D128) -> i64 {
     if d128_isFiniteNonzero(x) && d128_isFiniteNonzero(y) {
-        return compareTotalMagFnzFnz(x, y);
+        return cmpTotalMagFnzFnz(x, y);
     }
     // INF beats everything else in magnitude.
     if d128_isInfinite(x) {
@@ -61,7 +61,7 @@ fn compareTotalMagNonNaN(x: D128, y: D128) -> i64 {
     cmp_int(d128_qExp(x), d128_qExp(y))
 }
 
-fn compareTotalMagFnzFnz(x: D128, y: D128) -> i64 {
+fn cmpTotalMagFnzFnz(x: D128, y: D128) -> i64 {
     let cmp_mag = cmpMagFnzFnz(x, y);
     let cmp_exp = cmp_int(d128_qExp(x), d128_qExp(y));
     // Equal magnitudes (same cohort) tie-break on exponent. Branchless:
@@ -70,7 +70,7 @@ fn compareTotalMagFnzFnz(x: D128, y: D128) -> i64 {
     cmp_mag | (cmp_exp & cmp_mag_is_zero_mask)
 }
 
-fn compareTotalMagNaN(x: D128, y: D128, xNaN: bool, yNaN: bool) -> i64 {
+fn cmpTotalMagNaN(x: D128, y: D128, xNaN: bool, yNaN: bool) -> i64 {
     verify!("", xNaN || yNaN);
     if !xNaN {
         return -1; // non-NaN < NaN in magnitude

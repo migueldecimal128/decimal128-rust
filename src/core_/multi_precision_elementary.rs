@@ -759,8 +759,8 @@ fn shiftWordsLeft(st: &mut [u64], r: usize, w: usize, l: usize, s: i64) {
     }
 }
 
-/// compareMagnitudes is Go's mpCmpAbs.
-fn compareMagnitudes(st: &[u64], x: MultiWordFloat, y: MultiWordFloat) -> i64 {
+/// cmpMagnitudes is Go's mpCmpAbs.
+fn cmpMagnitudes(st: &[u64], x: MultiWordFloat, y: MultiWordFloat) -> i64 {
     if x.wordCount == 0 && y.wordCount == 0 {
         return 0;
     }
@@ -825,7 +825,7 @@ fn addFloats(
         return normalizeInArena(a, n, x);
     }
     let sub = x.negative != y.negative;
-    if sub && compareMagnitudes(a.w(), x, y) < 0 {
+    if sub && cmpMagnitudes(a.w(), x, y) < 0 {
         core::mem::swap(&mut x, &mut y);
     }
     let r = arenaTakeWords(a, n);
