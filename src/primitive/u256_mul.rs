@@ -117,16 +117,16 @@ pub(crate) fn mul_256_256x128(
     let x_lo = fromLoHi_128_64x64(xDw0, xDw1).0;
     let x_hi = fromLoHi_128_64x64(xDw2, xDw3).0;
     let y = fromLoHi_128_64x64(yDw0, yDw1).0;
-    let (prod_lo_hi, prod_lo_low) = full_mul_128x128(x_lo, y);
-    let (prod_hi_hi, prod_hi_low) = full_mul_128x128(x_hi, y);
+    let (prod_lo_hi, prod_lo_lo) = full_mul_128x128(x_lo, y);
+    let (prod_hi_hi, prod_hi_lo) = full_mul_128x128(x_hi, y);
     if prod_hi_hi != 0 {
         impossible("mul_256_256x128 overflow");
     }
-    let (result_hi, carry) = prod_lo_hi.overflowing_add(prod_hi_low);
+    let (result_hi, carry) = prod_lo_hi.overflowing_add(prod_hi_lo);
     if carry {
         impossible("mul_256_256x128 overflow");
     }
-    U256::from_hi_lo(result_hi, prod_lo_low)
+    U256::from_hi_lo(result_hi, prod_lo_lo)
 }
 
 /// Returns `x * y`, trapping if the result exceeds 2^256.
@@ -194,16 +194,16 @@ pub(crate) fn mul_256_256x256(
 
 /// Primitive-interior typed spelling (§3.4); internal — invisible to core.
 pub(crate) fn mul_256_256x128_typed(x: U256, y: u128) -> U256 {
-    let (prod_lo_hi, prod_lo_low) = full_mul_128x128(x.lo(), y);
-    let (prod_hi_hi, prod_hi_low) = full_mul_128x128(x.hi(), y);
+    let (prod_lo_hi, prod_lo_lo) = full_mul_128x128(x.lo(), y);
+    let (prod_hi_hi, prod_hi_lo) = full_mul_128x128(x.hi(), y);
     if prod_hi_hi != 0 {
         impossible("mul_256_256x128 overflow");
     }
-    let (result_hi, carry) = prod_lo_hi.overflowing_add(prod_hi_low);
+    let (result_hi, carry) = prod_lo_hi.overflowing_add(prod_hi_lo);
     if carry {
         impossible("mul_256_256x128 overflow");
     }
-    U256::from_hi_lo(result_hi, prod_lo_low)
+    U256::from_hi_lo(result_hi, prod_lo_lo)
 }
 
 #[inline(always)]

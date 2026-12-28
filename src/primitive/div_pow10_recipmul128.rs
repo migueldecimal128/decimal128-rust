@@ -101,17 +101,17 @@ pub(crate) fn divPow10_q128res_128_recipmul(xDw0: i64, xDw1: i64, pow10: i64) ->
             m as i64,
             (m >> 64) as i64,
         );
-        let p_high = p.hi();
-        let p_low = p.lo();
+        let p_hi = p.hi();
+        let p_lo = p.lo();
 
         // quotPlusRound = prod >> S; q = quotPlusRound >> 1; round bit is the LSB.
-        let quot_plus_round = p_high >> s128;
+        let quot_plus_round = p_hi >> s128;
         let q = quot_plus_round >> 1;
         let round_bit = (quot_plus_round & 1) != 0;
 
         // stickyBeta = (prod mod 2^S) >= M, without a 256-bit compare.
-        let high_frac = p_high & ((1u128 << s128) - 1);
-        let sticky_beta = (high_frac != 0) || (p_low >= m);
+        let hi_frac = p_hi & ((1u128 << s128) - 1);
+        let sticky_beta = (hi_frac != 0) || (p_lo >= m);
 
         let sticky = sticky_alfa || sticky_beta;
 

@@ -89,7 +89,7 @@ fn rmp10_192_dw2(k: usize) -> i64 {
 
 // True iff any of the low `n` bits (0 <= n < 256) of x are set.
 #[inline(always)]
-fn low_bits_nonzero_192(x: U256, n: i64) -> bool {
+fn lo_bits_nonzero_192(x: U256, n: i64) -> bool {
     if n <= 0 {
         return false;
     }
@@ -128,7 +128,7 @@ pub(crate) fn divPow10_q128res_192_recipmul(
         // Strip k-1 low bits (the 2^(k-1) factor of 10^k); track as sticky.
         let sh = pow10 - 1;
         let a = shr_256_256(xDw0, xDw1, xDw2, xDw3, sh);
-        let sticky_alfa = low_bits_nonzero_192(U256::new(xDw0, xDw1, xDw2, xDw3), sh);
+        let sticky_alfa = lo_bits_nonzero_192(U256::new(xDw0, xDw1, xDw2, xDw3), sh);
 
         // P = A * M  (384-bit), A = a2:a1:a0 (a.dw3 == 0), M = m2:m1:m0.
         let r = mul384_192x192(
@@ -146,10 +146,10 @@ pub(crate) fn divPow10_q128res_192_recipmul(
 
         // stickyBeta = (P mod 2^S192) >= M: low s192 bits of pHi nonzero (fraction
         // >= 2^192 > M), else compare the low 192 bits (pLo) against M.
-        let high_frac = low_bits_nonzero_192(p_hi, s192);
+        let hi_frac = lo_bits_nonzero_192(p_hi, s192);
         let m = U256::new(m0, m1, m2, 0);
         let p_lo_ge_m = p_lo >= m;
-        let sticky = sticky_alfa || high_frac || p_lo_ge_m;
+        let sticky = sticky_alfa || hi_frac || p_lo_ge_m;
 
         let residue: Residue = if round_bit && sticky {
             RESIDUE_GT_HALF

@@ -106,7 +106,7 @@ fn comparisonOfOrder(order: i64) -> Comparison754 {
 /// the same sign and exponent, one-word coefficients. The coefficients compare as
 /// they are, reversed for a negative sign (two zeros of one sign are equal).
 #[inline(always)]
-fn cmpSameHighWord(x: D128, y: D128) -> i64 {
+fn cmp_sameHi64(x: D128, y: D128) -> i64 {
     let x_coefficient = x.ubdLo64 as u64;
     let y_coefficient = y.ubdLo64 as u64;
     let order = (x_coefficient > y_coefficient) as i64 - (x_coefficient < y_coefficient) as i64;
@@ -117,7 +117,7 @@ fn cmpSameHighWord(x: D128, y: D128) -> i64 {
 /// Whether x and y have equal high words that hold no coefficient bits (the test of
 /// d128_add_tte's inline entry): finite, one-word, the same sign and exponent.
 #[inline(always)]
-fn sameHighWordOneWord(x: D128, y: D128) -> bool {
+fn sameHi64_coeff64(x: D128, y: D128) -> bool {
     let xh = x.ubdHi64 as u64;
     ((xh ^ y.ubdHi64 as u64) | (xh << 15)) == 0
 }
@@ -143,8 +143,8 @@ fn cmp754SignalingSlow(x: D128, y: D128) -> Comparison754 {
 /// taxi_trips and tax_preparation time).
 #[inline(always)]
 fn cmp754QuietWithWordPath(x: D128, y: D128) -> Comparison754 {
-    if sameHighWordOneWord(x, y) {
-        return comparisonOfOrder(cmpSameHighWord(x, y));
+    if sameHi64_coeff64(x, y) {
+        return comparisonOfOrder(cmp_sameHi64(x, y));
     }
     if bothOneWord(x, y) {
         return comparisonOfOrder(cmpOneWord(x, y));
@@ -155,8 +155,8 @@ fn cmp754QuietWithWordPath(x: D128, y: D128) -> Comparison754 {
 /// The signaling core for the entries without a context, as the quiet one.
 #[inline(always)]
 fn cmp754SignalingWithWordPath(x: D128, y: D128) -> Comparison754 {
-    if sameHighWordOneWord(x, y) {
-        return comparisonOfOrder(cmpSameHighWord(x, y));
+    if sameHi64_coeff64(x, y) {
+        return comparisonOfOrder(cmp_sameHi64(x, y));
     }
     if bothOneWord(x, y) {
         return comparisonOfOrder(cmpOneWord(x, y));

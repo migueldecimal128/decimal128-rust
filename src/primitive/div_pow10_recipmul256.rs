@@ -102,7 +102,7 @@ fn rmp10_256_dw3(k: i64) -> i64 {
 
 // True iff any of the low `n` bits (0 <= n < 256) of x are set.
 #[inline(always)]
-fn low_bits_nonzero_256(x: U256, n: i64) -> bool {
+fn lo_bits_nonzero_256(x: U256, n: i64) -> bool {
     if n <= 0 {
         return false;
     }
@@ -151,7 +151,7 @@ pub(crate) fn divPow10_q128res_256_recipmul(
         } else {
             ((x_lo >> sh) | (x_hi << (128 - sh)), x_hi >> sh)
         };
-        let sticky_alfa = low_bits_nonzero_256(U256::new(xDw0, xDw1, xDw2, xDw3), sh as i64);
+        let sticky_alfa = lo_bits_nonzero_256(U256::new(xDw0, xDw1, xDw2, xDw3), sh as i64);
 
         // P = A * M  (512-bit), A = a_hi:a_lo, M = m_hi:m_lo.
         let r = mul512_256x256(
@@ -185,9 +185,9 @@ pub(crate) fn divPow10_q128res_256_recipmul(
         //   low s256 bits of pHi nonzero  ->  fraction >= 2^256 > M
         //   else compare the low 256 bits (pLo) against M (= m_hi:m_lo).
         let p_hi = U256::new(r[4] as i64, r[5] as i64, r[6] as i64, r[7] as i64);
-        let high_frac = low_bits_nonzero_256(p_hi, s256 as i64);
+        let hi_frac = lo_bits_nonzero_256(p_hi, s256 as i64);
         let p_lo_ge_m = (p_lo_hi > m_hi) || (p_lo_hi == m_hi && p_lo_lo >= m_lo);
-        let sticky = sticky_alfa || high_frac || p_lo_ge_m;
+        let sticky = sticky_alfa || hi_frac || p_lo_ge_m;
 
         let residue: Residue = if round_bit && sticky {
             RESIDUE_GT_HALF
