@@ -245,7 +245,7 @@ fn hash64_is_fixed() {
 // d128_hash64 agrees with ==: cohort members, both zeros and every NaN hash
 // alike; a few values that differ hash apart.
 #[test]
-fn hash64_equal_values_hash_equal() {
+fn hash64_agrees_with_equality() {
     let groups: &[&[&str]] = &[
         &["1", "1.00", "100E-2"],
         &["0", "-0", "0E+10"],
