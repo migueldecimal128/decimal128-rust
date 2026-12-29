@@ -9,7 +9,7 @@
 use decimal128::{Decimal128, DecimalContext, DecimalFlags, Rounding};
 
 #[test]
-fn from_i64_qexp_packs_in_range() {
+fn packs_in_range() {
     for (n, q_exp, want) in [
         (1234i64, -2i64, "12.34"),
         (-1234, -2, "-12.34"),
@@ -29,7 +29,7 @@ fn from_i64_qexp_packs_in_range() {
 }
 
 #[test]
-fn from_i64_qexp_out_of_range() {
+fn out_of_range() {
     let c = DecimalContext::new();
     let x = c.from_i64_qexp(5, 6112);
     assert_eq!(x.to_string(), "5.0E+6112");
@@ -56,7 +56,7 @@ fn from_i64_qexp_out_of_range() {
 }
 
 #[test]
-fn from_i64_qexp_matches_scale_b() {
+fn matches_scale_b() {
     let ns = [
         0i64,
         1,

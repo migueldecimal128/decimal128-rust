@@ -49,7 +49,7 @@ fn check(sign: bool, qExp: i64, c: u64) {
 }
 
 #[test]
-fn eight_digit_path_every_coefficient_below_200000() {
+fn every_coefficient_below_200000() {
     for c in 0..200_000u64 {
         for qExp in -6..=0 {
             check(false, qExp, c);
@@ -59,7 +59,7 @@ fn eight_digit_path_every_coefficient_below_200000() {
 }
 
 #[test]
-fn eight_digit_path_edges_and_random() {
+fn power_of_ten_edges_and_random_coefficients() {
     let mut cs = Vec::new();
     let mut p = 1u64;
     for _ in 0..=9 {

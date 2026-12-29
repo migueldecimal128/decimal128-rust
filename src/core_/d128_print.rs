@@ -143,9 +143,9 @@ pub(crate) fn renderDecimalGeneral(out: &mut AsciiBuffer, x: D128, formatStyle: 
 
 // Writes the 8 bytes of `lane` to ascii[off..off + 8], low byte first.
 #[inline(always)]
-fn storeLane(ascii: &mut AsciiBuffer, off: i64, lane: u64) {
-    let o = (off & LANE_STORE_BCE) as usize;
-    ascii[o..o + 8].copy_from_slice(&lane.to_le_bytes());
+fn storeLane(buffer: &mut AsciiBuffer, at: i64, lane: u64) {
+    let o = (at & LANE_STORE_BCE) as usize;
+    buffer[o..o + 8].copy_from_slice(&lane.to_le_bytes());
 }
 
 #[inline(always)]
@@ -476,9 +476,9 @@ fn toDecimalPointString(
 // at the end of the string, into the 64-byte buffer (the longest string is 42 bytes),
 // so they are inside it and never read.
 #[inline(always)]
-fn renderExponentDigits(ascii: &mut AsciiBuffer, p: i64, e: i64, n: i64) {
+fn renderExponentDigits(ascii: &mut AsciiBuffer, at: i64, e: i64, n: i64) {
     verify!("", e >= 0 && e < 10000 && n >= 1 && n <= 4);
-    storeFour64(ascii, p, ascii4Digits(e as u64) >> ((8 * (4 - n)) & 31));
+    storeFour64(ascii, at, ascii4Digits(e as u64) >> ((8 * (4 - n)) & 31));
 }
 
 fn toExponentialString(

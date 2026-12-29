@@ -53,6 +53,6 @@ pub(crate) fn storeFour64(ascii: &mut [u8; 64], off: i64, w: u32) {
 /// Writes the four digits of n < 10^4 to ascii[off..off + 4], the first at ascii[off],
 /// in one store.
 #[inline(always)]
-pub(crate) fn storeAscii4Digits(ascii: &mut [u8; 64], off: i64, n: u64) {
-    storeFour64(ascii, off, ascii4Digits(n));
+pub(crate) fn storeAscii4Digits(ascii: &mut [u8; 64], at: i64, n: u64) {
+    storeFour64(ascii, at, ascii4Digits(n));
 }

@@ -22,13 +22,13 @@ mod dpd64_telco;
 mod finance;
 mod fits_int64;
 #[cfg(feature = "std")]
+mod format_8_digit_path;
+#[cfg(feature = "std")]
 mod golden_log_exp;
 mod hash;
 mod nan_paren_payload;
 mod non_finite_payload;
 mod parse_residual;
-#[cfg(feature = "std")]
-mod print_eight_digit_path;
 mod quantize_coarser;
 #[cfg(feature = "std")]
 mod result_digest;
