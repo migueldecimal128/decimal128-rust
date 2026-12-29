@@ -20,10 +20,10 @@ fn check(sign: bool, qExp: i64, c: u64) {
         let mut got: AsciiBuffer = [0; 64];
         let mut old: AsciiBuffer = [0; 64];
         let mut general: AsciiBuffer = [0; 64];
-        let n = d128_formatInto(x, style, &mut got) as usize;
-        let n_old = renderDecimalGeneral(x, style, &mut old) as usize;
+        let n = d128_formatInto(&mut got, x, style) as usize;
+        let n_old = renderDecimalGeneral(&mut old, x, style) as usize;
         general[0] = ascii_minus;
-        let n_general = toFiniteString(sign, qExp, U128(c as u128), style, &mut general) as usize;
+        let n_general = toFiniteString(&mut general, sign, qExp, U128(c as u128), style) as usize;
         let text = core::str::from_utf8(&got[..n]).unwrap();
         let ctx = || format!("sign={sign} qExp={qExp} c={c} style={style} got={text}");
         assert_eq!(

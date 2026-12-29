@@ -69,7 +69,7 @@ fn roundValue(
 
 /// s = ln v, for v at least 1: 192 fraction bits and a whole word.
 #[inline(always)]
-fn lnOfValue(v: Base2Float256, s: &mut [u64; 4]) {
+fn lnOfValue(s: &mut [u64; 4], v: Base2Float256) {
     // v = 2^(e - 1) (1 + f), f being the 192 bits after the first
     let mut f = [
         (v.w[1] << 1) | (v.w[0] >> 63),
@@ -84,7 +84,7 @@ fn lnOfValue(v: Base2Float256, s: &mut [u64; 4]) {
 /// s = ln 2|x| for |x| = c 10^q at least 10^30, which is asinh |x| and acosh |x| but for
 /// 1/(4x^2), below 2^-199.
 #[inline(always)]
-fn lnOfTwice(c: u128, q: i64, s: &mut [u64; 4]) {
+fn lnOfTwice(s: &mut [u64; 4], c: u128, q: i64) {
     let hi = (c >> 64) as u64;
     let e = (if hi != 0 {
         64 + bitLen_u64(hi)
@@ -281,7 +281,7 @@ fn lnBased(
     let mut s = [0u64; 4];
     if sci >= 30 {
         // asinh or acosh: ln 2|x|
-        lnOfTwice(c, q, &mut s);
+        lnOfTwice(&mut s, c, q);
         return roundLog(&mut s, false, neg, rounding, ctxnull);
     }
     let x = decimalValue(c, q);
@@ -290,7 +290,7 @@ fn lnBased(
         return nearZero(fn_, neg, x, rounding, ctxnull); // below 2^-16
     }
     if fn_ == HyperbolicFunction::HYPERBOLIC_FUNCTION_ASINH {
-        lnOfValue(x.add(x.sqr().add(one).sqrt()), &mut s); // ln(|x| + sqrt(x^2 + 1))
+        lnOfValue(&mut s, x.add(x.sqr().add(one).sqrt())); // ln(|x| + sqrt(x^2 + 1))
         return roundLog(&mut s, false, neg, rounding, ctxnull);
     }
     // |x - 1|, exactly when q is from -34 to 0
@@ -316,12 +316,12 @@ fn lnBased(
     if fn_ == HyperbolicFunction::HYPERBOLIC_FUNCTION_ACOSH {
         // ln(1 + d + sqrt(d (d + 2))), d = x - 1
         lnOfValue(
-            one.add(less.add(less.mul(less.add(Base2Float256::of(2))).sqrt())),
             &mut s,
+            one.add(less.add(less.mul(less.add(Base2Float256::of(2))).sqrt())),
         );
         return roundLog(&mut s, false, false, rounding, ctxnull);
     }
-    lnOfValue(one.add(x).div(less), &mut s); // atanh: ln((1 + |x|) / (1 - |x|)) / 2
+    lnOfValue(&mut s, one.add(x).div(less)); // atanh: ln((1 + |x|) / (1 - |x|)) / 2
     roundLog(&mut s, true, neg, rounding, ctxnull)
 }
 

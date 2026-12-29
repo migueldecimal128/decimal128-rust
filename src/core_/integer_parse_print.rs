@@ -29,15 +29,15 @@ fn at(i: i64) -> usize {
     (i & ASCII_BCE) as usize
 }
 
-pub(crate) fn uIntToASCII(digitPrintCount: i64, u: i64, ascii: &mut AsciiBuffer, off: i64) {
+pub(crate) fn uIntToASCII(ascii: &mut AsciiBuffer, off: i64, digitPrintCount: i64, u: i64) {
     verify!("", u >= 0);
-    u64ToASCII(digitPrintCount, u, ascii, off);
+    u64ToASCII(ascii, off, digitPrintCount, u);
 }
 
 /// Render the low `digitPrintCount` decimal digits of `value` into `ascii`
 /// starting at `off`. Returns `digitPrintCount`.
 #[inline(never)]
-pub(crate) fn u64ToASCII(digitPrintCount: i64, value: i64, ascii: &mut AsciiBuffer, off: i64) {
+pub(crate) fn u64ToASCII(ascii: &mut AsciiBuffer, off: i64, digitPrintCount: i64, value: i64) {
     let mut digits_remaining = digitPrintCount;
     let mut ich = off + digits_remaining;
     let mut t = value;
@@ -45,19 +45,19 @@ pub(crate) fn u64ToASCII(digitPrintCount: i64, value: i64, ascii: &mut AsciiBuff
         let q = ushr_64_64(umulHi_64_64x64(t, M_U64_DIV_1E8), S_U64_DIV_1E8_HI);
         let r = t.wrapping_sub(q.wrapping_mul(DIVISOR_1E8));
         t = q;
-        render8DigitsBeforeIndex(r, ascii, ich);
+        render8DigitsBeforeIndex(ascii, ich, r);
         ich -= 8;
         digits_remaining -= 8;
     }
     if digits_remaining > 0 {
-        renderTailDigitsBeforeIndex(digits_remaining, t, ascii, ich);
+        renderTailDigitsBeforeIndex(ascii, ich, digits_remaining, t);
     }
 }
 
 /// Render the low `digitPrintCount` decimal digits of `value` into `ascii`
 /// starting at `off`. Returns `digitPrintCount`.
 #[inline(never)]
-pub(crate) fn renderU128(digitPrintCount: i64, value: U128, ascii: &mut AsciiBuffer, off: i64) {
+pub(crate) fn renderU128(ascii: &mut AsciiBuffer, off: i64, digitPrintCount: i64, value: U128) {
     let mut hi = value.dw1();
     let mut lo = value.dw0();
     let mut ich = off + digitPrintCount;
@@ -77,7 +77,7 @@ pub(crate) fn renderU128(digitPrintCount: i64, value: U128, ascii: &mut AsciiBuf
 
         lo = (q1 << 32).wrapping_add(q0);
         hi = q2;
-        render8DigitsBeforeIndex(r0, ascii, ich);
+        render8DigitsBeforeIndex(ascii, ich, r0);
         ich -= 8;
         remaining_digit_count -= 8;
     }
@@ -85,19 +85,19 @@ pub(crate) fn renderU128(digitPrintCount: i64, value: U128, ascii: &mut AsciiBuf
         let q = ushr_64_64(umulHi_64_64x64(lo, M_U64_DIV_1E8), S_U64_DIV_1E8_HI);
         let r = lo.wrapping_sub(q.wrapping_mul(DIVISOR_1E8));
         lo = q;
-        render8DigitsBeforeIndex(r, ascii, ich);
+        render8DigitsBeforeIndex(ascii, ich, r);
         ich -= 8;
         remaining_digit_count -= 8;
     }
     if remaining_digit_count > 0 {
-        renderTailDigitsBeforeIndex(remaining_digit_count, lo, ascii, ich);
+        renderTailDigitsBeforeIndex(ascii, ich, remaining_digit_count, lo);
     }
 }
 
 // Writes the 8 digits of dw < 1e8 to ascii[offMaxx - 8 .. offMaxx - 1]: two
 // storeAscii4Digits stores.
 #[inline(never)]
-fn render8DigitsBeforeIndex(dw: i64, ascii: &mut AsciiBuffer, offMaxx: i64) {
+fn render8DigitsBeforeIndex(ascii: &mut AsciiBuffer, offMaxx: i64, dw: i64) {
     let abcd = ushr_64_64(umulHi_64_64x64(dw, M_U64_DIV_1E4), S_U64_DIV_1E4_HI);
     let efgh = dw.wrapping_sub(abcd.wrapping_mul(10000));
     storeAscii4Digits(ascii, offMaxx - 8, abcd as u64);
@@ -106,10 +106,10 @@ fn render8DigitsBeforeIndex(dw: i64, ascii: &mut AsciiBuffer, offMaxx: i64) {
 
 #[inline(never)]
 pub(crate) fn renderTailDigitsBeforeIndex(
-    renderDigitCount: i64,
-    value: i64,
     ascii: &mut AsciiBuffer,
     offMaxx: i64,
+    renderDigitCount: i64,
+    value: i64,
 ) {
     let mut t = value;
     let mut remaining_digit_count = renderDigitCount;

@@ -25,7 +25,7 @@ use super::{dectest, fptest, intel, native};
 fn format_checked(x: D128, style: i64) -> String {
     let text = d128_format(x, style);
     let mut out = [0u8; 64];
-    let len = d128_formatInto(x, style, &mut out) as usize;
+    let len = d128_formatInto(&mut out, x, style) as usize;
     if &out[..len] == text.as_bytes() {
         text
     } else {

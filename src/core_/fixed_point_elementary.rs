@@ -566,7 +566,7 @@ fn logNear1(
     ctxnull: Option<&Context>,
 ) -> Option<D128> {
     let mut m = [0u64; 4];
-    let mut shift = lnNear1(d, q, neg, &mut m);
+    let mut shift = lnNear1(&mut m, d, q, neg);
     let guess = q + digitLen_u128(d as u64, (d >> 64) as u64) - 1;
     if base == FIXED_POINT_BASE_2 {
         divideByLn2(&mut m);

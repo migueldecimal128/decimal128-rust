@@ -39,7 +39,7 @@ impl Decimal128 {
     /// ```
     pub fn format_into(self, style: DecimalStyle, buf: &mut [u8]) -> Option<usize> {
         if let Some(out) = buf.first_chunk_mut::<FORMAT_SCRATCH_LEN>() {
-            return Some(d128_formatInto(self.core(), style.code(), out) as usize);
+            return Some(d128_formatInto(out, self.core(), style.code()) as usize);
         }
         self.format_into_short_buffer(style, buf)
     }
@@ -49,7 +49,7 @@ impl Decimal128 {
     #[inline(never)]
     fn format_into_short_buffer(self, style: DecimalStyle, buf: &mut [u8]) -> Option<usize> {
         let mut scratch = [0u8; FORMAT_SCRATCH_LEN];
-        let len = d128_formatInto(self.core(), style.code(), &mut scratch) as usize;
+        let len = d128_formatInto(&mut scratch, self.core(), style.code()) as usize;
         let dst = buf.get_mut(..len)?;
         dst.copy_from_slice(&scratch[..len]);
         Some(len)
@@ -58,7 +58,7 @@ impl Decimal128 {
     /// Writes the automatic rendering to `f` from a stack buffer (no allocation).
     fn write_automatic(self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let mut scratch = [0u8; FORMAT_SCRATCH_LEN];
-        let len = d128_formatInto(self.core(), FORMAT_AUTO, &mut scratch) as usize;
+        let len = d128_formatInto(&mut scratch, self.core(), FORMAT_AUTO) as usize;
         match core::str::from_utf8(&scratch[..len]) {
             Ok(text) => f.write_str(text),
             Err(_) => Err(fmt::Error),

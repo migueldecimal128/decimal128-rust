@@ -86,7 +86,7 @@ pub(crate) fn d128_powFixedPoint(
     }
     if d < (unit >> 16) {
         lneg = c < unit;
-        shift = lnNear1(d, q, lneg, &mut m);
+        shift = lnNear1(&mut m, d, q, lneg);
     } else {
         let e = 128 - c.leading_zeros() as i64 - 1;
         let cf: u128 = if e == 0 { 0 } else { c << (128 - e) };

@@ -485,7 +485,7 @@ pub(crate) fn lnCore(v: &mut [u64; 3], s: &mut [u64; 4]) {
 /// |ln(1 + d * 10^q)| or, when neg, |ln(1 - d * 10^q)|, as m / 2^(the return value), for
 /// d * 10^q below 2^-16. The error is below 2^-187 of it.
 #[inline(always)]
-pub(crate) fn lnNear1(d: u128, q: i64, neg: bool, m: &mut [u64; 4]) -> i64 {
+pub(crate) fn lnNear1(m: &mut [u64; 4], d: u128, q: i64, neg: bool) -> i64 {
     let mut p = [0u64; 7];
     let sh = ofDecimal_u64Array(&mut p, d, q);
     let mut top = 6;

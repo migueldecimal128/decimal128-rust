@@ -148,7 +148,7 @@ fn laneWindow(lanes: &Lanes64, p: i64) -> u64 {
 }
 
 // Integer output of coefficient u (sign length s) into ascii; returns the length.
-fn renderIntegerU64(s: i64, u: u64, ascii: &mut AsciiBuffer) -> i64 {
+fn renderIntegerU64(ascii: &mut AsciiBuffer, s: i64, u: u64) -> i64 {
     let mut n = digitLen_int_128(u as i64, 0);
     if n == 0 {
         n = 1;
@@ -165,7 +165,7 @@ fn renderIntegerU64(s: i64, u: u64, ascii: &mut AsciiBuffer) -> i64 {
 
 // Decimal-point output of an n-digit coefficient u with f digits after the point
 // (f - n <= 5; f <= 6 when n is 0) into ascii; returns the length.
-fn renderDecimalU64(s: i64, u: u64, n: i64, f: i64, ascii: &mut AsciiBuffer) -> i64 {
+fn renderDecimalU64(ascii: &mut AsciiBuffer, s: i64, u: u64, n: i64, f: i64) -> i64 {
     let lanes = u64ToLanes(u);
     let p = 24 - n;
     if n > f {
@@ -217,7 +217,7 @@ fn renderDecimalU64(s: i64, u: u64, n: i64, f: i64, ascii: &mut AsciiBuffer) -> 
 // Plain output of c < 10^8 with f = -qExp (0..6) digits after the point, after a sign
 // of length s (0 or 1): writes out, returns the length.
 #[inline(always)]
-fn renderDecimal8Digits(s: u64, f: u64, c: u64, out: &mut AsciiBuffer) -> i64 {
+fn renderDecimal8Digits(out: &mut AsciiBuffer, s: u64, f: u64, c: u64) -> i64 {
     let w = ascii8Digits(c);
     let c1 = c | 1;
     let t = ((64 - clz_int_64(c1 as i64) as u64) * 1233) >> 12;
@@ -256,7 +256,7 @@ const U64_1E16: u64 = U64_1E8 * U64_1E8; // 10^16
 // Integer output of 10^8 <= c < 10^16 after a sign of length s (0 or 1): writes out,
 // returns the length.
 #[inline(always)]
-fn renderInteger16Digits(s: u64, c: u64, out: &mut AsciiBuffer) -> i64 {
+fn renderInteger16Digits(out: &mut AsciiBuffer, s: u64, c: u64) -> i64 {
     let hi = umulHiLane(c, M_U64_DIV_1E8_LANE) >> 26;
     let lo = c - hi * U64_1E8;
     let t = ((64 - clz_int_64(hi as i64) as u64) * 1233) >> 12;
@@ -270,7 +270,7 @@ fn renderInteger16Digits(s: u64, c: u64, out: &mut AsciiBuffer) -> i64 {
 /// Renders `x` as text in `formatStyle`, one of the `FORMAT_*` styles.
 pub(crate) fn d128_format(x: D128, formatStyle: i64) -> String {
     let mut ascii: AsciiBuffer = [0; 64];
-    let len = d128_formatInto(x, formatStyle, &mut ascii);
+    let len = d128_formatInto(&mut ascii, x, formatStyle);
     stringifyAscii(&ascii, len)
 }
 
@@ -280,7 +280,7 @@ pub(crate) fn d128_format(x: D128, formatStyle: i64) -> String {
 // Inlined into each entry (format_into, Display, the String entry), which then calls
 // nothing on the 8-digit and 16-digit integer paths; the other paths are one call away.
 #[inline(always)]
-pub(crate) fn d128_formatInto(x: D128, formatStyle: i64, out: &mut AsciiBuffer) -> i64 {
+pub(crate) fn d128_formatInto(out: &mut AsciiBuffer, x: D128, formatStyle: i64) -> i64 {
     // No finite test: a non-finite value has NON_FINITE_BIAS in its coefficient's high
     // bits (and a qExp above the finite range), so both fast-path tests reject it.
     if formatStyle == FORMAT_AUTO || formatStyle == FORMAT_ENGINEERING {
@@ -291,24 +291,24 @@ pub(crate) fn d128_formatInto(x: D128, formatStyle: i64, out: &mut AsciiBuffer) 
             && ((qExp - MIN_PLAIN_EXPONENT) as u64) <= (-MIN_PLAIN_EXPONENT) as u64
         {
             let s = d128_signFlag(x) as u64;
-            return renderDecimal8Digits(s, qExp.wrapping_neg() as u64, c.dw0() as u64, out);
+            return renderDecimal8Digits(out, s, qExp.wrapping_neg() as u64, c.dw0() as u64);
         }
         // qExp and the sign bit together: at most 1 exactly when qExp is 0, and then the
         // sign's length. Taking s from this test lets the compiler see s <= 1, so the
         // second store's offset needs no mask.
         let qExpAndSign = d128_qExpAndSignBit(x) as u64;
         if c.dw1() == 0 && qExpAndSign <= 1 && (c.dw0() as u64) < U64_1E16 {
-            return renderInteger16Digits(qExpAndSign, c.dw0() as u64, out);
+            return renderInteger16Digits(out, qExpAndSign, c.dw0() as u64);
         }
     }
-    renderDecimalGeneral(x, formatStyle, out)
+    renderDecimalGeneral(out, x, formatStyle)
 }
 
 // d128_formatInto's paths past the 8-digit and 16-digit integer paths, in their own
 // frame: d128_formatInto reaches them by a tail call, so the two digit paths do not set
 // up the frame (and save the registers) that these need.
 #[inline(never)]
-pub(crate) fn renderDecimalGeneral(x: D128, formatStyle: i64, out: &mut AsciiBuffer) -> i64 {
+pub(crate) fn renderDecimalGeneral(out: &mut AsciiBuffer, x: D128, formatStyle: i64) -> i64 {
     if (formatStyle == FORMAT_AUTO || formatStyle == FORMAT_ENGINEERING) && d128_isFinite(x) {
         let c = d128_u128(x);
         if c.dw1() == 0 {
@@ -316,55 +316,55 @@ pub(crate) fn renderDecimalGeneral(x: D128, formatStyle: i64, out: &mut AsciiBuf
             out[0] = ascii_minus;
             let qExp = d128_qExp(x);
             if qExp == 0 {
-                return renderIntegerU64(s, c.dw0() as u64, out);
+                return renderIntegerU64(out, s, c.dw0() as u64);
             }
             let n = digitLen_int_128(c.dw0(), 0);
             let eExp = qExp + if n == 0 { 0 } else { n - 1 };
             if qExp < 0 && eExp >= MIN_PLAIN_EXPONENT {
-                return renderDecimalU64(s, c.dw0() as u64, n, -qExp, out);
+                return renderDecimalU64(out, s, c.dw0() as u64, n, -qExp);
             }
         }
     }
-    renderDecimalFull(x, formatStyle, out)
+    renderDecimalFull(out, x, formatStyle)
 }
 
 #[inline(never)]
-fn renderDecimalFull(x: D128, formatStyle: i64, ascii: &mut AsciiBuffer) -> i64 {
+fn renderDecimalFull(ascii: &mut AsciiBuffer, x: D128, formatStyle: i64) -> i64 {
     // a minus sign is always written; routines overwrite it for non-negatives.
     ascii[0] = ascii_minus;
     if d128_isFinite(x) {
         toFiniteString(
+            ascii,
             d128_signFlag(x),
             d128_qExp(x),
             d128_u128(x),
             formatStyle,
-            ascii,
         )
     } else if formatStyle == FORMAT_INTEL_LIBBID {
-        toIntelLibbidNonFinite(x, ascii)
+        toIntelLibbidNonFinite(ascii, x)
     } else {
-        toNonFiniteString(x, ascii)
+        toNonFiniteString(ascii, x)
     }
 }
 
 // Copies a SPECIAL_VALUE_STRINGS entry into ascii; returns its length.
-fn specialToASCII(text: &str, ascii: &mut AsciiBuffer) -> i64 {
+fn specialToASCII(ascii: &mut AsciiBuffer, text: &str) -> i64 {
     let bytes = text.as_bytes();
     ascii[..bytes.len()].copy_from_slice(bytes);
     bytes.len() as i64
 }
 
-fn toNonFiniteString(x: D128, ascii: &mut AsciiBuffer) -> i64 {
+fn toNonFiniteString(ascii: &mut AsciiBuffer, x: D128) -> i64 {
     let sign_bit = d128_signBit(x);
     if d128_isInfinite(x) {
-        return specialToASCII(SPECIAL_VALUE_STRINGS[sign_bit as usize], ascii);
+        return specialToASCII(ascii, SPECIAL_VALUE_STRINGS[sign_bit as usize]);
     }
     let snan_bit: i64 = if d128_isNotSignaling(x) { 0 } else { 1 };
     let nan_index = 2 + (snan_bit << 1);
     let nan_str = SPECIAL_VALUE_STRINGS[(nan_index + sign_bit) as usize];
     let nan_payload = d128_nanPayload(x);
     if isZero_bool_128(nan_payload.dw0(), nan_payload.dw1()) {
-        return specialToASCII(nan_str, ascii);
+        return specialToASCII(ascii, nan_str);
     }
 
     let nan_pref_len = if snan_bit == 1 { 4 } else { 3 };
@@ -387,55 +387,55 @@ fn toNonFiniteString(x: D128, ascii: &mut AsciiBuffer) -> i64 {
     ascii[at(i)] = ascii_N;
     i += 1;
 
-    renderU128(digit_len, nan_payload, ascii, i);
+    renderU128(ascii, i, digit_len, nan_payload);
     total_len
 }
 
 pub(crate) fn toFiniteString(
+    ascii: &mut AsciiBuffer,
     sign: bool,
     qExp: i64,
     u128: U128,
     formatStyle: i64,
-    ascii: &mut AsciiBuffer,
 ) -> i64 {
     let digit_len = digitLen_int_128(u128.dw0(), u128.dw1());
     let e_exp = qExp + if digit_len == 0 { 0 } else { digit_len - 1 };
     if formatStyle == FORMAT_COEFFICIENT_QEXP {
-        return toCoefficientQExpString(sign, qExp, u128, digit_len, ascii);
+        return toCoefficientQExpString(ascii, sign, qExp, u128, digit_len);
     }
     if formatStyle == FORMAT_INTEL_LIBBID {
-        return toIntelLibbidString(sign, qExp, u128, digit_len, ascii);
+        return toIntelLibbidString(ascii, sign, qExp, u128, digit_len);
     }
     if formatStyle != FORMAT_EXPONENTIAL {
         if qExp == 0 {
-            return toIntegerString(sign, u128, ascii);
+            return toIntegerString(ascii, sign, u128);
         }
         if qExp < 0 && e_exp >= MIN_PLAIN_EXPONENT {
-            return toDecimalPointString(sign, qExp, u128, digit_len, ascii);
+            return toDecimalPointString(ascii, sign, qExp, u128, digit_len);
         }
         if formatStyle == FORMAT_ENGINEERING {
-            return toEngineeringString(sign, e_exp, u128, digit_len, ascii);
+            return toEngineeringString(ascii, sign, e_exp, u128, digit_len);
         }
     }
-    toExponentialString(sign, e_exp, u128, digit_len, ascii)
+    toExponentialString(ascii, sign, e_exp, u128, digit_len)
 }
 
-fn toIntegerString(sign: bool, u128: U128, ascii: &mut AsciiBuffer) -> i64 {
+fn toIntegerString(ascii: &mut AsciiBuffer, sign: bool, u128: U128) -> i64 {
     let digit_len = digitLen_int_128(u128.dw0(), u128.dw1());
     let sign_len = sign as i64;
     if sign {
         ascii[0] = ascii_minus;
     }
-    renderU128(digit_len, u128, ascii, sign_len);
+    renderU128(ascii, sign_len, digit_len, u128);
     sign_len + digit_len
 }
 
 fn toDecimalPointString(
+    ascii: &mut AsciiBuffer,
     sign: bool,
     qExp: i64,
     u128: U128,
     digitLen: i64,
-    ascii: &mut AsciiBuffer,
 ) -> i64 {
     let digits_right_of_decimal = -qExp;
     let leading_zero_count = (1 + digits_right_of_decimal - digitLen).max(0);
@@ -454,12 +454,12 @@ fn toDecimalPointString(
             ascii[at(idx)] = b'0';
             idx += 1;
         }
-        renderU128(digitLen, u128, ascii, sign_len + leading_zero_count + 1);
+        renderU128(ascii, sign_len + leading_zero_count + 1, digitLen, u128);
         return total_len;
     }
 
     // leading_zero_count == 0
-    renderU128(digitLen, u128, ascii, sign_len);
+    renderU128(ascii, sign_len, digitLen, u128);
     let i_dot = total_len - digits_right_of_decimal - 1;
     let mut i = total_len - 1;
     while i > i_dot {
@@ -482,11 +482,11 @@ fn renderExponentDigits(ascii: &mut AsciiBuffer, p: i64, e: i64, n: i64) {
 }
 
 fn toExponentialString(
+    ascii: &mut AsciiBuffer,
     sign: bool,
     eExp: i64,
     u128: U128,
     digitLen: i64,
-    ascii: &mut AsciiBuffer,
 ) -> i64 {
     let e_exp_mask = eExp >> 31;
     let e_exp_abs = (eExp ^ e_exp_mask).wrapping_sub(e_exp_mask);
@@ -502,7 +502,7 @@ fn toExponentialString(
     if sign {
         ascii[0] = ascii_minus;
     }
-    renderU128(printed_digit_len, u128, ascii, sign_len + decimal_point_len);
+    renderU128(ascii, sign_len + decimal_point_len, printed_digit_len, u128);
     if decimal_point_len > 0 {
         ascii[at(sign_len)] = ascii[at(sign_len + 1)];
         ascii[at(sign_len + 1)] = ascii_dot;
@@ -515,11 +515,11 @@ fn toExponentialString(
 }
 
 fn toEngineeringString(
+    ascii: &mut AsciiBuffer,
     sign: bool,
     eExp: i64,
     u128: U128,
     digitLen: i64,
-    ascii: &mut AsciiBuffer,
 ) -> i64 {
     let sign_len = sign as i64;
 
@@ -581,7 +581,7 @@ fn toEngineeringString(
         let decimal_point_len = (digitLen > left_of_radix_point_count) as i64;
         let exp_align_zero_count = (1 + fnz_exp_adjustment - digitLen).clamp(0, 2);
 
-        renderU128(digitLen, u128, ascii, sign_len + decimal_point_len);
+        renderU128(ascii, sign_len + decimal_point_len, digitLen, u128);
 
         if exp_align_zero_count >= 1 {
             let start_zero_idx = sign_len + decimal_point_len + digitLen;
@@ -610,11 +610,11 @@ fn toEngineeringString(
 }
 
 fn toCoefficientQExpString(
+    ascii: &mut AsciiBuffer,
     sign: bool,
     qExp: i64,
     u128: U128,
     digitLen: i64,
-    ascii: &mut AsciiBuffer,
 ) -> i64 {
     let sign_len = sign as i64;
     let q_exp_abs = qExp.abs();
@@ -628,7 +628,7 @@ fn toCoefficientQExpString(
         ascii[0] = ascii_minus;
     }
     let mut i = sign_len;
-    renderU128(printed_digit_len, u128, ascii, sign_len);
+    renderU128(ascii, sign_len, printed_digit_len, u128);
     i += printed_digit_len;
     ascii[at(i)] = ascii_E;
     i += 1;
@@ -642,15 +642,15 @@ fn toCoefficientQExpString(
 // FORMAT_INTEL_LIBBID, the text of Intel libbid's bid128_to_string: the coefficient and
 // qExp form with a sign always, + or -.
 fn toIntelLibbidString(
+    ascii: &mut AsciiBuffer,
     sign: bool,
     qExp: i64,
     u128: U128,
     digitLen: i64,
-    ascii: &mut AsciiBuffer,
 ) -> i64 {
     // The unsigned text is written at ascii[0] and moved up one byte for the sign; it is
     // at most 41 bytes, so it fits the 64-byte buffer.
-    let len = toCoefficientQExpString(false, qExp, u128, digitLen, ascii);
+    let len = toCoefficientQExpString(ascii, false, qExp, u128, digitLen);
     ascii.copy_within(0..len as usize, 1);
     ascii[0] = if sign { ascii_minus } else { ascii_plus };
     1 + len
@@ -658,7 +658,7 @@ fn toIntelLibbidString(
 
 // FORMAT_INTEL_LIBBID's infinities and NaNs: +Inf, -Inf, +NaN, -NaN, +SNaN, -SNaN. A NaN's
 // payload is not shown, as bid128_to_string does not show it.
-fn toIntelLibbidNonFinite(x: D128, ascii: &mut AsciiBuffer) -> i64 {
+fn toIntelLibbidNonFinite(ascii: &mut AsciiBuffer, x: D128) -> i64 {
     let sign_bit = d128_signBit(x);
     let index: i64 = if d128_isInfinite(x) {
         0
@@ -668,7 +668,7 @@ fn toIntelLibbidNonFinite(x: D128, ascii: &mut AsciiBuffer) -> i64 {
         4
     };
     specialToASCII(
-        INTEL_LIBBID_SPECIAL_STRINGS[(index + sign_bit) as usize],
         ascii,
+        INTEL_LIBBID_SPECIAL_STRINGS[(index + sign_bit) as usize],
     )
 }
