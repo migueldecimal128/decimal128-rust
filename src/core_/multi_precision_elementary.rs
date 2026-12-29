@@ -672,43 +672,6 @@ fn divideBySmallWord(hi: u64, lo: u64, d: u64) -> (u64, u64) {
     ((qh << 32) | (t / d), t % d)
 }
 
-/// divideFloatByPowerOfTen is divideFloatByWord(a, n, x, 10^k), k from 0 to 19, with
-/// reciprocal multiplies in place of the divides: the same quotient words.
-fn divideFloatByPowerOfTen(
-    a: &mut WordArena,
-    n: usize,
-    x: MultiWordFloat,
-    k: i64,
-) -> MultiWordFloat {
-    if x.wordCount == 0 {
-        return zeroFloat();
-    }
-    let r = arenaTakeWords(a, n);
-    let m = arenaCurrentMark(a);
-    let kw = n.saturating_sub(x.wordCount) + 1;
-    let lq = x.wordCount + kw;
-    let q = arenaTakeWords(a, lq);
-    let st = a.w();
-    let mut rem: u64 = 0;
-    for i in (0..x.wordCount).rev() {
-        (st[q + i + kw], rem) = udiv128_pow10(rem, st[x.words + i], k);
-    }
-    for i in (0..kw).rev() {
-        (st[q + i], rem) = udiv128_pow10(rem, 0, k);
-    }
-    let z = normalizeIntoWords(
-        st,
-        r,
-        n,
-        q,
-        lq,
-        x.binaryExponent - 64 * kw as i64,
-        x.negative,
-    );
-    arenaReleaseToMark(a, m);
-    z
-}
-
 /// divideFloatByWord is Go's mpDivWord.
 fn divideFloatByWord(a: &mut WordArena, n: usize, x: MultiWordFloat, w: u64) -> MultiWordFloat {
     if x.wordCount == 0 {
@@ -743,6 +706,43 @@ fn divideFloatByWord(a: &mut WordArena, n: usize, x: MultiWordFloat, w: u64) -> 
         q,
         lq,
         x.binaryExponent - 64 * k as i64,
+        x.negative,
+    );
+    arenaReleaseToMark(a, m);
+    z
+}
+
+/// divideFloatByPowerOfTen is divideFloatByWord(a, n, x, 10^k), k from 0 to 19, with
+/// reciprocal multiplies in place of the divides: the same quotient words.
+fn divideFloatByPowerOfTen(
+    a: &mut WordArena,
+    n: usize,
+    x: MultiWordFloat,
+    k: i64,
+) -> MultiWordFloat {
+    if x.wordCount == 0 {
+        return zeroFloat();
+    }
+    let r = arenaTakeWords(a, n);
+    let m = arenaCurrentMark(a);
+    let kw = n.saturating_sub(x.wordCount) + 1;
+    let lq = x.wordCount + kw;
+    let q = arenaTakeWords(a, lq);
+    let st = a.w();
+    let mut rem: u64 = 0;
+    for i in (0..x.wordCount).rev() {
+        (st[q + i + kw], rem) = udiv128_pow10(rem, st[x.words + i], k);
+    }
+    for i in (0..kw).rev() {
+        (st[q + i], rem) = udiv128_pow10(rem, 0, k);
+    }
+    let z = normalizeIntoWords(
+        st,
+        r,
+        n,
+        q,
+        lq,
+        x.binaryExponent - 64 * kw as i64,
         x.negative,
     );
     arenaReleaseToMark(a, m);

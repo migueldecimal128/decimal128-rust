@@ -254,17 +254,6 @@ impl<const BN: usize> Base2Float<BN> {
         Base2Float::norm(&q, BN + 2, self.e, self.neg)
     }
 
-    /// self / 10^k, k from 0 to 19: divw by 10^k with reciprocal multiplies, no divide
-    #[inline(always)]
-    pub(crate) fn divPow10w(self, k: i64) -> Base2Float<BN> {
-        let mut q = [0u64; BASE2_FLOAT_MOST_WORD_COUNT + 2];
-        let mut r: u64 = 0;
-        for i in (0..BN + 2).rev() {
-            (q[i], r) = udiv128_pow10(r, if i >= 2 { self.w[i - 2] } else { 0 }, k);
-        }
-        Base2Float::norm(&q, BN + 2, self.e, self.neg)
-    }
-
     #[inline(always)]
     pub(crate) fn negate(mut self) -> Base2Float<BN> {
         self.neg = !self.neg;
@@ -346,6 +335,17 @@ impl<const BN: usize> Base2Float<BN> {
     #[inline(always)]
     pub(crate) fn div(self, b: Base2Float<BN>) -> Base2Float<BN> {
         self.mul(b.inv())
+    }
+
+    /// self / 10^k, k from 0 to 19: divw by 10^k with reciprocal multiplies, no divide
+    #[inline(always)]
+    pub(crate) fn divPow10w(self, k: i64) -> Base2Float<BN> {
+        let mut q = [0u64; BASE2_FLOAT_MOST_WORD_COUNT + 2];
+        let mut r: u64 = 0;
+        for i in (0..BN + 2).rev() {
+            (q[i], r) = udiv128_pow10(r, if i >= 2 { self.w[i - 2] } else { 0 }, k);
+        }
+        Base2Float::norm(&q, BN + 2, self.e, self.neg)
     }
 
     /// self * 10^j

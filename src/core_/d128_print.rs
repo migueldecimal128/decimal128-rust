@@ -80,6 +80,67 @@ struct Lanes64 {
     l2: u64,
 }
 
+/// Renders `x` as text in `formatStyle`, one of the `FORMAT_*` styles.
+pub(crate) fn d128_format(x: D128, formatStyle: i64) -> String {
+    let mut ascii: AsciiBuffer = [0; 64];
+    let len = d128_formatInto(&mut ascii, x, formatStyle);
+    stringifyAscii(&ascii, len)
+}
+
+/// Writes the text of `x` in `formatStyle` (one of the `FORMAT_*` styles) into `out` as
+/// ASCII bytes and returns how many it wrote. Bytes of `out` past the returned length
+/// may hold scratch; no terminator is written. Never allocates.
+// Inlined into each entry (format_into, Display, the String entry), which then calls
+// nothing on the 8-digit and 16-digit integer paths; the other paths are one call away.
+#[inline(always)]
+pub(crate) fn d128_formatInto(out: &mut AsciiBuffer, x: D128, formatStyle: i64) -> i64 {
+    // No finite test: a non-finite value has NON_FINITE_BIAS in its coefficient's high
+    // bits (and a qExp above the finite range), so both fast-path tests reject it.
+    if formatStyle == FORMAT_AUTO || formatStyle == FORMAT_ENGINEERING {
+        let c = d128_u128(x);
+        let qExp = d128_qExp(x);
+        if c.dw1() == 0
+            && (c.dw0() as u64) < U64_1E8
+            && ((qExp - MIN_PLAIN_EXPONENT) as u64) <= (-MIN_PLAIN_EXPONENT) as u64
+        {
+            let s = d128_signFlag(x) as u64;
+            return renderDecimal8Digits(out, s, qExp.wrapping_neg() as u64, c.dw0() as u64);
+        }
+        // qExp and the sign bit together: at most 1 exactly when qExp is 0, and then the
+        // sign's length. Taking s from this test lets the compiler see s <= 1, so the
+        // second store's offset needs no mask.
+        let qExpAndSign = d128_qExpAndSignBit(x) as u64;
+        if c.dw1() == 0 && qExpAndSign <= 1 && (c.dw0() as u64) < U64_1E16 {
+            return renderInteger16Digits(out, qExpAndSign, c.dw0() as u64);
+        }
+    }
+    renderDecimalGeneral(out, x, formatStyle)
+}
+
+// d128_formatInto's paths past the 8-digit and 16-digit integer paths, in their own
+// frame: d128_formatInto reaches them by a tail call, so the two digit paths do not set
+// up the frame (and save the registers) that these need.
+#[inline(never)]
+pub(crate) fn renderDecimalGeneral(out: &mut AsciiBuffer, x: D128, formatStyle: i64) -> i64 {
+    if (formatStyle == FORMAT_AUTO || formatStyle == FORMAT_ENGINEERING) && d128_isFinite(x) {
+        let c = d128_u128(x);
+        if c.dw1() == 0 {
+            let s: i64 = if d128_signFlag(x) { 1 } else { 0 };
+            out[0] = ascii_minus;
+            let qExp = d128_qExp(x);
+            if qExp == 0 {
+                return renderIntegerU64(out, s, c.dw0() as u64);
+            }
+            let n = digitLen_int_128(c.dw0(), 0);
+            let eExp = qExp + if n == 0 { 0 } else { n - 1 };
+            if qExp < 0 && eExp >= MIN_PLAIN_EXPONENT {
+                return renderDecimalU64(out, s, c.dw0() as u64, n, -qExp);
+            }
+        }
+    }
+    renderDecimalFull(out, x, formatStyle)
+}
+
 // Writes the 8 bytes of `lane` to ascii[off..off + 8], low byte first.
 #[inline(always)]
 fn storeLane(ascii: &mut AsciiBuffer, off: i64, lane: u64) {
@@ -265,67 +326,6 @@ fn renderInteger16Digits(out: &mut AsciiBuffer, s: u64, c: u64) -> i64 {
     storeLane(out, s as i64, ascii8Digits(hi) >> ((8 * (8 - nh)) & 63));
     storeLane(out, (s + nh) as i64, ascii8Digits(lo));
     (s + nh + 8) as i64
-}
-
-/// Renders `x` as text in `formatStyle`, one of the `FORMAT_*` styles.
-pub(crate) fn d128_format(x: D128, formatStyle: i64) -> String {
-    let mut ascii: AsciiBuffer = [0; 64];
-    let len = d128_formatInto(&mut ascii, x, formatStyle);
-    stringifyAscii(&ascii, len)
-}
-
-/// Writes the text of `x` in `formatStyle` (one of the `FORMAT_*` styles) into `out` as
-/// ASCII bytes and returns how many it wrote. Bytes of `out` past the returned length
-/// may hold scratch; no terminator is written. Never allocates.
-// Inlined into each entry (format_into, Display, the String entry), which then calls
-// nothing on the 8-digit and 16-digit integer paths; the other paths are one call away.
-#[inline(always)]
-pub(crate) fn d128_formatInto(out: &mut AsciiBuffer, x: D128, formatStyle: i64) -> i64 {
-    // No finite test: a non-finite value has NON_FINITE_BIAS in its coefficient's high
-    // bits (and a qExp above the finite range), so both fast-path tests reject it.
-    if formatStyle == FORMAT_AUTO || formatStyle == FORMAT_ENGINEERING {
-        let c = d128_u128(x);
-        let qExp = d128_qExp(x);
-        if c.dw1() == 0
-            && (c.dw0() as u64) < U64_1E8
-            && ((qExp - MIN_PLAIN_EXPONENT) as u64) <= (-MIN_PLAIN_EXPONENT) as u64
-        {
-            let s = d128_signFlag(x) as u64;
-            return renderDecimal8Digits(out, s, qExp.wrapping_neg() as u64, c.dw0() as u64);
-        }
-        // qExp and the sign bit together: at most 1 exactly when qExp is 0, and then the
-        // sign's length. Taking s from this test lets the compiler see s <= 1, so the
-        // second store's offset needs no mask.
-        let qExpAndSign = d128_qExpAndSignBit(x) as u64;
-        if c.dw1() == 0 && qExpAndSign <= 1 && (c.dw0() as u64) < U64_1E16 {
-            return renderInteger16Digits(out, qExpAndSign, c.dw0() as u64);
-        }
-    }
-    renderDecimalGeneral(out, x, formatStyle)
-}
-
-// d128_formatInto's paths past the 8-digit and 16-digit integer paths, in their own
-// frame: d128_formatInto reaches them by a tail call, so the two digit paths do not set
-// up the frame (and save the registers) that these need.
-#[inline(never)]
-pub(crate) fn renderDecimalGeneral(out: &mut AsciiBuffer, x: D128, formatStyle: i64) -> i64 {
-    if (formatStyle == FORMAT_AUTO || formatStyle == FORMAT_ENGINEERING) && d128_isFinite(x) {
-        let c = d128_u128(x);
-        if c.dw1() == 0 {
-            let s: i64 = if d128_signFlag(x) { 1 } else { 0 };
-            out[0] = ascii_minus;
-            let qExp = d128_qExp(x);
-            if qExp == 0 {
-                return renderIntegerU64(out, s, c.dw0() as u64);
-            }
-            let n = digitLen_int_128(c.dw0(), 0);
-            let eExp = qExp + if n == 0 { 0 } else { n - 1 };
-            if qExp < 0 && eExp >= MIN_PLAIN_EXPONENT {
-                return renderDecimalU64(out, s, c.dw0() as u64, n, -qExp);
-            }
-        }
-    }
-    renderDecimalFull(out, x, formatStyle)
 }
 
 #[inline(never)]

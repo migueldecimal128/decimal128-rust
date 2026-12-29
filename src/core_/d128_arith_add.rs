@@ -32,17 +32,6 @@ pub(crate) fn d128_add_slow_tte(x: D128, y: D128) -> D128 {
     addSub_slow_tte(x, y, false)
 }
 
-/// The ties-to-even add past its word paths, in one frame: the shared body
-/// addSub_rest_tte.
-#[inline(never)]
-pub(crate) fn d128_add_rest_tte(x: D128, y: D128) -> D128 {
-    addSub_rest_tte(x, y, false)
-}
-
-const ADDSUB_TTE_SIGN: i64 = 1 << 49;
-const ADDSUB_TTE_HI49: u64 = (1 << 49) - 1;
-const ADDSUB_TTE_EXP_MASK: i64 = !((1i64 << 50) - 1); // the qExp field of a high word
-
 /// The ties-to-even add and subtract without a context past their inline first path
 /// (GoUbdKernelGapWorkOrder.md L4, L5): the word paths, inlined into d128_add_slow_tte
 /// and d128_subtract_slow_tte. Go writes the body twice (its inliner stops at cost 80);
@@ -142,6 +131,17 @@ pub(crate) fn addSub_slow_tte(x: D128, y: D128, is_sub: bool) -> D128 {
         d128_add_rest_tte(x, y)
     }
 }
+
+/// The ties-to-even add past its word paths, in one frame: the shared body
+/// addSub_rest_tte.
+#[inline(never)]
+pub(crate) fn d128_add_rest_tte(x: D128, y: D128) -> D128 {
+    addSub_rest_tte(x, y, false)
+}
+
+const ADDSUB_TTE_SIGN: i64 = 1 << 49;
+const ADDSUB_TTE_HI49: u64 = (1 << 49) - 1;
+const ADDSUB_TTE_EXP_MASK: i64 = !((1i64 << 50) - 1); // the qExp field of a high word
 
 /// The ties-to-even add and subtract past the word paths of addSub_slow_tte: one body,
 /// inlined into d128_add_rest_tte and d128_subtract_rest_tte. is_sub flips y's sign, as
