@@ -33,13 +33,13 @@ use super::*;
 use crate::primitive::*;
 
 /// v times 10^q, an exact result: 1/4, 1/2, 3/4 or 1 (25, -2; 5, -1; 75, -2; 1, 0).
-fn exact(neg: bool, v: i64, q: i64, ctxnull: Option<&Context>) -> D128 {
+fn arcExact(neg: bool, v: i64, q: i64, ctxnull: Option<&Context>) -> D128 {
     d128_fromInt64QExp_ctxnull(if neg { -v } else { v }, q, ctxnull)
 }
 
 /// A constant c 10^q given by its first 34 digits and whether the rest is above a half:
 /// nudged (by less than a tenth of a unit) by a term too small to cross a half, rounded.
-fn constant(
+fn arcConstant(
     neg: bool,
     c: u128,
     q: i64,
@@ -53,8 +53,8 @@ fn constant(
     fixedNudge(neg, c, q, true, rounding, ctxnull)
 }
 
-fn halfPi(neg: bool, rounding: Round, ctxnull: Option<&Context>) -> D128 {
-    constant(
+fn arcHalfPi(neg: bool, rounding: Round, ctxnull: Option<&Context>) -> D128 {
+    arcConstant(
         neg,
         TRIG_DEC_PI_OVER_2_C,
         -33,
@@ -64,8 +64,8 @@ fn halfPi(neg: bool, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     )
 }
 
-fn fullPi(neg: bool, rounding: Round, ctxnull: Option<&Context>) -> D128 {
-    constant(
+fn arcFullPi(neg: bool, rounding: Round, ctxnull: Option<&Context>) -> D128 {
+    arcConstant(
         neg,
         TRIG_DEC_PI_C,
         -33,
@@ -77,7 +77,7 @@ fn fullPi(neg: bool, rounding: Round, ctxnull: Option<&Context>) -> D128 {
 
 /// y/x = yc 10^yq / (xc 10^xq) as z 10^e, z of 36 digits (35 if it is 10^35 less 1) and the
 /// remainder: (z, e, whether the quotient is exact). Long division, digit by digit.
-fn quotient(yc: u128, yq: i64, xc: u128, xq: i64) -> (u128, i64, bool) {
+fn arcQuotient(yc: u128, yq: i64, xc: u128, xq: i64) -> (u128, i64, bool) {
     let mut digits = [0u64; 34];
     let mut ny: i64 = 0;
     let mut t = yc;
@@ -115,7 +115,7 @@ fn quotient(yc: u128, yq: i64, xc: u128, xq: i64) -> (u128, i64, bool) {
 
 /// z 10^e, a little more (when !exact: z is y/x cut short) or a little less (exact: z less 1
 /// and above a half), rounded.
-fn quotientRounded(
+fn arcQuotientRounded(
     neg: bool,
     z: u128,
     e: i64,
@@ -159,7 +159,7 @@ fn inverseTrigImpl(
         if pi {
             return fixedNudge(neg, 5, -1, left, rounding, ctxnull);
         }
-        return halfPi(neg, rounding, ctxnull);
+        return arcHalfPi(neg, rounding, ctxnull);
     }
     if delta <= -40 {
         // y/x below 10^-39
@@ -168,13 +168,13 @@ fn inverseTrigImpl(
             if pi {
                 return fixedNudge(neg, 1, 0, false, rounding, ctxnull);
             }
-            return fullPi(neg, rounding, ctxnull);
+            return arcFullPi(neg, rounding, ctxnull);
         }
         if !pi {
             // y/x less a relative 10^-78 at most: 36 digits leave it on the same side of each
             // half
-            let (z, e, exactQ) = quotient(yc, yq, xc, xq);
-            return quotientRounded(neg, z, e, exactQ, rounding, ctxnull);
+            let (z, e, exactQ) = arcQuotient(yc, yq, xc, xq);
+            return arcQuotientRounded(neg, z, e, exactQ, rounding, ctxnull);
         }
         // (y/x)/pi, its series' second term below 10^-78 of the first: y/x moved to 10^-40,
         // and the power of ten after
@@ -207,9 +207,9 @@ fn inverseTrigImpl(
     if !pi && !left && (delta <= -19) {
         // A y/x below 10^-18 that is exact in 36 digits leaves atan(y/x) = y/x (1 - (y/x)^2/3
         // + ...) too near it for the fixed-point bound; it is y/x nudged down.
-        let (z, e, exactQ) = quotient(yc, yq, xc, xq);
+        let (z, e, exactQ) = arcQuotient(yc, yq, xc, xq);
         if exactQ {
-            return quotientRounded(neg, z, e, true, rounding, ctxnull);
+            return arcQuotientRounded(neg, z, e, true, rounding, ctxnull);
         }
     }
     base2FloatAngle(
@@ -241,9 +241,9 @@ fn arcTangent(pi: bool, x: D128, rounding: Round, ctxnull: Option<&Context>) -> 
     if d128_isInfinite(x) {
         // 9.2.1
         return if pi {
-            exact(neg, 5, -1, ctxnull)
+            arcExact(neg, 5, -1, ctxnull)
         } else {
-            halfPi(neg, rounding, ctxnull)
+            arcHalfPi(neg, rounding, ctxnull)
         };
     }
     if d128_isZero(x) {
@@ -253,7 +253,7 @@ fn arcTangent(pi: bool, x: D128, rounding: Round, ctxnull: Option<&Context>) -> 
     let q = d128_qExp(x);
     let n = digitLen_u128(c as u64, (c >> 64) as u64);
     if pi && (q + n == 1) && (q <= 0) && (c == powerOfTen128(n - 1)) {
-        return exact(neg, 25, -2, ctxnull); // atanPi(+-1)
+        return arcExact(neg, 25, -2, ctxnull); // atanPi(+-1)
     }
     if !pi && (q + n <= -20) {
         return fixedNudge(neg, c, q, false, rounding, ctxnull); // x - x^3/3
@@ -290,9 +290,9 @@ fn arcSineCosine(
             return d128_zero(neg, 0);
         }
         return if pi {
-            exact(false, 5, -1, ctxnull)
+            arcExact(false, 5, -1, ctxnull)
         } else {
-            halfPi(false, rounding, ctxnull)
+            arcHalfPi(false, rounding, ctxnull)
         };
     }
     let c = d128_u128(x).0;
@@ -311,18 +311,18 @@ fn arcSineCosine(
         if !acos {
             // +-1
             return if pi {
-                exact(neg, 5, -1, ctxnull)
+                arcExact(neg, 5, -1, ctxnull)
             } else {
-                halfPi(neg, rounding, ctxnull)
+                arcHalfPi(neg, rounding, ctxnull)
             };
         }
         if !neg {
             return d128_zero(false, 0); // 9.2.1
         }
         return if pi {
-            exact(false, 1, 0, ctxnull)
+            arcExact(false, 1, 0, ctxnull)
         } else {
-            fullPi(false, rounding, ctxnull)
+            arcFullPi(false, rounding, ctxnull)
         };
     }
     if acos {
@@ -331,7 +331,7 @@ fn arcSineCosine(
             if pi {
                 return fixedNudge(false, 5, -1, neg, rounding, ctxnull);
             }
-            return halfPi(false, rounding, ctxnull);
+            return arcHalfPi(false, rounding, ctxnull);
         }
     } else if !pi && (sci <= -20) {
         return fixedNudge(neg, c, q, true, rounding, ctxnull); // x + x^3/6
@@ -426,18 +426,18 @@ fn arcTangent2(pi: bool, y: D128, x: D128, rounding: Round, ctxnull: Option<&Con
             return d128_zero(neg, 0);
         }
         return if pi {
-            exact(neg, 1, 0, ctxnull)
+            arcExact(neg, 1, 0, ctxnull)
         } else {
-            fullPi(neg, rounding, ctxnull)
+            arcFullPi(neg, rounding, ctxnull)
         };
     }
     if yinf {
         if xinf {
             if pi {
-                return exact(neg, if left { 75 } else { 25 }, -2, ctxnull);
+                return arcExact(neg, if left { 75 } else { 25 }, -2, ctxnull);
             }
             if left {
-                return constant(
+                return arcConstant(
                     neg,
                     TRIG_DEC_3PI_OVER_4_C,
                     -33,
@@ -446,7 +446,7 @@ fn arcTangent2(pi: bool, y: D128, x: D128, rounding: Round, ctxnull: Option<&Con
                     ctxnull,
                 );
             }
-            return constant(
+            return arcConstant(
                 neg,
                 TRIG_DEC_PI_OVER_4_C,
                 -34,
@@ -456,9 +456,9 @@ fn arcTangent2(pi: bool, y: D128, x: D128, rounding: Round, ctxnull: Option<&Con
             );
         }
         return if pi {
-            exact(neg, 5, -1, ctxnull)
+            arcExact(neg, 5, -1, ctxnull)
         } else {
-            halfPi(neg, rounding, ctxnull)
+            arcHalfPi(neg, rounding, ctxnull)
         };
     }
     if xinf {
@@ -466,16 +466,16 @@ fn arcTangent2(pi: bool, y: D128, x: D128, rounding: Round, ctxnull: Option<&Con
             return d128_zero(neg, 0);
         }
         return if pi {
-            exact(neg, 1, 0, ctxnull)
+            arcExact(neg, 1, 0, ctxnull)
         } else {
-            fullPi(neg, rounding, ctxnull)
+            arcFullPi(neg, rounding, ctxnull)
         };
     }
     if xzero {
         return if pi {
-            exact(neg, 5, -1, ctxnull)
+            arcExact(neg, 5, -1, ctxnull)
         } else {
-            halfPi(neg, rounding, ctxnull)
+            arcHalfPi(neg, rounding, ctxnull)
         };
     }
     let yc = d128_u128(y).0;
@@ -492,7 +492,7 @@ fn arcTangent2(pi: bool, y: D128, x: D128, rounding: Round, ctxnull: Option<&Con
             let a = if k > 0 { scaleTen(yc, k) } else { yc };
             let b = if k < 0 { scaleTen(xc, -k) } else { xc };
             if a == b {
-                return exact(neg, if left { 75 } else { 25 }, -2, ctxnull);
+                return arcExact(neg, if left { 75 } else { 25 }, -2, ctxnull);
             }
         }
     }
