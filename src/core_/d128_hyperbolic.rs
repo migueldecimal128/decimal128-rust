@@ -22,7 +22,7 @@ use super::round05_up::round05Up_finish_ctxnull;
 use super::*;
 use crate::primitive::*;
 
-fn hyperbolic(
+fn hyperbolicImpl(
     fn_: HyperbolicFunction,
     x: D128,
     rounding: Round,
@@ -31,7 +31,7 @@ fn hyperbolic(
     if rounding == Round::ROUND_05_UP {
         // Cold route: toward zero, then fix the last digit (round05_up.rs).
         let tz = Context::with_rounding(Round::ROUND_TOWARD_ZERO);
-        let t = hyperbolic(fn_, x, Round::ROUND_TOWARD_ZERO, Some(&tz));
+        let t = hyperbolicImpl(fn_, x, Round::ROUND_TOWARD_ZERO, Some(&tz));
         return round05Up_finish_ctxnull(t, &tz, ctxnull);
     }
     if d128_isNaN(x) {
@@ -132,7 +132,7 @@ fn hyperbolic(
 // MARK: - The four entry points of each (C's HYPERBOLIC_ENTRIES)
 
 pub(crate) fn d128_sinh_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
-    hyperbolic(
+    hyperbolicImpl(
         HyperbolicFunction::HYPERBOLIC_FUNCTION_SINH,
         x,
         rounding,
@@ -140,7 +140,7 @@ pub(crate) fn d128_sinh_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&C
     )
 }
 pub(crate) fn d128_sinh_tte(x: D128) -> D128 {
-    hyperbolic(
+    hyperbolicImpl(
         HyperbolicFunction::HYPERBOLIC_FUNCTION_SINH,
         x,
         Round::ROUND_TIES_TO_EVEN,
@@ -148,10 +148,10 @@ pub(crate) fn d128_sinh_tte(x: D128) -> D128 {
     )
 }
 pub(crate) fn d128_sinh_rnd(x: D128, rnd: Round) -> D128 {
-    hyperbolic(HyperbolicFunction::HYPERBOLIC_FUNCTION_SINH, x, rnd, None)
+    hyperbolicImpl(HyperbolicFunction::HYPERBOLIC_FUNCTION_SINH, x, rnd, None)
 }
 pub(crate) fn d128_sinh_ctx(x: D128, ctx: &Context) -> D128 {
-    hyperbolic(
+    hyperbolicImpl(
         HyperbolicFunction::HYPERBOLIC_FUNCTION_SINH,
         x,
         ctx.round,
@@ -160,7 +160,7 @@ pub(crate) fn d128_sinh_ctx(x: D128, ctx: &Context) -> D128 {
 }
 
 pub(crate) fn d128_cosh_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
-    hyperbolic(
+    hyperbolicImpl(
         HyperbolicFunction::HYPERBOLIC_FUNCTION_COSH,
         x,
         rounding,
@@ -168,7 +168,7 @@ pub(crate) fn d128_cosh_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&C
     )
 }
 pub(crate) fn d128_cosh_tte(x: D128) -> D128 {
-    hyperbolic(
+    hyperbolicImpl(
         HyperbolicFunction::HYPERBOLIC_FUNCTION_COSH,
         x,
         Round::ROUND_TIES_TO_EVEN,
@@ -176,10 +176,10 @@ pub(crate) fn d128_cosh_tte(x: D128) -> D128 {
     )
 }
 pub(crate) fn d128_cosh_rnd(x: D128, rnd: Round) -> D128 {
-    hyperbolic(HyperbolicFunction::HYPERBOLIC_FUNCTION_COSH, x, rnd, None)
+    hyperbolicImpl(HyperbolicFunction::HYPERBOLIC_FUNCTION_COSH, x, rnd, None)
 }
 pub(crate) fn d128_cosh_ctx(x: D128, ctx: &Context) -> D128 {
-    hyperbolic(
+    hyperbolicImpl(
         HyperbolicFunction::HYPERBOLIC_FUNCTION_COSH,
         x,
         ctx.round,
@@ -188,7 +188,7 @@ pub(crate) fn d128_cosh_ctx(x: D128, ctx: &Context) -> D128 {
 }
 
 pub(crate) fn d128_tanh_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
-    hyperbolic(
+    hyperbolicImpl(
         HyperbolicFunction::HYPERBOLIC_FUNCTION_TANH,
         x,
         rounding,
@@ -196,7 +196,7 @@ pub(crate) fn d128_tanh_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&C
     )
 }
 pub(crate) fn d128_tanh_tte(x: D128) -> D128 {
-    hyperbolic(
+    hyperbolicImpl(
         HyperbolicFunction::HYPERBOLIC_FUNCTION_TANH,
         x,
         Round::ROUND_TIES_TO_EVEN,
@@ -204,10 +204,10 @@ pub(crate) fn d128_tanh_tte(x: D128) -> D128 {
     )
 }
 pub(crate) fn d128_tanh_rnd(x: D128, rnd: Round) -> D128 {
-    hyperbolic(HyperbolicFunction::HYPERBOLIC_FUNCTION_TANH, x, rnd, None)
+    hyperbolicImpl(HyperbolicFunction::HYPERBOLIC_FUNCTION_TANH, x, rnd, None)
 }
 pub(crate) fn d128_tanh_ctx(x: D128, ctx: &Context) -> D128 {
-    hyperbolic(
+    hyperbolicImpl(
         HyperbolicFunction::HYPERBOLIC_FUNCTION_TANH,
         x,
         ctx.round,
@@ -216,7 +216,7 @@ pub(crate) fn d128_tanh_ctx(x: D128, ctx: &Context) -> D128 {
 }
 
 pub(crate) fn d128_asinh_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
-    hyperbolic(
+    hyperbolicImpl(
         HyperbolicFunction::HYPERBOLIC_FUNCTION_ASINH,
         x,
         rounding,
@@ -224,7 +224,7 @@ pub(crate) fn d128_asinh_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&
     )
 }
 pub(crate) fn d128_asinh_tte(x: D128) -> D128 {
-    hyperbolic(
+    hyperbolicImpl(
         HyperbolicFunction::HYPERBOLIC_FUNCTION_ASINH,
         x,
         Round::ROUND_TIES_TO_EVEN,
@@ -232,10 +232,10 @@ pub(crate) fn d128_asinh_tte(x: D128) -> D128 {
     )
 }
 pub(crate) fn d128_asinh_rnd(x: D128, rnd: Round) -> D128 {
-    hyperbolic(HyperbolicFunction::HYPERBOLIC_FUNCTION_ASINH, x, rnd, None)
+    hyperbolicImpl(HyperbolicFunction::HYPERBOLIC_FUNCTION_ASINH, x, rnd, None)
 }
 pub(crate) fn d128_asinh_ctx(x: D128, ctx: &Context) -> D128 {
-    hyperbolic(
+    hyperbolicImpl(
         HyperbolicFunction::HYPERBOLIC_FUNCTION_ASINH,
         x,
         ctx.round,
@@ -244,7 +244,7 @@ pub(crate) fn d128_asinh_ctx(x: D128, ctx: &Context) -> D128 {
 }
 
 pub(crate) fn d128_acosh_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
-    hyperbolic(
+    hyperbolicImpl(
         HyperbolicFunction::HYPERBOLIC_FUNCTION_ACOSH,
         x,
         rounding,
@@ -252,7 +252,7 @@ pub(crate) fn d128_acosh_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&
     )
 }
 pub(crate) fn d128_acosh_tte(x: D128) -> D128 {
-    hyperbolic(
+    hyperbolicImpl(
         HyperbolicFunction::HYPERBOLIC_FUNCTION_ACOSH,
         x,
         Round::ROUND_TIES_TO_EVEN,
@@ -260,10 +260,10 @@ pub(crate) fn d128_acosh_tte(x: D128) -> D128 {
     )
 }
 pub(crate) fn d128_acosh_rnd(x: D128, rnd: Round) -> D128 {
-    hyperbolic(HyperbolicFunction::HYPERBOLIC_FUNCTION_ACOSH, x, rnd, None)
+    hyperbolicImpl(HyperbolicFunction::HYPERBOLIC_FUNCTION_ACOSH, x, rnd, None)
 }
 pub(crate) fn d128_acosh_ctx(x: D128, ctx: &Context) -> D128 {
-    hyperbolic(
+    hyperbolicImpl(
         HyperbolicFunction::HYPERBOLIC_FUNCTION_ACOSH,
         x,
         ctx.round,
@@ -272,7 +272,7 @@ pub(crate) fn d128_acosh_ctx(x: D128, ctx: &Context) -> D128 {
 }
 
 pub(crate) fn d128_atanh_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
-    hyperbolic(
+    hyperbolicImpl(
         HyperbolicFunction::HYPERBOLIC_FUNCTION_ATANH,
         x,
         rounding,
@@ -280,7 +280,7 @@ pub(crate) fn d128_atanh_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&
     )
 }
 pub(crate) fn d128_atanh_tte(x: D128) -> D128 {
-    hyperbolic(
+    hyperbolicImpl(
         HyperbolicFunction::HYPERBOLIC_FUNCTION_ATANH,
         x,
         Round::ROUND_TIES_TO_EVEN,
@@ -288,10 +288,10 @@ pub(crate) fn d128_atanh_tte(x: D128) -> D128 {
     )
 }
 pub(crate) fn d128_atanh_rnd(x: D128, rnd: Round) -> D128 {
-    hyperbolic(HyperbolicFunction::HYPERBOLIC_FUNCTION_ATANH, x, rnd, None)
+    hyperbolicImpl(HyperbolicFunction::HYPERBOLIC_FUNCTION_ATANH, x, rnd, None)
 }
 pub(crate) fn d128_atanh_ctx(x: D128, ctx: &Context) -> D128 {
-    hyperbolic(
+    hyperbolicImpl(
         HyperbolicFunction::HYPERBOLIC_FUNCTION_ATANH,
         x,
         ctx.round,

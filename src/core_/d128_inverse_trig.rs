@@ -140,7 +140,7 @@ fn quotientRounded(
 
 /// The angle of the point ((-1)^left xc 10^xq, yc 10^yq), both nonzero and finite, with the
 /// sign neg, in radians or, if pi, in half-revolutions; not an exact result.
-fn angle(
+fn inverseTrigImpl(
     pi: bool,
     neg: bool,
     left: bool,
@@ -258,7 +258,7 @@ fn arcTangent(pi: bool, x: D128, rounding: Round, ctxnull: Option<&Context>) -> 
     if !pi && (q + n <= -20) {
         return fixedNudge(neg, c, q, false, rounding, ctxnull); // x - x^3/3
     }
-    angle(pi, neg, false, c, q, 1, 0, rounding, ctxnull)
+    inverseTrigImpl(pi, neg, false, c, q, 1, 0, rounding, ctxnull)
 }
 
 /// asin, acos or their half-revolution forms
@@ -496,7 +496,7 @@ fn arcTangent2(pi: bool, y: D128, x: D128, rounding: Round, ctxnull: Option<&Con
             }
         }
     }
-    angle(pi, neg, left, yc, yq, xc, xq, rounding, ctxnull)
+    inverseTrigImpl(pi, neg, left, yc, yq, xc, xq, rounding, ctxnull)
 }
 
 // MARK: - The four entry points of each (C's ONE_OPERAND_ENTRIES and TWO_OPERAND_ENTRIES)

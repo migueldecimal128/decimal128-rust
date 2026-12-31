@@ -48,11 +48,11 @@ fn one(neg: bool, ctxnull: Option<&Context>) -> D128 {
     d128_fromInt64QExp_ctxnull(if neg { -1 } else { 1 }, 0, ctxnull)
 }
 
-fn trigPi(fn_: TrigPiFunction, x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
+fn trigPiImpl(fn_: TrigPiFunction, x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     if rounding == Round::ROUND_05_UP {
         // Cold route: toward zero, then fix the last digit (round05_up.rs).
         let tz = Context::with_rounding(Round::ROUND_TOWARD_ZERO);
-        let t = trigPi(fn_, x, Round::ROUND_TOWARD_ZERO, Some(&tz));
+        let t = trigPiImpl(fn_, x, Round::ROUND_TOWARD_ZERO, Some(&tz));
         return round05Up_finish_ctxnull(t, &tz, ctxnull);
     }
     if d128_isNaN(x) {
@@ -191,10 +191,10 @@ fn trigPi(fn_: TrigPiFunction, x: D128, rounding: Round, ctxnull: Option<&Contex
 // MARK: - The four entry points of each (C's TRIG_PI_ENTRIES)
 
 pub(crate) fn d128_sinPi_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
-    trigPi(TrigPiFunction::TRIG_PI_FUNCTION_SIN, x, rounding, ctxnull)
+    trigPiImpl(TrigPiFunction::TRIG_PI_FUNCTION_SIN, x, rounding, ctxnull)
 }
 pub(crate) fn d128_sinPi_tte(x: D128) -> D128 {
-    trigPi(
+    trigPiImpl(
         TrigPiFunction::TRIG_PI_FUNCTION_SIN,
         x,
         Round::ROUND_TIES_TO_EVEN,
@@ -202,10 +202,10 @@ pub(crate) fn d128_sinPi_tte(x: D128) -> D128 {
     )
 }
 pub(crate) fn d128_sinPi_rnd(x: D128, rnd: Round) -> D128 {
-    trigPi(TrigPiFunction::TRIG_PI_FUNCTION_SIN, x, rnd, None)
+    trigPiImpl(TrigPiFunction::TRIG_PI_FUNCTION_SIN, x, rnd, None)
 }
 pub(crate) fn d128_sinPi_ctx(x: D128, ctx: &Context) -> D128 {
-    trigPi(
+    trigPiImpl(
         TrigPiFunction::TRIG_PI_FUNCTION_SIN,
         x,
         ctx.round,
@@ -214,10 +214,10 @@ pub(crate) fn d128_sinPi_ctx(x: D128, ctx: &Context) -> D128 {
 }
 
 pub(crate) fn d128_cosPi_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
-    trigPi(TrigPiFunction::TRIG_PI_FUNCTION_COS, x, rounding, ctxnull)
+    trigPiImpl(TrigPiFunction::TRIG_PI_FUNCTION_COS, x, rounding, ctxnull)
 }
 pub(crate) fn d128_cosPi_tte(x: D128) -> D128 {
-    trigPi(
+    trigPiImpl(
         TrigPiFunction::TRIG_PI_FUNCTION_COS,
         x,
         Round::ROUND_TIES_TO_EVEN,
@@ -225,10 +225,10 @@ pub(crate) fn d128_cosPi_tte(x: D128) -> D128 {
     )
 }
 pub(crate) fn d128_cosPi_rnd(x: D128, rnd: Round) -> D128 {
-    trigPi(TrigPiFunction::TRIG_PI_FUNCTION_COS, x, rnd, None)
+    trigPiImpl(TrigPiFunction::TRIG_PI_FUNCTION_COS, x, rnd, None)
 }
 pub(crate) fn d128_cosPi_ctx(x: D128, ctx: &Context) -> D128 {
-    trigPi(
+    trigPiImpl(
         TrigPiFunction::TRIG_PI_FUNCTION_COS,
         x,
         ctx.round,
@@ -237,10 +237,10 @@ pub(crate) fn d128_cosPi_ctx(x: D128, ctx: &Context) -> D128 {
 }
 
 pub(crate) fn d128_tanPi_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
-    trigPi(TrigPiFunction::TRIG_PI_FUNCTION_TAN, x, rounding, ctxnull)
+    trigPiImpl(TrigPiFunction::TRIG_PI_FUNCTION_TAN, x, rounding, ctxnull)
 }
 pub(crate) fn d128_tanPi_tte(x: D128) -> D128 {
-    trigPi(
+    trigPiImpl(
         TrigPiFunction::TRIG_PI_FUNCTION_TAN,
         x,
         Round::ROUND_TIES_TO_EVEN,
@@ -248,10 +248,10 @@ pub(crate) fn d128_tanPi_tte(x: D128) -> D128 {
     )
 }
 pub(crate) fn d128_tanPi_rnd(x: D128, rnd: Round) -> D128 {
-    trigPi(TrigPiFunction::TRIG_PI_FUNCTION_TAN, x, rnd, None)
+    trigPiImpl(TrigPiFunction::TRIG_PI_FUNCTION_TAN, x, rnd, None)
 }
 pub(crate) fn d128_tanPi_ctx(x: D128, ctx: &Context) -> D128 {
-    trigPi(
+    trigPiImpl(
         TrigPiFunction::TRIG_PI_FUNCTION_TAN,
         x,
         ctx.round,
