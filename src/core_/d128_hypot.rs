@@ -89,25 +89,9 @@ fn hypotSpecial(x: D128, y: D128, ctxnull: Option<&Context>) -> D128 {
     }
     let mut padded = c;
     if pad > 0 {
-        let t = timesPow10(padded, pad);
-        padded = pack_128_64x64(t[1], t[0]);
+        padded = mulPow10_128_128(c as i64, (c >> 64) as i64, pad).0;
     }
     D128::from_sign_qexp_coeff(false, q - pad, U128(padded))
-}
-
-/// c * 10^k, below 2^256.
-#[inline(always)]
-fn timesPow10(c: u128, k: i64) -> [u64; 4] {
-    let (t0, t1, t2, t3) = pow10_4(k);
-    let mut p = [0u64; 6];
-    mul_u64Array(
-        &mut p,
-        &[t0, t1, t2, t3],
-        4,
-        &[c as u64, (c >> 64) as u64],
-        2,
-    );
-    [p[0], p[1], p[2], p[3]]
 }
 
 /// The correctly rounded square root of a positive normal double: f64::sqrt with std.
@@ -281,14 +265,8 @@ fn hypotFnzFnz(x: D128, y: D128, rounding: Round, ctxnull: Option<&Context>) -> 
     if sa - sb >= 20 {
         // a, and a relative 10^-38 at most
         let k = 34 - (sa - qa);
-        let t = timesPow10(a, k);
-        return hypotResult(
-            pack_128_64x64(t[1], t[0]),
-            qa - k,
-            RESIDUE_LT_HALF,
-            rounding,
-            ctxnull,
-        );
+        let padded = mulPow10_128_128(a as i64, (a >> 64) as i64, k);
+        return hypotResult(padded.0, qa - k, RESIDUE_LT_HALF, rounding, ctxnull);
     }
     // Both as whole numbers of 10^e, below 10^54, with at least 36 digits in the larger.
     let low = if qa < qb { qa } else { qb };
@@ -296,8 +274,10 @@ fn hypotFnzFnz(x: D128, y: D128, rounding: Round, ctxnull: Option<&Context>) -> 
     if sa - e < 36 {
         e = sa - 36;
     }
-    let u = timesPow10(a, qa - e);
-    let v = timesPow10(b, qb - e);
+    let ua = mulPow10_256_128(a as i64, (a >> 64) as i64, qa - e);
+    let vb = mulPow10_256_128(b as i64, (b >> 64) as i64, qb - e);
+    let u = [ua.dw0 as u64, ua.dw1 as u64, ua.dw2 as u64, ua.dw3 as u64];
+    let v = [vb.dw0 as u64, vb.dw1 as u64, vb.dw2 as u64, vb.dw3 as u64];
     let mut p = [0u64; 6];
     let mut s = [0u64; 6];
     sqr_u64Array(&mut p, &u, 3);
