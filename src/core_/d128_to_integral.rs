@@ -142,7 +142,136 @@ pub(crate) fn d128_roundToIntegralSignalInexact(x: D128, ctx: &Context) -> D128 
 ///
 /// Non-finite inputs and inputs that are already integral (`qExp >= 0`)
 /// are returned unchanged.
+#[inline(always)]
 fn roundToIntegral128_ctxnull(
+    x: D128,
+    rounding: Round,
+    ctxnull: Option<&Context>,
+    suppressInexact: bool,
+) -> D128 {
+    if let Some(z) = roundToIntegralDirect(x, rounding, ctxnull, suppressInexact) {
+        return z;
+    }
+    roundToIntegralGeneral(x, rounding, ctxnull, suppressInexact)
+}
+
+/// floor(2^128 / 10^k) for k in [20, 34]: one word. The padding (zero) is unused.
+static RTI_RECIP10_WIDE: [u64; 16] = [
+    0x2f394219248446ba,
+    0x04b8ed0283a6d3df,
+    0x0078e480405d7b96,
+    0x000c16d9a0095928,
+    0x0001357c299a88ea,
+    0x00001ef2d0f5da7d,
+    0x00000318481895d9,
+    0x0000004f3a68dbc8,
+    0x00000007ec3daf94,
+    0x00000000cad2f7f5,
+    0x0000000014484bfe,
+    0x0000000002073acc,
+    0x000000000033ec47,
+    0x000000000005313a,
+    0x00000000000084ec,
+    0,
+];
+
+/// The direct path: a finite x with k = -qExp fraction digits is divided by 10^k once,
+/// and the quotient rounded by comparing the remainder with half of 10^k. No digit
+/// count and no general finalize: the result is at exponent 0 and below 10^33 + 1, so
+/// it never overflows or needs a second rounding. A one-word coefficient with k <= 19
+/// divides by the reciprocal multiply of the inline quantize (recip5_64); a two-word
+/// one with k <= 34 by one word of floor(2^128 / 10^k) (k >= 20) or by
+/// divRemPow10_recip128. Past those, the coefficient (below 2^64 or 10^34) is under
+/// half of 10^k, so the quotient is 0 and only the directed roundings can make it 1.
+/// An integral finite x is returned unchanged. Round05Up and the specials are not
+/// taken here: roundToIntegralGeneral takes them.
+#[inline(always)]
+fn roundToIntegralDirect(
+    x: D128,
+    rounding: Round,
+    ctxnull: Option<&Context>,
+    suppressInexact: bool,
+) -> Option<D128> {
+    if !d128_isFinite(x) {
+        return None;
+    }
+    let qExp = d128_qExp(x);
+    if qExp >= 0 {
+        return Some(x);
+    }
+    let k = -qExp;
+    let sign = d128_signFlag(x);
+    let (c0, c1) = (x.ubdLo64 as u64, d128_hi49(x) as u64);
+    let (mut q0, mut q1) = (0u64, 0u64);
+    let (mut above, mut half) = (false, false); // the remainder against half of 10^k
+    let mut nz = (c0 | c1) != 0; // the remainder is nonzero
+    if c1 == 0 && k <= 19 {
+        let d = p10lo(k);
+        q0 = mul64(c0 >> k, recip5_64_m(k)).0 >> recip5_64_s(k);
+        let r = c0 - q0 * d;
+        above = r > (d >> 1);
+        half = r == (d >> 1);
+        nz = r != 0;
+    } else if c1 != 0 && k <= 34 {
+        let (d0, d1) = (p10lo(k), p10hi(k));
+        let (mut r0, mut r1);
+        if k >= 20 {
+            // m = floor(2^128 / 10^k) is one word, the quotient below 2^128 / 10^20 <
+            // 2^62, and the estimate floor(c * m / 2^128) is the quotient or one less
+            // (c < 2^113, so c * (2^128 / 10^k - m) < 2^128): one correction.
+            let m = RTI_RECIP10_WIDE[((k - 20) & 15) as usize];
+            let (h00, _) = mul64(c0, m);
+            let (h10, l10) = mul64(c1, m);
+            let (_, carry) = add64(l10, h00, 0);
+            q0 = h10 + carry;
+            let (ph, pl) = mul64(q0, d0);
+            let ph = ph.wrapping_add(q0.wrapping_mul(d1));
+            let b;
+            (r0, b) = sub64(c0, pl, 0);
+            (r1, _) = sub64(c1, ph, b);
+            let (_, lt) = sub64(r0, d0, 0);
+            let (_, lt) = sub64(r1, d1, lt);
+            let ge = lt ^ 1; // 1 when the remainder reaches 10^k
+            q0 += ge;
+            let b;
+            (r0, b) = sub64(r0, d0 & ge.wrapping_neg(), 0);
+            (r1, _) = sub64(r1, d1 & ge.wrapping_neg(), b);
+        } else {
+            (q0, q1, r0, r1) = divRemPow10_recip128(c0, c1, k);
+        }
+        let (h0, h1) = ((d0 >> 1) | (d1 << 63), d1 >> 1);
+        above = r1 > h1 || (r1 == h1 && r0 > h0);
+        half = r1 == h1 && r0 == h0;
+        nz = (r0 | r1) != 0;
+    }
+    let up = match rounding {
+        Round::ROUND_TIES_TO_EVEN => above || (half && (q0 & 1) != 0),
+        Round::ROUND_TIES_TO_AWAY => above || half,
+        Round::ROUND_TOWARD_ZERO => false,
+        Round::ROUND_TOWARD_POSITIVE => nz && !sign,
+        Round::ROUND_TOWARD_NEGATIVE => nz && sign,
+        Round::ROUND_AWAY_FROM_ZERO => nz,
+        _ => return None,
+    };
+    let c;
+    (q0, c) = add64(q0, up as u64, 0);
+    q1 += c;
+    if nz && !suppressInexact {
+        if let Some(ctx) = ctxnull {
+            ctx.set_exception(Exception754::INEXACT);
+        }
+    }
+    Some(D128::from_sign_qexp_coeff(
+        sign,
+        0,
+        fromLoHi_128_64x64(q0 as i64, q1 as i64),
+    ))
+}
+
+/// The rest: Round05Up and the specials (the direct path takes every finite x in the
+/// other directions).
+#[inline(never)]
+fn roundToIntegralGeneral(
     x: D128,
     rounding: Round,
     ctxnull: Option<&Context>,
