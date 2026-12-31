@@ -72,9 +72,9 @@ pub(crate) fn d128_rSqrt_rnd_ctxnull(x: D128, rounding: Round, ctxnull: Option<&
     d128_zero(false, 0) // rSqrt(+inf) = +0, no exception
 }
 
-/// The number of words of w[0 .. n) up to its top nonzero one. (C's wordCount)
+/// The number of words of w[0 ..< n] up to its top nonzero one, at least 1.
 #[inline(always)]
-fn significantU64Count(w: &[u64], n: usize) -> usize {
+fn significantU64Indicator(w: &[u64], n: usize) -> usize {
     let mut n = n;
     while (n > 1) && (w[n - 1] == 0) {
         n -= 1;
@@ -84,7 +84,7 @@ fn significantU64Count(w: &[u64], n: usize) -> usize {
 
 /// Whether w (n words) is a multiple of 10^k, k at most 19.
 #[inline(always)]
-fn multipleOfPow10(w: &[u64], n: usize, k: i64) -> bool {
+fn isMultipleOfPow10(w: &[u64], n: usize, k: i64) -> bool {
     let mut rem: u64 = 0;
     for i in (0..n).rev() {
         rem = udiv128_pow10(rem, w[i], k).1;
@@ -113,8 +113,8 @@ fn rSqrtFnz(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
     let (b0, b1, b2, b3) = pow10_4(m2);
     let mut n = [0u64; 8];
     mul_u64Array(&mut n, &[a0, a1, a2, a3], 4, &[b0, b1, b2, b3], 4);
-    let nn = significantU64Count(&n, 8);
-    let nc = significantU64Count(&c, 2);
+    let nn = significantU64Indicator(&n, 8);
+    let nc = significantU64Indicator(&c, 2);
     // R = floor(N / c), below 10^76 < 2^253, and whether anything is left over.
     let mut quotient = [0u64; U64_STRING_MAX_COUNT];
     let fraction = divideU64Strings(&mut quotient, &n, nn, &c, nc);
@@ -178,7 +178,7 @@ fn rSqrtFnz(x: D128, rounding: Round, ctxnull: Option<&Context>) -> D128 {
         // Exact if the digits the rounding dropped were zeros; then the preferred exponent
         // -floor(Q(x)/2), or as near as 34 digits allow.
         let sd = digitLen_u128(s[0], s[1]); // s <= 10^38 < 2^127
-        if sd > 34 && !multipleOfPow10(&s, 2, sd - 34) {
+        if sd > 34 && !isMultipleOfPow10(&s, 2, sd - 34) {
             return result;
         }
         let maxToStrip = -(q >> 1) - d128_qExp(result);
