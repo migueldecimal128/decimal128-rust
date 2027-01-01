@@ -18,8 +18,8 @@
 // core/include/FixedPointTrig.h).
 //
 // In Rust: C's out-parameters are return values (Option of the result), C's Fixed192 is
-// Fixed192 and its *_fixed192 functions those of fixed_point_exp_log.rs, C's Base2Float256 is
-// Base2Float<4>, and C's word pointers are slices.
+// Fixed192 and its *_fixed192 functions those of fixed_point_exp_log.rs, the base-2 float
+// is called with 4 words, and C's word pointers are slices.
 
 use super::base2_float_arithmetic::{Base2Float, floorToInteger, sqrtDouble};
 use super::base2_float_kernel::{TrigFunction, TrigPiFunction};
@@ -37,9 +37,6 @@ use super::multi_precision_elementary::powerOfTen128;
 use super::*;
 use crate::primitive::*;
 
-/// The 4-word binary floating point (C's Base2Float256).
-type Base2Float256 = Base2Float<4>;
-
 /// 2^-64, 2^-128 and 2^64 (C's 0x1p-64, 0x1p-128 and 0x1p64).
 const TWO_TO_MINUS_64: f64 = f64::from_bits((1023 - 64) << 52);
 const TWO_TO_MINUS_128: f64 = f64::from_bits((1023 - 128) << 52);
@@ -49,7 +46,7 @@ const TWO_TO_64: f64 = f64::from_bits((1023 + 64) << 52);
 /// below 2^-(window + 114) (a 34-digit value is below 2^113 units).
 #[inline(always)]
 fn roundValue(
-    v: Base2Float256,
+    v: Base2Float,
     e10: i64,
     window: i64,
     neg: bool,
@@ -73,22 +70,22 @@ fn roundValue(
 /// sin t / t = 1 - t^2/3! + t^4/5! - ..., for t below 2^-9.9: ten terms leave out less than
 /// 2^-250.
 #[inline(always)]
-fn sinOverT(t2: Base2Float256) -> Base2Float256 {
-    let one = Base2Float256::of(1);
+fn sinOverT(t2: Base2Float) -> Base2Float {
+    let one = Base2Float::of(4, 1);
     let mut s = one;
     for n in (1..=10u64).rev() {
-        s = one.sub(t2.mul(s).divw((2 * n) * (2 * n + 1)));
+        s = one.sub(4, t2.mul(4, s).divw(4, (2 * n) * (2 * n + 1)));
     }
     s
 }
 
 /// cos t = 1 - t^2/2! + t^4/4! - ...
 #[inline(always)]
-fn cosSeries(t2: Base2Float256) -> Base2Float256 {
-    let one = Base2Float256::of(1);
+fn cosSeries(t2: Base2Float) -> Base2Float {
+    let one = Base2Float::of(4, 1);
     let mut s = one;
     for n in (1..=10u64).rev() {
-        s = one.sub(t2.mul(s).divw((2 * n - 1) * (2 * n)));
+        s = one.sub(4, t2.mul(4, s).divw(4, (2 * n - 1) * (2 * n)));
     }
     s
 }
@@ -264,10 +261,10 @@ pub(crate) fn fixedPointTrigPi(
         }
         // pi n / 2^a / 100, times 10^(2 - k), below 10^33 for fixedDecimal: sin a little
         // below, tan a little above
-        let v = Base2Float256::load(&BASE2_FLOAT_PI, 2)
-            .mul(Base2Float256::of128(n))
+        let v = Base2Float::load(4, &BASE2_FLOAT_PI, 2)
+            .mul(4, Base2Float::of128(4, n))
             .scale(-a)
-            .divPow10w(2);
+            .divPow10w(4, 2);
         return roundValue(v, 2 - k, 130, neg, rounding, ctxnull);
     }
     let mut o = [0u64; 7];
@@ -622,12 +619,12 @@ pub(crate) fn fixedPointTrigNearZero(
     // The series in x itself, each 4-word step within 2^-252 of it: R above 244, so the
     // window can be 130, as for the hyperbolic functions near 0. It must be that wide for a
     // short x, whose first terms can be exact in 34 digits: cos 1E-15 = 1 - 5E-31 + 4.2E-62.
-    let x = Base2Float256::of128(c).pow10(q);
-    let x2 = x.sqr();
+    let x = Base2Float::of128(4, c).pow10(4, q);
+    let x2 = x.sqr(4);
     let v = match fn_ {
-        TrigFunction::TRIG_FUNCTION_SIN => x.mul(sinOverT(x2)),
+        TrigFunction::TRIG_FUNCTION_SIN => x.mul(4, sinOverT(x2)),
         TrigFunction::TRIG_FUNCTION_COS => cosSeries(x2),
-        TrigFunction::TRIG_FUNCTION_TAN => x.mul(sinOverT(x2)).div(cosSeries(x2)),
+        TrigFunction::TRIG_FUNCTION_TAN => x.mul(4, sinOverT(x2)).div(4, cosSeries(x2)),
     };
     roundValue(
         v,
@@ -931,28 +928,29 @@ pub(crate) fn fixedPointArcNearZero(
     // can be exact in 34 digits (asin 6E-16 = 6E-16 + 3.6E-47 + ...). t below 10^-3: 13 terms
     // leave out below t^28 < 2^-279 of it; each 4-word step is within 2^-252, so R is above
     // 244 and the window 130.
-    let t = Base2Float256::of128(yc)
-        .pow10(q)
-        .div(Base2Float256::of128(xc));
-    let t2 = t.sqr();
-    let one = Base2Float256::of(1);
-    let mut s: Base2Float256;
+    let t = Base2Float::of128(4, yc)
+        .pow10(4, q)
+        .div(4, Base2Float::of128(4, xc));
+    let t2 = t.sqr(4);
+    let one = Base2Float::of(4, 1);
+    let mut s: Base2Float;
     if asin {
         // asin t = t (1 + t^2/6 (1 + 9 t^2/20 (1 + ...))), the ratios (2k - 1)^2 / (2k (2k + 1))
         s = one;
         for k in (1..=13u64).rev() {
             s = one.add(
-                t2.mul(s)
-                    .mulw((2 * k - 1) * (2 * k - 1))
-                    .divw((2 * k) * (2 * k + 1)),
+                4,
+                t2.mul(4, s)
+                    .mulw(4, (2 * k - 1) * (2 * k - 1))
+                    .divw(4, (2 * k) * (2 * k + 1)),
             );
         }
     } else {
         // atan t = t (1 - t^2/3 + t^4/5 - ...)
-        s = one.divw(27);
+        s = one.divw(4, 27);
         for k in (0..=12u64).rev() {
-            s = one.divw(2 * k + 1).sub(t2.mul(s));
+            s = one.divw(4, 2 * k + 1).sub(4, t2.mul(4, s));
         }
     }
-    roundValue(t.mul(s), 0, 130, neg, rounding, ctxnull)
+    roundValue(t.mul(4, s), 0, 130, neg, rounding, ctxnull)
 }

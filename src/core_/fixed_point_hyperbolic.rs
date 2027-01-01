@@ -17,8 +17,8 @@
 // 2^-250 at each step. lnCore's s = ln v has an absolute error below 6 of its 192 fraction
 // bits, 2^-189.4, all told.
 //
-// In Rust: C's out-parameters are return values (Option of the result), C's Base2Float256 is
-// Base2Float<4>, and C's word pointers are slices.
+// In Rust: C's out-parameters are return values (Option of the result), the base-2 float
+// is called with 4 words, and C's word pointers are slices.
 
 use super::base2_float_arithmetic::{Base2Float, floorToInteger};
 use super::base2_float_kernel::HyperbolicFunction;
@@ -31,27 +31,24 @@ use super::multi_precision_elementary::powerOfTen128;
 use super::*;
 use crate::primitive::*;
 
-/// The 4-word binary floating point (C's Base2Float256).
-type Base2Float256 = Base2Float<4>;
-
 /// |x| = c 10^q as a 4-word number, from c times or divided by 19 digits at a time: |q| at
 /// most 76.
 #[inline(always)]
-fn decimalValue(c: u128, q: i64) -> Base2Float256 {
-    Base2Float256::of128(c).pow10(q)
+fn decimalValue(c: u128, q: i64) -> Base2Float {
+    Base2Float::of128(4, c).pow10(4, q)
 }
 
 /// y 10^k from expCore: y has 188 fraction bits.
 #[inline(always)]
-fn expValue(y: Fixed192, k: i64) -> Base2Float256 {
+fn expValue(y: Fixed192, k: i64) -> Base2Float {
     let w = [0, 0, y.w0, y.w1, y.w2];
-    Base2Float256::norm(&w, 5, 4, false).pow10(k)
+    Base2Float::norm(4, &w, 5, 4, false).pow10(4, k)
 }
 
 /// v, at least 10^-42 and below 2^128, rounded, its error being below 2^-window of a unit.
 #[inline(always)]
 fn roundValue(
-    v: Base2Float256,
+    v: Base2Float,
     window: i64,
     neg: bool,
     rounding: Round,
@@ -69,7 +66,7 @@ fn roundValue(
 
 /// s = ln v, for v at least 1: 192 fraction bits and a whole word.
 #[inline(always)]
-fn lnOfValue(s: &mut [u64; 4], v: Base2Float256) {
+fn lnOfValue(s: &mut [u64; 4], v: Base2Float) {
     // v = 2^(e - 1) (1 + f), f being the 192 bits after the first
     let mut f = [
         (v.w[1] << 1) | (v.w[0] >> 63),
@@ -138,22 +135,22 @@ fn roundLog(
 
 /// sinh x / x = 1 + x^2/3! + x^4/5! + ...
 #[inline(always)]
-fn sinhOverX(x2: Base2Float256) -> Base2Float256 {
-    let one = Base2Float256::of(1);
+fn sinhOverX(x2: Base2Float) -> Base2Float {
+    let one = Base2Float::of(4, 1);
     let mut s = one;
     for n in (1..=7u64).rev() {
-        s = one.add(x2.mul(s).divw((2 * n) * (2 * n + 1)));
+        s = one.add(4, x2.mul(4, s).divw(4, (2 * n) * (2 * n + 1)));
     }
     s
 }
 
 /// cosh x = 1 + x^2/2! + x^4/4! + ...
 #[inline(always)]
-fn coshSeries(x2: Base2Float256) -> Base2Float256 {
-    let one = Base2Float256::of(1);
+fn coshSeries(x2: Base2Float) -> Base2Float {
+    let one = Base2Float::of(4, 1);
     let mut s = one;
     for n in (1..=7u64).rev() {
-        s = one.add(x2.mul(s).divw((2 * n - 1) * (2 * n)));
+        s = one.add(4, x2.mul(4, s).divw(4, (2 * n - 1) * (2 * n)));
     }
     s
 }
@@ -161,14 +158,15 @@ fn coshSeries(x2: Base2Float256) -> Base2Float256 {
 /// asinh x / x = 1 - x^2/6 + 3x^4/40 - ..., the ratio of the terms being -x^2 (2n - 1)^2 /
 /// (2n (2n + 1))
 #[inline(always)]
-fn asinhOverX(x2: Base2Float256) -> Base2Float256 {
-    let one = Base2Float256::of(1);
+fn asinhOverX(x2: Base2Float) -> Base2Float {
+    let one = Base2Float::of(4, 1);
     let mut s = one;
     for n in (1..=7u64).rev() {
         s = one.sub(
-            x2.mul(s)
-                .mulw((2 * n - 1) * (2 * n - 1))
-                .divw((2 * n) * (2 * n + 1)),
+            4,
+            x2.mul(4, s)
+                .mulw(4, (2 * n - 1) * (2 * n - 1))
+                .divw(4, (2 * n) * (2 * n + 1)),
         );
     }
     s
@@ -176,11 +174,11 @@ fn asinhOverX(x2: Base2Float256) -> Base2Float256 {
 
 /// atanh x / x = 1 + x^2/3 + x^4/5 + ..., the ratio of the terms being x^2 (2n - 1) / (2n + 1)
 #[inline(always)]
-fn atanhOverX(x2: Base2Float256) -> Base2Float256 {
-    let one = Base2Float256::of(1);
+fn atanhOverX(x2: Base2Float) -> Base2Float {
+    let one = Base2Float::of(4, 1);
     let mut s = one;
     for n in (1..=7u64).rev() {
-        s = one.add(x2.mul(s).mulw(2 * n - 1).divw(2 * n + 1));
+        s = one.add(4, x2.mul(4, s).mulw(4, 2 * n - 1).divw(4, 2 * n + 1));
     }
     s
 }
@@ -192,17 +190,19 @@ fn atanhOverX(x2: Base2Float256) -> Base2Float256 {
 fn nearZero(
     fn_: HyperbolicFunction,
     neg: bool,
-    x: Base2Float256,
+    x: Base2Float,
     rounding: Round,
     ctxnull: Option<&Context>,
 ) -> Option<D128> {
-    let x2 = x.sqr();
+    let x2 = x.sqr(4);
     let v = match fn_ {
-        HyperbolicFunction::HYPERBOLIC_FUNCTION_SINH => x.mul(sinhOverX(x2)),
+        HyperbolicFunction::HYPERBOLIC_FUNCTION_SINH => x.mul(4, sinhOverX(x2)),
         HyperbolicFunction::HYPERBOLIC_FUNCTION_COSH => coshSeries(x2),
-        HyperbolicFunction::HYPERBOLIC_FUNCTION_TANH => x.mul(sinhOverX(x2)).div(coshSeries(x2)),
-        HyperbolicFunction::HYPERBOLIC_FUNCTION_ASINH => x.mul(asinhOverX(x2)),
-        _ => x.mul(atanhOverX(x2)), // atanh
+        HyperbolicFunction::HYPERBOLIC_FUNCTION_TANH => {
+            x.mul(4, sinhOverX(x2)).div(4, coshSeries(x2))
+        }
+        HyperbolicFunction::HYPERBOLIC_FUNCTION_ASINH => x.mul(4, asinhOverX(x2)),
+        _ => x.mul(4, atanhOverX(x2)), // atanh
     };
     roundValue(v, 130, neg, rounding, ctxnull)
 }
@@ -234,8 +234,8 @@ fn expBased(
         }
         o[0] <<= 1;
         let (y, k) = expCore(&mut o, false)?;
-        let one = Base2Float256::of(1);
-        let t = one.sub(expValue(y, k).add(one).inv().scale(1));
+        let one = Base2Float::of(4, 1);
+        let t = one.sub(4, expValue(y, k).add(4, one).inv(4).scale(1));
         return roundValue(t, 69 + t.e, neg, rounding, ctxnull);
     }
     if o[4] >= 70 {
@@ -260,11 +260,11 @@ fn expBased(
     let (y2, k2) = expCore(&mut o2, true)?;
     let e1 = expValue(y1, k1);
     let e2 = expValue(y2, k2);
-    let sum = e1.add(e2);
+    let sum = e1.add(4, e2);
     if fn_ == HyperbolicFunction::HYPERBOLIC_FUNCTION_COSH {
         return roundValue(sum.scale(-1), 69, false, rounding, ctxnull);
     }
-    let d = e1.sub(e2);
+    let d = e1.sub(4, e2);
     roundValue(d.scale(-1), 69 - (sum.e - d.e), neg, rounding, ctxnull)
 }
 
@@ -285,12 +285,12 @@ fn lnBased(
         return roundLog(&mut s, false, neg, rounding, ctxnull);
     }
     let x = decimalValue(c, q);
-    let one = Base2Float256::of(1);
+    let one = Base2Float::of(4, 1);
     if (fn_ != HyperbolicFunction::HYPERBOLIC_FUNCTION_ACOSH) && (x.e <= -16) {
         return nearZero(fn_, neg, x, rounding, ctxnull); // below 2^-16
     }
     if fn_ == HyperbolicFunction::HYPERBOLIC_FUNCTION_ASINH {
-        lnOfValue(&mut s, x.add(x.sqr().add(one).sqrt())); // ln(|x| + sqrt(x^2 + 1))
+        lnOfValue(&mut s, x.add(4, x.sqr(4).add(4, one).sqrt(4))); // ln(|x| + sqrt(x^2 + 1))
         return roundLog(&mut s, false, neg, rounding, ctxnull);
     }
     // |x - 1|, exactly when q is from -34 to 0
@@ -298,15 +298,15 @@ fn lnBased(
         let ten = powerOfTen128(-q);
         decimalValue(ten.abs_diff(c), q)
     } else {
-        x.sub(one)
+        x.sub(4, one)
     };
     less.neg = false;
     if (fn_ == HyperbolicFunction::HYPERBOLIC_FUNCTION_ACOSH) && (less.e <= -16) {
         // d = x - 1 below 2^-16: 2 asinh sqrt(d/2), as nearZero
         let half = less.scale(-1);
-        let y = half.sqrt();
+        let y = half.sqrt(4);
         return roundValue(
-            y.mul(asinhOverX(half)).scale(1),
+            y.mul(4, asinhOverX(half)).scale(1),
             130,
             false,
             rounding,
@@ -317,11 +317,14 @@ fn lnBased(
         // ln(1 + d + sqrt(d (d + 2))), d = x - 1
         lnOfValue(
             &mut s,
-            one.add(less.add(less.mul(less.add(Base2Float256::of(2))).sqrt())),
+            one.add(
+                4,
+                less.add(4, less.mul(4, less.add(4, Base2Float::of(4, 2))).sqrt(4)),
+            ),
         );
         return roundLog(&mut s, false, false, rounding, ctxnull);
     }
-    lnOfValue(&mut s, one.add(x).div(less)); // atanh: ln((1 + |x|) / (1 - |x|)) / 2
+    lnOfValue(&mut s, one.add(4, x).div(4, less)); // atanh: ln((1 + |x|) / (1 - |x|)) / 2
     roundLog(&mut s, true, neg, rounding, ctxnull)
 }
 
