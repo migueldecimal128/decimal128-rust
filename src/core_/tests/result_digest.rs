@@ -119,6 +119,60 @@ fn digest_call(op: &str, rng: &mut DigestRng, mode: Round, ctx: &Context) -> D12
     if op == "rSqrt" {
         return d128_rSqrt_rnd_ctxnull(digest_decimal(rng), mode, c);
     }
+    if op == "sinh" {
+        return d128_sinh_rnd_ctxnull(digest_decimal(rng), mode, c);
+    }
+    if op == "cosh" {
+        return d128_cosh_rnd_ctxnull(digest_decimal(rng), mode, c);
+    }
+    if op == "tanh" {
+        return d128_tanh_rnd_ctxnull(digest_decimal(rng), mode, c);
+    }
+    if op == "asinh" {
+        return d128_asinh_rnd_ctxnull(digest_decimal(rng), mode, c);
+    }
+    if op == "acosh" {
+        return d128_acosh_rnd_ctxnull(digest_decimal(rng), mode, c);
+    }
+    if op == "atanh" {
+        return d128_atanh_rnd_ctxnull(digest_decimal(rng), mode, c);
+    }
+    if op == "sin" {
+        return d128_sin_rnd_ctxnull(digest_decimal(rng), mode, c);
+    }
+    if op == "cos" {
+        return d128_cos_rnd_ctxnull(digest_decimal(rng), mode, c);
+    }
+    if op == "tan" {
+        return d128_tan_rnd_ctxnull(digest_decimal(rng), mode, c);
+    }
+    if op == "asin" {
+        return d128_asin_rnd_ctxnull(digest_decimal(rng), mode, c);
+    }
+    if op == "acos" {
+        return d128_acos_rnd_ctxnull(digest_decimal(rng), mode, c);
+    }
+    if op == "atan" {
+        return d128_atan_rnd_ctxnull(digest_decimal(rng), mode, c);
+    }
+    if op == "sinPi" {
+        return d128_sinPi_rnd_ctxnull(digest_decimal(rng), mode, c);
+    }
+    if op == "cosPi" {
+        return d128_cosPi_rnd_ctxnull(digest_decimal(rng), mode, c);
+    }
+    if op == "tanPi" {
+        return d128_tanPi_rnd_ctxnull(digest_decimal(rng), mode, c);
+    }
+    if op == "asinPi" {
+        return d128_asinPi_rnd_ctxnull(digest_decimal(rng), mode, c);
+    }
+    if op == "acosPi" {
+        return d128_acosPi_rnd_ctxnull(digest_decimal(rng), mode, c);
+    }
+    if op == "atanPi" {
+        return d128_atanPi_rnd_ctxnull(digest_decimal(rng), mode, c);
+    }
     if op == "log" {
         return d128_log_rnd_ctxnull(digest_decimal(rng), mode, c);
     }
@@ -170,6 +224,13 @@ fn digest_call(op: &str, rng: &mut DigestRng, mode: Round, ctx: &Context) -> D12
     }
     if op == "quantize" {
         return d128_quantize_rnd_ctxnull(x, y, mode, c);
+    }
+    // The first operand drawn is the first argument: atan2(y, x) is called with (x, y) here.
+    if op == "atan2" {
+        return d128_atan2_rnd_ctxnull(x, y, mode, c);
+    }
+    if op == "atan2Pi" {
+        return d128_atan2Pi_rnd_ctxnull(x, y, mode, c);
     }
     if op == "fma" {
         let z = digest_decimal(rng);
